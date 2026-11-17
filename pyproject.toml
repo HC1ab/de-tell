@@ -18,6 +18,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# 수집·렌더링 워커 전용 (API 이미지에는 넣지 않는다)
+worker = [
+  "playwright>=1.48",
+]
 dev = [
   "pytest>=8.3",
   "ruff>=0.6",
@@ -26,6 +30,9 @@ dev = [
 [tool.setuptools.packages.find]
 # services/api/api, services/common/common, services/worker/worker 를 각각 최상위 패키지로 설치한다.
 where = ["services/api", "services/common", "services/worker"]
+
+[tool.setuptools.package-data]
+worker = ["collector/*.js"]
 
 [tool.ruff]
 line-length = 110

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>테스트 랜딩</title>
+<style>
+  :root { --radius: 0.5rem; --primary: 222.2 47.4% 11.2%; }
+  body { margin: 0; font-family: Inter, Arial, sans-serif; background: #0b0b12; color: #9ca3af; }
+  header { display: flex; justify-content: space-between; padding: 16px 32px; }
+  .hero { text-align: center; padding: 96px 24px; }
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 9999px; font-size: 12px; background: #312e81; color: #c7d2fe; }
+  h1 { font-size: 56px; margin: 16px 0; color: #fff; }
+  h1 .accent { background-image: linear-gradient(90deg, #6366f1, #a855f7); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .cta { display: inline-block; padding: 12px 24px; border-radius: 8px; background-image: linear-gradient(90deg, #6366f1, #a855f7); color: #fff; text-decoration: none; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 0 32px; }
+  .card { position: relative; padding: 24px; border-radius: 16px; background: #13131f; box-shadow: 0 0 24px rgba(99, 102, 241, .35); }
+  .card::before { content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 100%; background: #6366f1; }
+  .card svg { width: 32px; height: 32px; stroke: #818cf8; fill: none; stroke-width: 2; }
+  .hidden { display: none; }
+  .reveal { margin-top: 2000px; opacity: 0; transition: opacity .3s; padding: 40px; }
+  .reveal.in { opacity: 1; }
+  @media (max-width: 600px) { .cards { grid-template-columns: 1fr; } h1 { font-size: 36px; } }
+</style>
+</head>
+<body>
+  <header><a href="/">로고</a><nav><a href="#features">기능</a></nav></header>
+  <section class="hero">
+    <span class="badge">✨ 새로운 기능</span>
+    <h1>당신의 비즈니스를 <span class="accent">혁신적으로</span></h1>
+    <p>손쉽게 시작하세요.</p>
+    <a class="cta" href="#start">무료로 시작하기</a>
+  </section>
+  <section id="features" class="cards">
+    <div class="card"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg><h3>빠름</h3><p>설명 1</p></div>
+    <div class="card"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg><h3>쉬움</h3><p>설명 2</p></div>
+    <div class="card"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg><h3>안전</h3><p>설명 3</p></div>
+  </section>
+  <div class="hidden">숨은 요소</div>
+  <section class="reveal" data-aos="fade-up"><h2>스크롤하면 나타남</h2></section>
+  <script>
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) e.target.classList.add("in");
+    });
+    document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+  </script>
+</body>
+</html>
