@@ -25,14 +25,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose up -d --build --wait postgres redis minio api
+      - run: docker compose up -d --build --wait api || (docker compose ps -a; docker compose logs; exit 1)
       - name: API health
         run: |
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:8000/api/health; then echo; exit 0; fi
             sleep 2
           done
-          docker compose logs api
+          docker compose logs
           exit 1
       - if: always()
         run: docker compose down -v

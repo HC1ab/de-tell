@@ -14,7 +14,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://detell:detell@localhost:5432/detell"
     redis_url: str = "redis://localhost:6379/0"
 
-    s3_endpoint: str = "http://localhost:9000"
+    s3_endpoint: str = "http://localhost:8333"
+    s3_region: str = "us-east-1"
     s3_access_key: str = "detell"
     s3_secret_key: SecretStr = SecretStr("detell-secret")
     s3_bucket: str = "detell"

@@ -23,9 +23,9 @@ docker compose up -d --build
 curl http://localhost:8000/api/health
 ```
 
-`{"status":"ok", ...}`가 나오면 PostgreSQL·Redis·MinIO까지 모두 연결된 상태입니다. MinIO 콘솔은 http://localhost:9001 입니다.
+`{"status":"ok", ...}`가 나오면 PostgreSQL·Redis·객체 저장소(S3 호환, 로컬은 SeaweedFS)까지 모두 연결된 상태입니다.
 
-API만 로컬 Python으로 띄우려면 (DB·Redis·MinIO는 compose로 띄운 상태에서):
+API만 로컬 Python으로 띄우려면 (DB·Redis·저장소는 compose로 띄운 상태에서):
 
 ```bash
 python -m venv .venv

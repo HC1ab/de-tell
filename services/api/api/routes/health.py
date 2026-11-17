@@ -2,12 +2,12 @@
 
 from collections.abc import Callable
 
-import httpx
 import psycopg
 import redis
 from fastapi import APIRouter, Response, status
 
 from common.settings import get_settings
+from common.storage import s3_client
 
 router = APIRouter(tags=["health"])
 
@@ -28,9 +28,9 @@ def check_redis() -> None:
 
 
 def check_storage() -> None:
+    # 접근 키와 버킷 존재를 함께 확인한다 (S3 호환이면 어떤 저장소든 동작)
     s = get_settings()
-    r = httpx.get(f"{s.s3_endpoint.rstrip('/')}/minio/health/live", timeout=s.health_timeout)
-    r.raise_for_status()
+    s3_client(s, timeout=s.health_timeout).head_bucket(Bucket=s.s3_bucket)
 
 
 CHECKS: dict[str, Callable[[], None]] = {
