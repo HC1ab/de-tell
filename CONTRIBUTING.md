@@ -75,6 +75,7 @@ ruff check . && ruff format --check . && pytest
 from worker.signals.base import CheckContext, load_config
 from worker.signals.s02_gradient import check
 
+
 def test_s02_text_gradient(tree_from_html):
     tree = tree_from_html('<h1 style="background:linear-gradient(red,blue);background-clip:text">A</h1>')
     ctx = CheckContext(tree=tree, params=load_config()["signals"]["S02"]["params"])
