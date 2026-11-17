@@ -1,6 +1,7 @@
 """환경 변수 기반 설정. 비밀값은 코드에 두지 않고 .env 또는 환경 변수로만 받는다 (PRD 14.9절)."""
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -10,6 +11,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_env: str = "local"
+
+    # signals.yaml 등 설정 파일 위치 (기본: 저장소의 config/)
+    config_dir: Path = Path(__file__).resolve().parents[3] / "config"
 
     database_url: str = "postgresql://detell:detell@localhost:5432/detell"
     redis_url: str = "redis://localhost:6379/0"

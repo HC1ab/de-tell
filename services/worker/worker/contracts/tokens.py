@@ -1,0 +1,95 @@
+"""토큰·토큰 계획·CSS 패치·변경 내역 (PRD 8절, 14.3절 restyles·changes 테이블).
+
+흐름:  원본 스타일 트리 --bind--> TokenSet(원본)  --planner--> TokenPlan(3안의 TokenSet)
+       --rules·patch--> CssPatch(안별) + Change 목록
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+
+class TokenRole(StrEnum):
+    """역할 토큰 이름. 필요하면 추가하되 planner 프롬프트 스키마와 함께 바꾼다."""
+
+    # 색
+    PRIMARY = "color.primary"
+    ACCENT = "color.accent"
+    BACKGROUND = "color.background"
+    SURFACE = "color.surface"
+    TEXT = "color.text"
+    TEXT_MUTED = "color.text-muted"
+    BORDER = "color.border"
+    # 글꼴
+    FONT_HEADING = "font.heading"
+    FONT_BODY = "font.body"
+    # 모양
+    RADIUS_CARD = "radius.card"
+    RADIUS_BUTTON = "radius.button"
+    SHADOW_CARD = "shadow.card"
+
+
+class Token(BaseModel):
+    """W3C 디자인 토큰(DTCG)의 최소 형태. $type은 color·fontFamily·dimension·shadow."""
+
+    role: TokenRole
+    type: str = Field(description="DTCG $type")
+    value: str = Field(description="CSS 값 그대로. 예: '#1f6f5c', 'Gowun Dodum, sans-serif', '8px'")
+    selectors: list[str] = Field(default_factory=list, description="이 토큰이 묶은 원본 요소 (bind 결과)")
+    locked: bool = False
+
+
+class TokenSet(BaseModel):
+    tokens: dict[TokenRole, Token]
+
+    def to_dtcg(self) -> dict:
+        """내보내기(#36)용 DTCG JSON."""
+        out: dict = {}
+        for role, t in self.tokens.items():
+            group, name = role.value.split(".", 1)
+            out.setdefault(group, {})[name] = {"$type": t.type, "$value": t.value}
+        return out
+
+
+class CauseType(StrEnum):
+    SIGNAL = "signal"  # 신호 ID (S01 등)
+    USER_CHOICE = "user_choice"  # mood·preset·reference.color 등
+
+
+class Cause(BaseModel):
+    type: CauseType
+    id: str
+
+
+class Variant(BaseModel):
+    """토큰 계획의 한 안. LLM은 이 모양의 JSON만 낸다 (CSS를 직접 쓰지 않음, 9절)."""
+
+    label: str = Field(description="conservative·balanced·bold (보수적·균형·과감)")
+    probability: float = Field(ge=0, le=1, description="Verbalized Sampling 확률")
+    tokens: dict[TokenRole, str] = Field(description="바꿀 토큰의 새 값만")
+    causes: dict[TokenRole, list[Cause]] = Field(description="토큰마다 변경 원인. 원인 없는 변경은 버린다")
+
+
+class TokenPlan(BaseModel):
+    variants: list[Variant] = Field(min_length=1, max_length=3)
+    prompt_version: str
+    model_version: str
+
+
+class Change(BaseModel):
+    """변경 내역 한 줄 (FR-14). 화면에서 항목 단위로 되돌릴 수 있게 한다."""
+
+    cause: Cause
+    selector: str
+    property: str
+    before: str
+    after: str
+
+
+class CssPatch(BaseModel):
+    """원본 위에 덮어쓰는 스타일시트. 빼면 원본으로 돌아온다 (7절)."""
+
+    css: str
+    changes: list[Change] = Field(default_factory=list)
