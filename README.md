@@ -59,6 +59,8 @@ eval/                지표 계산 스크립트
 ## 문서
 
 - [PRD.md](./PRD.md): 제품 요구사항과 구현 가이드 (v1.1)
+- [CONTRIBUTING.md](./CONTRIBUTING.md): 내 코드는 어디에, 공통 모듈, 브랜치·PR·테스트 규칙
+- [collector/README.md](./services/worker/worker/collector/README.md): 스타일 트리 스키마 (모든 단계의 입력)
 
 ## 예정 기술 스택
 

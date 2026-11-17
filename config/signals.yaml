@@ -1,0 +1,192 @@
+# 신호 정의 (PRD 6.1절)와 판정 임계값 초기값 (14.5절).
+# 임계값은 1주차 라벨링 데이터로 2주차에 조정한다 (#23). 배점은 등급 범위 안에서만 조정 (6.3절, #47).
+# 담당: #10. 검사기 코드는 services/worker/worker/signals/sNN_*.py
+
+pattern_levels:   # 패턴 개수 등급: 0~1 낮음, 2~3 보통, 4개 이상 높음
+  medium: 2
+  high: 4
+
+signals:
+  S01:
+    name: 보라·인디고 주색
+    area: color
+    grade: P0
+    weight: 10
+    group: removable
+    source: Anthropic 블로그, Krebs, Tailwind indigo-500
+    params:
+      hue_min: 270        # OKLCH h
+      hue_max: 310
+      chroma_min: 0.08    # OKLCH C
+
+  S02:
+    name: 그라데이션 남용 (배경·버튼·제목 글자)
+    area: color
+    grade: P0
+    weight: 10
+    group: removable
+    source: Krebs, avoid-ai-design, Anthropic SKILL.md
+    params:
+      text_gradient_min_strength: 0.5   # 글자 그라데이션이 있으면 강도 최소값
+
+  S03:
+    name: 색 있는 글로우·글래스 카드
+    area: color
+    grade: P1
+    weight: 6
+    group: removable
+    source: Krebs, Impeccable
+    params:
+      shadow_chroma_min: 0.05
+      shadow_blur_min_px: 16
+
+  S04:
+    name: 영구 다크 모드 + 회색 본문 저대비
+    area: color
+    grade: P1
+    weight: 4
+    group: removable
+    source: Krebs, WCAG 2.2
+    params:
+      bg_lightness_max: 0.2     # OKLCH L
+      body_contrast_max: 7.0
+      gray_chroma_max: 0.02
+
+  S05:
+    name: 기본 글꼴만 사용
+    area: type
+    grade: P0
+    weight: 10
+    group: removable
+    source: Anthropic 블로그, Krebs, 120개 분석 60%
+    params:
+      default_fonts: [Inter, Roboto, Open Sans, Lato, Arial, system-ui, -apple-system]
+      korean_default_fonts: []  # Pretendard·Noto Sans KR 포함 여부는 #23에서 결정 (6.3절)
+
+  S06:
+    name: 템플릿화된 제목 글꼴
+    area: type
+    grade: P1
+    weight: 4
+    group: removable
+    source: Krebs, Anthropic 블로그
+    params:
+      template_fonts: [Space Grotesk, Instrument Serif, Geist, Syne, Fraunces]
+
+  S07:
+    name: 제목의 한 단어만 이탤릭·색 강조
+    area: type
+    grade: P1
+    weight: 6
+    group: removable
+    source: Anthropic SKILL.md, Krebs
+    params:
+      span_text_ratio_max: 0.4
+
+  S08:
+    name: 대문자 라벨·제목 위 눈썹 라벨
+    area: type
+    grade: P1
+    weight: 4
+    group: removable
+    source: Anthropic SKILL.md, Krebs
+    params:
+      font_size_max_px: 14
+      letter_spacing_min_em: 0.05
+      min_count: 3
+
+  S09:
+    name: 가운데 히어로 + 제목 위 알약 배지
+    area: layout
+    grade: P0
+    weight: 8
+    group: removable
+    source: Krebs, 120개 분석 51%
+    params:
+      badge_text_max: 30
+      no_badge_strength: 0.5
+
+  S10:
+    name: 아이콘 얹은 같은 카드 3~4열
+    area: layout
+    grade: P0
+    weight: 8
+    group: mitigate
+    source: Krebs, 120개 분석 63%, Boussioux
+    params:
+      width_tolerance: 0.05
+      min_cards: 3
+      max_cards: 4
+
+  S11:
+    name: 카드 위·왼쪽 색 테두리
+    area: layout
+    grade: P1
+    weight: 6
+    group: removable
+    source: Krebs
+    params:
+      border_width_min_px: 2
+      chroma_min: 0.05
+
+  S12:
+    name: 같은 모서리·같은 그림자 카드 키트
+    area: layout
+    grade: P1
+    weight: 6
+    group: removable
+    source: Anthropic SKILL.md
+    params:
+      same_ratio_min: 0.8
+
+  S13:
+    name: 컴포넌트 라이브러리 기본 테마 그대로
+    area: layout
+    grade: P1
+    weight: 4
+    group: removable
+    source: Krebs, 120개 분석 61%
+    params:
+      shadcn_vars: [--radius, --primary, --background, --foreground, --ring]
+
+  S14:
+    name: 순서 없는 01·02·03 번호, 통계 배너
+    area: layout
+    grade: P2
+    weight: 3
+    group: mitigate
+    source: Anthropic SKILL.md, Krebs
+    params:
+      stat_row_min: 3
+
+  S15:
+    name: 이모지 아이콘, 한 가지 기본 아이콘 세트
+    area: layout
+    grade: P2
+    weight: 3
+    group: mitigate
+    source: Krebs
+    params:
+      icon_set_class_prefixes: [lucide]
+
+  S16:
+    name: 모든 섹션에 같은 페이드업·바운스
+    area: motion
+    grade: P2
+    weight: 3
+    group: removable
+    source: Anthropic SKILL.md, Impeccable
+    params:
+      min_sections: 3
+      class_patterns: [aos, fade-up, fade-in, animate__]
+
+  S17:
+    name: 상투적 문구, 출처 없는 수치
+    area: copy
+    grade: P1
+    weight: 5
+    group: suggest
+    source: antislop, capitalandcompute
+    params:
+      phrases: [혁신적인, 손쉽게, 의 미래, 차원이 다른]
+      use_llm: true
