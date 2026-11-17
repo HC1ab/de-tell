@@ -1,0 +1,33 @@
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node (apps/web)
+node_modules/
+.next/
+out/
+
+# 로컬 산출물 (스냅샷·스크린샷 등은 객체 저장소에만 둔다)
+/data/
+/tmp/
+*.log
+
+# OS·에디터
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

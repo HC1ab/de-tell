@@ -11,7 +11,50 @@ AI로 만든 웹사이트의 큰 틀은 그대로 두고, AI 티가 나는 스�
 
 ## 현재 상태
 
-기획 단계입니다. 아직 코드는 없고 요구사항 문서만 있습니다. 최종 발표는 2026년 12월 21일입니다.
+저장소 뼈대와 실행 환경을 세팅한 단계입니다. 최종 발표는 2026년 12월 21일입니다.
+
+## 로컬 실행
+
+필요한 것: Docker Desktop, Python 3.11 이상
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+curl http://localhost:8000/api/health
+```
+
+`{"status":"ok", ...}`가 나오면 PostgreSQL·Redis·MinIO까지 모두 연결된 상태입니다. MinIO 콘솔은 http://localhost:9001 입니다.
+
+API만 로컬 Python으로 띄우려면 (DB·Redis·MinIO는 compose로 띄운 상태에서):
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate   # macOS·Linux: source .venv/bin/activate
+pip install -e ".[dev]"
+uvicorn api.main:app --reload
+```
+
+검사와 테스트 (CI와 같음):
+
+```bash
+ruff check . && ruff format --check . && pytest
+```
+
+## 저장소 구조
+
+```
+apps/web/            Next.js 프론트
+services/api/        FastAPI (api 패키지)
+services/common/     API·워커 공통 설정 (common 패키지)
+services/worker/     수집·진단·생성·검증 작업 (worker 패키지)
+  collector/ signals/ tokens/ planner/ rules/ guards/ reference/
+config/              판정 임계값·프리셋·글꼴·클리셰 YAML
+prompts/             버전 붙인 LLM 프롬프트
+datasets/            데이터셋 URL 목록과 라벨
+eval/                지표 계산 스크립트
+```
+
+비밀값(API 키 등)은 `.env`에만 두고 커밋하지 않습니다.
 
 ## 문서
 
