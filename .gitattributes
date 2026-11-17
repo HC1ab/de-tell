@@ -1,0 +1,5 @@
+# 줄바꿈을 LF로 통일 (Windows·macOS 혼용 대비, 컨테이너 스크립트 보호)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.zip binary
