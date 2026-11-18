@@ -56,11 +56,13 @@ services:
       seaweedfs:
         condition: service_healthy
 
-  api:
-    build:
+  # DB 스키마를 최신으로 올리고 끝난다 (#6). api는 이게 성공한 뒤에 뜬다.
+  migrate:
+    build: &appbuild
       context: .
       dockerfile: services/api/Dockerfile
-    environment:
+    command: ["alembic", "upgrade", "head"]
+    environment: &appenv
       DATABASE_URL: postgresql://${POSTGRES_USER:-detell}:${POSTGRES_PASSWORD:-detell}@postgres:5432/${POSTGRES_DB:-detell}
       REDIS_URL: redis://redis:6379/0
       S3_ENDPOINT: http://seaweedfs:8333
@@ -70,11 +72,18 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
-    ports:
-      - "8000:8000"
     depends_on:
       postgres:
         condition: service_healthy
+
+  api:
+    build: *appbuild
+    environment: *appenv
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       seaweedfs-init:

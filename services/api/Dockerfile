@@ -9,6 +9,7 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY services ./services
 COPY config ./config
+COPY alembic.ini ./
 RUN pip install .
 ENV CONFIG_DIR=/app/config
 

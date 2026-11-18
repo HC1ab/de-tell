@@ -1,18 +1,69 @@
 """공통 픽스처.
 
-신호 검사기 테스트 예시:
-
-    def test_s02_text_gradient(tree_from_html):
-        tree = tree_from_html('<h1 style="background:linear-gradient(red,blue);-webkit-background-clip:text">A</h1>')
-        r = diagnose_one("S02", tree)
-        assert r.strength >= 0.5
+- tree_from_html: HTML 조각 → 실제 Chromium 스타일 트리 (신호 검사기 테스트용, 예시는 CONTRIBUTING.md)
+- db_engine / db: 테스트 전용 PostgreSQL DB (마이그레이션 적용됨). DB가 없으면 건너뛴다.
+  로컬에서는 `docker compose up -d postgres` 후 실행. CI는 REQUIRE_DB_TESTS=1이라 건너뛰지 않는다.
 """
 
 from __future__ import annotations
 
+import os
+import uuid
+
 import pytest
 
 from worker.collector.schema import DESKTOP, MOBILE, StyleTree, Viewport
+
+
+@pytest.fixture(scope="session")
+def db_engine():
+    import psycopg
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine
+    from sqlalchemy.engine import make_url
+
+    from common.db.session import sqlalchemy_url
+    from common.settings import get_settings
+
+    base = make_url(sqlalchemy_url(get_settings().database_url))
+    admin_dsn = base.set(drivername="postgresql", database="postgres").render_as_string(hide_password=False)
+    name = f"detell_test_{uuid.uuid4().hex[:8]}"
+    try:
+        with psycopg.connect(admin_dsn, autocommit=True, connect_timeout=3) as conn:
+            conn.execute(f'CREATE DATABASE "{name}"')
+    except psycopg.OperationalError as exc:
+        if os.environ.get("REQUIRE_DB_TESTS"):
+            raise
+        pytest.skip(f"PostgreSQL 없음 (docker compose up -d postgres): {exc}")
+
+    url = base.set(database=name).render_as_string(hide_password=False)
+    cfg = Config("alembic.ini")
+    cfg.attributes["url"] = url
+    command.upgrade(cfg, "head")
+    engine = create_engine(url)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+        with psycopg.connect(admin_dsn, autocommit=True) as conn:
+            conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+@pytest.fixture
+def db(db_engine):
+    """테스트마다 롤백되는 세션."""
+    from sqlalchemy.orm import Session
+
+    conn = db_engine.connect()
+    tx = conn.begin()
+    session = Session(bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False)
+    try:
+        yield session
+    finally:
+        session.close()
+        tx.rollback()
+        conn.close()
 
 
 @pytest.fixture(scope="session")

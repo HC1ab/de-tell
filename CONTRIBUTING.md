@@ -49,6 +49,21 @@
 
 스타일 트리 스키마를 바꾸면 `SCHEMA_VERSION`을 올립니다.
 
+## DB 쓰기와 스키마 바꾸기
+
+- 모델: `common.db.models` (테이블 9개, PRD 14.3절). jsonb 컬럼은 `worker.contracts` 모델로 자동 검증됩니다
+- 세션: 워커는 `with session_scope() as s:`, API는 `db: Session = Depends(get_db)`
+- 스키마를 바꾸려면 `common/db/models.py`를 고친 뒤
+
+```bash
+docker compose up -d postgres
+alembic upgrade head
+alembic revision --autogenerate -m "무엇을 바꿨는지"
+```
+
+생성된 `common/db/migrations/versions/*.py`를 열어 확인하고 함께 커밋합니다. CI가 `alembic check`로 모델과 마이그레이션이 어긋나지 않았는지 봅니다.
+DB 테스트는 `db` 픽스처를 쓰면 테스트 전용 DB에서 돌고 끝나면 롤백됩니다.
+
 ## 브랜치와 커밋
 
 - `main`에 직접 push하지 않습니다. 항상 브랜치 → PR
