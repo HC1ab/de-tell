@@ -81,6 +81,26 @@ services:
     environment: *appenv
     ports:
       - "8000:8000"
+    healthcheck:  # --wait가 API가 실제로 응답할 때까지 기다리게
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      seaweedfs-init:
+        condition: service_completed_successfully
+
+  # RQ 워커: 수집(Chromium)·진단·생성 작업 (#7). 동시 처리는 docker compose up --scale worker=N
+  worker:
+    build:
+      context: .
+      dockerfile: services/worker/Dockerfile
+    environment: *appenv
+    shm_size: "1gb"  # Chromium은 /dev/shm이 작으면 큰 페이지에서 죽는다
     depends_on:
       migrate:
         condition: service_completed_successfully

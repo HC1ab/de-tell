@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose up -d --build --wait api || (docker compose ps -a; docker compose logs; exit 1)
+      - run: docker compose up -d --build --wait api worker || (docker compose ps -a; docker compose logs; exit 1)
       - name: API health
         run: |
           for i in $(seq 1 30); do
@@ -51,5 +51,26 @@ jobs:
           done
           docker compose logs
           exit 1
+      - name: URL 수집 end-to-end (API → 큐 → 워커 → 저장소·DB)
+        run: |
+          set -e
+          created=$(curl -fsS -X POST http://localhost:8000/api/projects -H 'content-type: application/json' -d '{"url":"https://example.com"}')
+          echo "$created"
+          job=$(echo "$created" | jq -r .job.url)
+          pid=$(echo "$created" | jq -r .project.id)
+          for i in $(seq 1 60); do
+            status=$(curl -fsS "http://localhost:8000$job" | jq -r .status)
+            [ "$status" = finished ] && break
+            [ "$status" = failed ] && { curl -fsS "http://localhost:8000$job"; docker compose logs worker; exit 1; }
+            sleep 2
+          done
+          [ "$status" = finished ] || { docker compose logs worker; exit 1; }
+          curl -fsS "http://localhost:8000/api/projects/$pid" | tee project.json
+          [ "$(jq '.snapshots | length' project.json)" = 2 ]
+          shot=$(jq -r '.snapshots[0].files.screenshot' project.json)
+          curl -fsS "http://localhost:8000$shot" -o shot.png
+          [ "$(head -c 4 shot.png | od -An -c | tr -d ' ')" = "211PNG" ]
+      - if: failure()
+        run: docker compose logs
       - if: always()
         run: docker compose down -v

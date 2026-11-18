@@ -13,6 +13,7 @@ dependencies = [
   "pydantic-settings>=2.4",
   "psycopg[binary]>=3.2",
   "redis>=5.0",
+  "rq>=2.0",
   "httpx>=0.27",
   "boto3>=1.35",
   "pyyaml>=6.0",
@@ -28,6 +29,7 @@ worker = [
 ]
 dev = [
   "pytest>=8.3",
+  "fakeredis>=2.26",
   "ruff>=0.6",
 ]
 
@@ -47,6 +49,10 @@ target-version = "py311"
 select = ["E", "F", "W", "I", "UP", "B"]
 # 줄 길이는 포매터가 맞춘다. 한국어 설명문·주석 때문에 E501은 끈다.
 ignore = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI 의존성 주입 관용구 (Depends 등)는 B008 예외
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.Form", "fastapi.Body"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["api", "common", "worker"]

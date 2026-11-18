@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_api_key: SecretStr = SecretStr("")
 
+    # 브라우저에서 API를 부를 수 있는 프론트 주소. 환경 변수는 JSON 배열: CORS_ORIGINS='["http://localhost:3000"]'
+    cors_origins: list[str] = ["http://localhost:3000"]
+
     # 외부 연결 확인 제한 시간(초)
     health_timeout: float = 2.0
 
