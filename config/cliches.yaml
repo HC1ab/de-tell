@@ -1,0 +1,87 @@
+# 새 클리셰 군집 (PRD 8절 4단계, FR-19). 결과물 분석으로 갱신한다.
+# 검사기: services/worker/worker/guards/cliche.py (#43)
+#
+# 군집 = 조건 여러 개. 결과 토큰이 조건을 모두 만족하면 '해당', 일부만 맞으면 그 비율만큼 점수를 준다.
+# score: 모두 맞을 때 클리셰 점수. 결과물의 클리셰 점수 합은 10점 이하가 목표 (11절)
+# retry_axes: 해당하면 다시 뽑을 스타일 축 (사용자가 직접 고른 축은 빼고 요청)
+# token_checkable: false인 군집은 토큰만으로 판정할 수 없다 (배치·문구·마크업). 검사기는 건너뛰고
+#                  프롬프트의 '피할 것' 목록(#26)과 사람 확인에만 쓴다.
+#
+# 조건 종류
+#   color_near:  {role, hex, delta_e_max}            역할 토큰 색이 이 색과 CIEDE2000 이내
+#   color_oklch: {role, l_max|l_min, c_min|c_max, hues: [[lo, hi], ...]}  역할 토큰 색의 OKLCH 범위
+#   font_in:     {role, families: [...]}             글꼴 토큰의 첫 글꼴이 목록에 있음
+#   font_class:  {role, classes: [...]}              글꼴 토큰의 분류 (config/fonts.yaml 기준)
+#   radius_max:  {roles: [...], px}                  모서리 토큰이 모두 이 값 이하
+#   radius_min:  {roles: [...], px}
+#   radius_equal: {roles: [...]}                     모서리 토큰 값이 모두 같음
+#   shadow_none: {role}
+#   shadow_gray: {role, alpha_min, alpha_max, blur_max}  무채색 반투명 그림자
+#   token_present: {role}
+
+clusters:
+  cream_serif_terracotta:
+    name: 크림 배경 + 고대비 세리프 제목 + 테라코타 강조
+    score: 20
+    retry_axes: [temperature, font_class, accent_hue]
+    conditions:
+      - {type: color_near, role: color.background, hex: "#F4F1EA", delta_e_max: 6}
+      - {type: font_class, role: font.heading, classes: [serif]}
+      - {type: color_near, role: color.accent, hex: "#D97757", delta_e_max: 10}
+
+  black_neon_accent:
+    name: 거의 검정 배경 + 형광 초록·주홍 강조 하나
+    score: 20
+    retry_axes: [accent_hue, temperature]
+    conditions:
+      - {type: color_oklch, role: color.background, l_max: 0.2}
+      - {type: color_oklch, role: color.accent, c_min: 0.18, hues: [[125, 155], [25, 50]]}
+
+  newspaper_hairline:
+    name: 신문형 헤어라인, 모서리 0, 빽빽한 단
+    score: 15
+    retry_axes: [radius, shadow, density]
+    token_checkable: partial   # '빽빽한 단'은 토큰에 없다. 모서리 0 + 그림자 없음 + 테두리 토큰만 본다
+    conditions:
+      - {type: radius_max, roles: [radius.card, radius.button], px: 0}
+      - {type: shadow_none, role: shadow.card}
+      - {type: token_present, role: color.border}
+      - {type: font_class, role: font.heading, classes: [serif]}
+
+  uniform_gray_shadow_cards:
+    name: 모든 카드에 같은 모서리·같은 회색 그림자 (rgba(0,0,0,.1))
+    score: 10
+    retry_axes: [radius, shadow]
+    conditions:
+      - {type: shadow_gray, role: shadow.card, alpha_min: 0.05, alpha_max: 0.15, blur_max: 16}
+      - {type: radius_equal, roles: [radius.card, radius.button]}
+      - {type: radius_min, roles: [radius.card], px: 8}
+
+  eyebrow_meta_arrow:
+    name: 대문자 눈썹 라벨, 'A · B · C' 메타, 링크마다 붙은 →
+    score: 10
+    retry_axes: []
+    token_checkable: false
+    conditions: []
+
+  earthy_playfair_inter:
+    name: 흙색 계열 팔레트 + Playfair Display·Cormorant 제목 + Inter 본문
+    score: 20
+    retry_axes: [font_class, accent_hue, temperature]
+    conditions:
+      - {type: color_oklch, role: color.accent, c_min: 0.03, c_max: 0.14, hues: [[35, 95]]}
+      - {type: font_in, role: font.heading, families: [Playfair Display, Cormorant, Cormorant Garamond]}
+      - {type: font_in, role: font.body, families: [Inter]}
+
+  template_heading_font:
+    name: 템플릿 제목 글꼴 (Space Grotesk, Instrument Serif, Geist, Syne, Fraunces)
+    score: 15
+    retry_axes: [font_class]
+    conditions:
+      - {type: font_in, role: font.heading, families: [Space Grotesk, Instrument Serif, Geist, Syne, Fraunces]}
+
+scoring:
+  # 일부 조건만 맞을 때: score × (맞은 조건 수 / 전체 조건 수). 이 비율 미만이면 0점
+  partial_min_ratio: 0.5
+  # 클리셰 점수 합이 이 값을 넘으면 그 결과는 실패 (11절 목표)
+  max_total: 10

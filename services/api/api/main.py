@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from api.routes import health, jobs, projects
+from api.routes import health, jobs, presets, projects
 from common.errors import AppError
 from common.settings import get_settings
 
@@ -45,3 +45,4 @@ def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
 app.include_router(health.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
 app.include_router(jobs.router, prefix="/api")
+app.include_router(presets.router, prefix="/api")

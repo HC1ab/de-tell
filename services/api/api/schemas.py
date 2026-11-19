@@ -67,3 +67,35 @@ class JobOut(BaseModel):
     error: ErrorOut | None = Field(None, description="failed일 때 사용자에게 보여 줄 오류")
     enqueued_at: datetime | None = None
     ended_at: datetime | None = None
+
+
+class PresetOut(BaseModel):
+    """프리셋 하나. 범위 값의 뜻은 config/presets.yaml 머리말."""
+
+    id: str
+    name: str
+    description: str
+    ranges: dict = Field(
+        description="스타일 벡터 축별 허용 범위 (accent_hue·temperature·font_class·radius·shadow·density)"
+    )
+    rank: int | None = Field(None, description="추천 순위 (project_id를 줬을 때)")
+    reasons: list[str] = Field(default_factory=list, description="추천 이유")
+
+    @classmethod
+    def from_range(cls, p, rank: int | None = None, reasons: list[str] | None = None) -> PresetOut:
+        ranges = p.model_dump(
+            mode="json", include={"accent_hue", "temperature", "font_class", "radius", "shadow", "density"}
+        )
+        return cls(
+            id=p.id.value,
+            name=p.name,
+            description=p.description,
+            ranges=ranges,
+            rank=rank,
+            reasons=reasons or [],
+        )
+
+
+class PresetsOut(BaseModel):
+    presets: list[PresetOut]
+    recommended: str | None = Field(None, description="프리셋을 고르지 않았을 때 쓸 1순위 (FR-09)")

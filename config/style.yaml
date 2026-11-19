@@ -1,0 +1,56 @@
+# 스타일 벡터 6축 계산 기준 (PRD 14.7절).
+# 다양성 가드(#42), 클리셰 검사(#43), 참고 DNA(#29·#30), 프리셋 추천(#17)이 같은 기준을 쓴다.
+# 모든 값은 초기값이다. 3주차 파일럿(15절)에서 조정한다.
+
+temperature:
+  # OKLCH 색상각 구간. 어느 쪽에도 없으면 중립으로 본다 (연두·자홍 근처)
+  warm_hues: [[345, 360], [0, 110]]
+  cool_hues: [[160, 300]]
+  # 무채색에 가까운 색(크림·슬레이트 같은 색조 있는 중립색)도 온도를 갖기 때문에 이 채도부터 센다
+  min_chroma: 0.005
+  # 색마다 (가중치 × 채도)로 방향을 평균한 값. 이 값 이상이면 따뜻함, -이 값 이하면 차가움
+  lean_min: 0.3
+  # 팔레트 전체의 평균 채도가 이보다 낮으면 방향과 상관없이 중립
+  neutral_mass_max: 0.004
+  # TokenSet으로 온도를 낼 때 역할별 가중치 (면적을 모르므로 역할로 대신한다)
+  token_weights:
+    color.background: 4
+    color.surface: 2
+    color.primary: 2
+    color.accent: 1
+    color.text: 1
+    color.text-muted: 0.5
+    color.border: 0.5
+
+radius:
+  # 14.7절: 0(0~2px), 1(4~8px), 2(12px 이상). 사이 값은 가까운 쪽으로
+  sharp_max_px: 3
+  soft_max_px: 10
+
+shadow:
+  # 14.7절: 0(없음), 1(약함, blur < 12px), 2(강함)
+  strong_blur_px: 12
+  # 그림자 색이 이만큼 투명하면 없는 것으로 본다
+  min_alpha: 0.02
+
+density:
+  # 섹션 세로 안쪽 여백(위+아래 평균, px)의 중앙값. MVP는 표시만 (10.2절)
+  tight_max_px: 40
+  loose_min_px: 96
+
+distance:
+  # 거리 = Σ 가중치 × 차이. 색상각 차이는 각도 차/180, 나머지는 등급이 다르면 1 (14.7절)
+  weights:
+    accent_hue: 1.0
+    temperature: 1.0
+    font_class: 1.0
+    radius: 1.0
+    shadow: 1.0
+    density: 1.0
+
+palette:
+  # 스타일 트리에서 대표색을 뽑을 때 (참고 DNA #29, 프리셋 추천 #17)
+  max_colors: 6
+  merge_delta_e: 8          # CIEDE2000가 이보다 작은 색은 한 색으로 합친다
+  text_area_ratio: 0.5      # 글자 면적 ≈ 글자 수 × font-size² × 이 값
+  chromatic_min: 0.05       # 주색·강조색 후보가 되는 최소 채도

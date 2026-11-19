@@ -1,0 +1,88 @@
+# 스타일 프리셋 6종 (PRD 10.1, 14.7절, FR-09). 고정값이 아니라 스타일 벡터 축별 허용 범위다.
+# 3안은 이 범위 안에서 뽑고(planner #26), 다양성 기준(#42)을 못 넘으면 다시 뽑는다.
+#
+# accent_hue: 강조색 OKLCH 색상각 범위
+#   relative: N   → 원본 강조색 ±N° (원본 브랜드색을 살리는 프리셋)
+#   ranges: [[lo, hi], ...] → 절대 범위 (lo > hi면 360을 감싼다)
+#   any: true     → 제한 없음
+# temperature: warm · neutral · cool
+# font_class: serif · sans · display · handwriting (제목 글꼴 기준)
+# radius: 0(0~2px) · 1(4~8px) · 2(12px 이상), shadow: 0(없음) · 1(약함) · 2(강함)
+# density: tight · normal · loose (MVP는 표시만)
+# industries: 추천용 업종 키워드. 페이지 제목·h1·meta에 나오면 그 프리셋 점수를 올린다
+#
+# 모서리·그림자 등급은 3단계라 색 고정 시 규칙(11절)을 만족시킬 수 있다. 등급은 config/style.yaml 기준.
+# 범위 값은 초기값이다. 프리셋끼리 범위가 겹치는 것은 괜찮지만 6종이 모두 같은 축만 열어 두면 3안이 벌어지지 않는다.
+
+presets:
+  editorial:
+    name: 에디토리얼
+    description: 잡지처럼 글꼴 대비가 크고 장식이 적은 지면
+    accent_hue: {relative: 40}
+    temperature: [warm, neutral]
+    font_class: [serif]
+    radius: [0]
+    shadow: [0]
+    density: [normal, loose]
+    industries: [매거진, 잡지, 블로그, 출판, 뉴스, 저널, 에세이, 칼럼, 책, 레터, magazine, journal, blog, news]
+
+  local_shop:
+    name: 따뜻한 동네 가게
+    description: 따뜻한 색과 둥근 모서리의 친근한 가게
+    accent_hue: {ranges: [[20, 100]]}
+    temperature: [warm]
+    font_class: [sans, serif, handwriting]
+    radius: [1, 2]
+    shadow: [0, 1]
+    density: [normal]
+    industries: [카페, 베이커리, 빵, 식당, 맛집, 꽃집, 플라워, 미용실, 헤어, 반찬, 정육, 동네, 가게, 커피, 디저트, 예약, cafe, bakery, coffee, restaurant]
+
+  tech_minimal:
+    name: 테크 미니멀
+    description: 원본 브랜드색을 살린 절제된 산세리프
+    accent_hue: {relative: 25}
+    temperature: [neutral, cool]
+    font_class: [sans]
+    radius: [0, 1]
+    shadow: [0, 1]
+    density: [normal, loose]
+    industries: [AI, SaaS, 플랫폼, 솔루션, 개발, 소프트웨어, 앱, API, 데이터, 클라우드, 자동화, 스타트업, 서비스, platform, software, app, developer]
+
+  retro_poster:
+    name: 레트로 포스터
+    description: 강한 원색과 굵은 제목 글꼴, 평평한 면
+    accent_hue: {ranges: [[15, 75], [180, 230]]}
+    temperature: [warm, neutral]
+    font_class: [display, serif]
+    radius: [0, 1]
+    shadow: [0]
+    density: [tight, normal]
+    industries: [공연, 페스티벌, 축제, 전시, 행사, 이벤트, 음악, 밴드, 영화, 팝업, festival, event, music, concert]
+
+  brutalism:
+    name: 브루탈리즘
+    description: 모서리 없는 굵은 경계와 날것의 대비
+    accent_hue: {any: true}
+    temperature: [warm, neutral, cool]
+    font_class: [sans, display]
+    radius: [0]
+    shadow: [0, 2]
+    density: [tight]
+    industries: [포트폴리오, 스튜디오, 에이전시, 디자인, 아트, 갤러리, 크리에이티브, portfolio, studio, agency, gallery]
+
+  handmade:
+    name: 손맛 핸드메이드
+    description: 흙색·초록 계열과 손글씨 느낌의 공방
+    accent_hue: {ranges: [[20, 160]]}
+    temperature: [warm]
+    font_class: [handwriting, serif]
+    radius: [1, 2]
+    shadow: [0, 1]
+    density: [normal, loose]
+    industries: [공방, 핸드메이드, 수제, 도자기, 뜨개, 캔들, 클래스, 원데이, 농장, 유기농, 텃밭, 비누, handmade, craft, pottery]
+
+recommend:
+  # 1순위 = 점수가 가장 높은 프리셋. 같으면 default_order 순서 (10.1절: 업종 + 원본 팔레트 온도의 단순 규칙)
+  industry_weight: 2        # 업종 키워드가 하나라도 맞으면
+  temperature_weight: 1     # 원본 팔레트 온도가 프리셋 온도 범위 안이면
+  default_order: [tech_minimal, editorial, local_shop, handmade, retro_poster, brutalism]
