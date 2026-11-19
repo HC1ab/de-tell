@@ -10,6 +10,13 @@ def test_all_cards_share_radius_and_shadow(run_signal):
     assert r.strength == 1 and len(r.selectors) == 4
 
 
+def test_transparent_ring_layers_are_ignored(run_signal):
+    ring = "0 0 #0000, 0 0 #0000, "
+    a = "border-radius:16px;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,.08)"
+    b = f"border-radius:16px;background:#fff;box-shadow:{ring}0 4px 12px rgba(0,0,0,.08)"
+    assert run_signal("S12", _card(a) * 2 + _card(b) * 2).strength == 1
+
+
 def test_varied_cards(run_signal):
     html = (
         _card(KIT) + _card("border-radius:4px;background:#fee") + _card("border:2px solid #000") + _card(KIT)
