@@ -1,4 +1,7 @@
-"""참고 디자인 API (#29). DB가 없으면 건너뛴다 (tests/conftest.py db 픽스처)."""
+"""참고 디자인 API (#29). DB가 없으면 건너뛴다 (tests/conftest.py db 픽스처).
+
+API는 작업을 넣기 전에 주소를 DNS로 확인한다 (validate_url). 그래서 테스트 주소는 실제로 해석되는 example.com을 쓴다.
+"""
 
 from contextlib import contextmanager
 
@@ -25,7 +28,7 @@ DNA = StyleDna(
 
 
 class _Snap:
-    final_url = "https://ref.example.com/"
+    final_url = "https://example.com/ref/"
     captures = {"desktop": type("C", (), {"tree": None})()}
 
 
@@ -60,14 +63,14 @@ def project(db):
 
 
 def test_reference_url_creates_dna(client, project):
-    r = client.post(f"/api/projects/{project.id}/reference", json={"url": "https://ref.example.com"})
+    r = client.post(f"/api/projects/{project.id}/reference", json={"url": "https://example.com/ref"})
     assert r.status_code == 202, r.text
     job = client.get(r.json()["url"]).json()
     assert job["status"] == "finished"
     dna_id = job["result"]["style_dna_id"]
 
     got = client.get(f"/api/style-dnas/{dna_id}").json()
-    assert got["source_type"] == "url" and got["source_url"] == "https://ref.example.com/"
+    assert got["source_type"] == "url" and got["source_url"] == "https://example.com/ref/"
     assert got["dna"]["font_class"] == "serif" and not got["confirmed_by_user"]
 
 
@@ -102,13 +105,13 @@ def test_reference_errors(client, project, monkeypatch):
         raise CollectError("LOGIN_REQUIRED", "로그인이 필요한 페이지는 수집하지 않습니다.")
 
     monkeypatch.setattr(tasks, "capture_url", login_page)
-    r = client.post(f"/api/projects/{project.id}/reference", json={"url": "https://ref.example.com/login"})
+    r = client.post(f"/api/projects/{project.id}/reference", json={"url": "https://example.com/login"})
     job = client.get(r.json()["url"]).json()
     assert job["status"] == "failed" and job["error"]["code"] == "LOGIN_REQUIRED"
 
 
 def test_unknown_project(client):
     r = client.post(
-        "/api/projects/00000000-0000-0000-0000-000000000000/reference", json={"url": "https://a.com"}
+        "/api/projects/00000000-0000-0000-0000-000000000000/reference", json={"url": "https://example.com"}
     )
     assert r.status_code == 404
