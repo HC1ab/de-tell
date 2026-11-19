@@ -18,6 +18,7 @@ signals:
       hue_min: 270        # OKLCH h
       hue_max: 310
       chroma_min: 0.08    # OKLCH C
+      accent_chroma_min: 0.05   # 버튼·링크가 아닌 요소는 이 채도 이상 배경을 깔았을 때만 강조 요소로 본다
 
   S02:
     name: 그라데이션 남용 (배경·버튼·제목 글자)
@@ -28,6 +29,8 @@ signals:
     source: Krebs, avoid-ai-design, Anthropic SKILL.md
     params:
       text_gradient_min_strength: 0.5   # 글자 그라데이션이 있으면 강도 최소값
+      gradient_chroma_min: 0.05         # 정지점 중 하나라도 이 채도 이상이어야 셈 (무채색 어둡게 깔기 제외)
+      band_width_min: 0.9               # body·main 바로 아래에서 화면 폭 이 비율 이상인 블록은 섹션
 
   S03:
     name: 색 있는 글로우·글래스 카드
@@ -51,6 +54,8 @@ signals:
       bg_lightness_max: 0.2     # OKLCH L
       body_contrast_max: 7.0
       gray_chroma_max: 0.02
+      gray_lightness_max: 0.9   # 회색 본문의 밝기 상한 (흰 글자도 C가 0이라 뺀다)
+      text_share_min: 0.5       # 본문 글자 수 중 이 비율 이상이면 '다크 페이지', '저대비 본문'
 
   S05:
     name: 기본 글꼴만 사용
