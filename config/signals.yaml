@@ -152,7 +152,17 @@ signals:
     group: removable
     source: Krebs, 120개 분석 61%
     params:
-      shadcn_vars: [--radius, --primary, --background, --foreground, --ring]
+      # shadcn/ui init 기본값 (v3 slate·zinc의 HSL 표기, v4의 oklch 표기). 값은 공백을 하나로 줄여 비교
+      shadcn_defaults:
+        --radius: [0.5rem, 0.625rem]
+        --background: [0 0% 100%, oklch(1 0 0)]
+        --foreground: [222.2 84% 4.9%, 240 10% 3.9%, oklch(0.145 0 0)]
+        --primary: [222.2 47.4% 11.2%, 240 5.9% 10%, oklch(0.205 0 0)]
+        --ring: [222.2 84% 4.9%, 240 10% 3.9%, 240 5.9% 10%, oklch(0.708 0 0)]
+      # Tailwind 기본 팔레트 (config/tailwind_palette.yaml)만 쓰는지
+      tailwind_min_colors: 3      # 유채색이 이만큼은 있어야 판정
+      tailwind_ratio_min: 0.9     # 팔레트 색 비율이 이 이상이면 해당
+      tailwind_delta_e_max: 1.0   # 팔레트 색과 이만큼 가까우면 같은 색
 
   S14:
     name: 순서 없는 01·02·03 번호, 통계 배너
