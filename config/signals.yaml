@@ -122,6 +122,7 @@ signals:
       width_tolerance: 0.05
       min_cards: 3
       max_cards: 4
+      mitigated_strength: 0.5   # 카드 하나만 강조된(완화된) 그룹의 강도 (15절)
 
   S11:
     name: 카드 위·왼쪽 색 테두리

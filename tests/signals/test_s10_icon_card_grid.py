@@ -41,3 +41,10 @@ def test_unequal_widths(run_signal):
         + "</div>"
     )
     assert run_signal("S10", html).strength == 0
+
+
+def test_one_emphasized_card_counts_as_mitigated(run_signal):
+    plain = f'<div style="background:#fff">{ICON}<h3>제목</h3><p>설명 문단입니다.</p></div>'
+    loud = f'<div style="background:#111;color:#fff">{ICON}<h3>제목</h3><p>설명 문단입니다.</p></div>'
+    html = GRID.format(n=3, cards=loud + plain * 2)
+    assert run_signal("S10", html).strength == 0.5

@@ -5,11 +5,16 @@
 
 - 카드형 그룹: 첫 줄에 너비가 같은 형제가 3~4개이고, 각 형제 안에 텍스트 요소가 2개 이상인 묶음 (6개 = 3열 × 2줄도 한 그룹)
 - 아이콘: 한 변 8~96px인 svg·img. 제목(h2~h6 또는 굵기 600 이상)보다 위에 있어야 한다
+- 완화된 그룹(카드 하나만 배경·테두리·그림자가 다르고 나머지는 같음)은 mitigated_strength만큼만 센다 (15절, 재진단 게이트 #37)
 """
+
+from collections import Counter
 
 from worker.collector.schema import StyleNode
 from worker.contracts.diagnosis import SignalResult
 from worker.signals.base import CheckContext, register
+from worker.utils.color import is_visible, to_hex
+from worker.utils.css import px, shadows
 
 _ICON_MIN, _ICON_MAX = 8, 96
 _HEADINGS = {"h2", "h3", "h4", "h5", "h6"}
@@ -32,6 +37,25 @@ def _icon_card(ctx: CheckContext, card: StyleNode) -> bool:
     return has_para and icon_above
 
 
+def _look(n: StyleNode) -> tuple:
+    s = n.styles
+    border = max(
+        (px(s.get(f"border-{side}-width", "0px")) or 0) for side in ("top", "right", "bottom", "left")
+    )
+    shadow = tuple(x for x in shadows(s.get("box-shadow", "none")) if is_visible(x.color))
+    return (
+        to_hex(s.get("background-color", "")) if is_visible(s.get("background-color", "")) else None,
+        border,
+        shadow,
+    )
+
+
+def _one_emphasized(cards: list[StyleNode]) -> bool:
+    """카드 하나만 겉모양이 다르고 나머지는 모두 같은가 (S10 완화 규칙 '카드 하나만 강조')."""
+    looks = Counter(_look(c) for c in cards)
+    return len(looks) == 2 and sorted(looks.values())[0] == 1
+
+
 def _candidate(ctx: CheckContext, parent: StyleNode, p: dict) -> list[StyleNode] | None:
     rows = ctx.rows(parent)
     if not rows or not (p["min_cards"] <= len(rows[0]) <= p["max_cards"]):
@@ -51,8 +75,9 @@ def check(ctx: CheckContext) -> SignalResult:
     if not groups:
         return SignalResult(strength=0)
     hits = [g for g in groups if all(_icon_card(ctx, c) for c in g)]
+    weight = sum(ctx.params["mitigated_strength"] if _one_emphasized(g) else 1.0 for g in hits)
     return SignalResult(
-        strength=len(hits) / len(groups),
+        strength=weight / len(groups),
         selectors=[c.selector for g in hits for c in g],
         note=f"카드형 그룹 {len(groups)}개 중 {len(hits)}개가 아이콘+제목+문단 카드 {', '.join(str(len(g)) for g in hits)}개"
         if hits
