@@ -6,6 +6,10 @@ pattern_levels:   # 패턴 개수 등급: 0~1 낮음, 2~3 보통, 4개 이상 �
   medium: 2
   high: 4
 
+regate:   # 재진단 게이트 (PRD 8절 5단계, FR-17, #37)
+  retry_grades: [P0]            # 이 등급의 '없앨 수 있음' 신호가 남으면 그 신호 규칙만 다시 적용
+  mitigated_max_strength: 0.5   # '완화만' 묶음(S10)은 이 강도 이하면 완화된 것으로 본다 (15절)
+
 signals:
   S01:
     name: 보라·인디고 주색
