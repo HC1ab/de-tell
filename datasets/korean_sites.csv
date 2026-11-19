@@ -1,0 +1,67 @@
+id,group,url,name,category,source,builder,builder_evidence,reserve
+ai01,ai,https://seoul-build-vision.lovable.app/,서울 건축 인테리어,시공·인테리어,검색(site:lovable.app),lovable,lovable.app 도메인,0
+ai02,ai,https://tikit.lovable.app/,티킷,상담 중개,검색(site:lovable.app),lovable,lovable.app 도메인,0
+ai03,ai,https://maple-muyeong.lovable.app/,메이플 보스 대리컨,게임 서비스,검색(site:lovable.app),lovable,lovable.app 도메인,0
+ai04,ai,https://halfcruise.lovable.app/,몽땅크루즈,여행 예약,검색(site:lovable.app),lovable,lovable.app 도메인,0
+ai05,ai,https://momo-pink-tarot.lovable.app/,모모타로,타로·운세,검색(site:lovable.app),lovable,lovable.app 도메인,0
+ai06,ai,https://festi-play.lovable.app/,페스티플레이,행사·B2B 서비스,검색(site:lovable.app),lovable,lovable.app 도메인,0
+ai07,ai,https://hyosin-sparkle-folio.lovable.app/,이효신 포트폴리오,개인 포트폴리오,검색(site:lovable.app),lovable,lovable.app 도메인,0
+ai08,ai,https://alih.lovable.app/,아시아리그 아이스하키,스포츠 정보,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai09,ai,https://namecard-maker.lovable.app/,크리스마스 3D 명함,명함·제작 도구,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai10,ai,https://card-hug-page.lovable.app/,디지털 명함,명함·제작 도구,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai11,ai,https://message-of-hope.lovable.app/,희망사주,타로·운세,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai12,ai,https://prompt-flip-box.lovable.app/,상위 1% GPT 프롬프트,콘텐츠 라이브러리,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai13,ai,https://tteokguk.lovable.app/,복 담은 떡국,이벤트·소셜,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai14,ai,https://babycheck.lovable.app/,베비체크,육아 앱,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai15,ai,https://memorization.lovable.app/,암기준섹,교육 앱,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai16,ai,https://eastsea-wishes.lovable.app/,새해 소원 유리병,이벤트·소셜,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai17,ai,https://persona-theater.lovable.app/,Persona Theater,B2B SaaS,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai18,ai,https://fresh-spotlight.lovable.app/,ProductHuntKR,테크 뉴스,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai19,ai,https://mongle.lovable.app/,몽글 꿈해몽,타로·운세,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai20,ai,https://mindful-stroke.lovable.app/,힐링 드로잉,웰니스 앱,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai21,ai,https://tactile-acrylic-spin.lovable.app/,3D 아크릴 명함,명함·제작 도구,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai22,ai,https://heymong-ai.lovable.app/,꿈돼지,타로·운세,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai23,ai,https://tegen-lab.lovable.app/,Tegen Lab,심리 테스트,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai24,ai,https://waii-street.lovable.app/,wAIl Street Simulator,게임,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai25,ai,https://manitto-secret-gift.lovable.app/,마니또 게임,이벤트·소셜,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai26,ai,https://korea.lovable.app/,Lovable Community Korea,커뮤니티,검색(site:lovable.app),lovable,lovable.app 도메인,0
+ai27,ai,https://arxiv-paper-saver.lovable.app/,arXiv Smart Downloader,생산성 도구,검색(site:lovable.app),lovable,lovable.app 도메인,0
+ai28,ai,https://claude-code-landing-tan.vercel.app/,DAYFOCUS LAB,교육·클래스,검색(site:vercel.app),claude-code(추정),프로젝트명 claude-code-landing·Next.js,0
+ai29,ai,https://booclass1.vercel.app/,부스트클래스,교육·클래스,검색(site:vercel.app),vibe-coding(추정),사이트가 바이브코딩 홈페이지 강의,0
+ai30,ai,https://nanassam-classes.vercel.app/,나나쌤 디지털·AI 교육,교육·클래스,검색(site:vercel.app),vibe-coding(추정),Tailwind CDN 단일 파일·Pretendard,0
+air1,ai,https://ai-practical-2nd-v3.vercel.app/,AI 실무완성 클래스 2기,교육·클래스,검색(site:vercel.app),미확인,Next.js·Pretendard,1
+air2,ai,https://elliekim1004.netlify.app/,AI 교육 & 컨설팅 퍼스널 랜딩,개인 브랜딩,검색(site:netlify.app),vibe-coding(추정),Tailwind CDN 단일 파일,1
+air3,ai,https://hongmangbo-idiv.vercel.app/,LMK재경 AI 영상 제작 클래스,교육·클래스,검색(site:vercel.app),미확인,Pretendard,1
+air4,ai,https://vocajjang.vercel.app/,속성보카,교육 앱,검색(site:vercel.app),미확인,Inter,1
+air5,ai,https://dtb-music.vercel.app/,DTB Music Studio,음악 학원·연습실,검색(site:vercel.app),미확인,,1
+de01,designer,https://ordinarypeople.info/,오디너리피플,디자인 스튜디오,Design Compass 국내 스튜디오 20,squarespace,,0
+de02,designer,https://everyday-practice.com/,일상의실천,디자인 스튜디오,Design Compass 국내 스튜디오 20,wordpress,,0
+de03,designer,https://total-impact.net/,토탈임팩트,디자인 스튜디오,Design Compass 국내 스튜디오 20,custom,,0
+de04,designer,http://enspiregroup.org/,엔스파이어,브랜딩 에이전시,Design Compass 국내 스튜디오 20,wordpress,,0
+de05,designer,https://www.designfever.com/,디자인피버,디지털 에이전시,Design Compass 국내 스튜디오 20,custom,,0
+de06,designer,https://www.eggplantfactory.co.kr/,가지공장,브랜딩 에이전시,Design Compass 국내 스튜디오 20,wordpress,,0
+de07,designer,http://www.triangle-studio.co.kr/,트라이앵글 스튜디오,디자인 스튜디오,Design Compass 국내 스튜디오 20,wordpress,,0
+de08,designer,http://www.ag.co.kr/,안그라픽스,디자인 스튜디오·출판,Design Compass 국내 스튜디오 20,custom,,0
+de09,designer,https://cast-branding.com/,CAST(구 폼펑션),브랜딩 에이전시,Design Compass 국내 스튜디오 20,webflow,,0
+de10,designer,https://duotone.io/,듀오톤,디지털 에이전시,Design Compass 국내 스튜디오 20,custom,,0
+de11,designer,https://workroom.kr/,워크룸,디자인 스튜디오·출판,국내 스튜디오 목록(brandb·design.co.kr),wordpress,,0
+de12,designer,https://www.upleat.com/,유플리트,디지털 에이전시,GDWEB 선정작,framer,,0
+de13,designer,https://hohocompany.com/,호호컴퍼니,IT 서비스,GDWEB 선정작,custom,,0
+de14,designer,https://kommini.com/,콤미니,패션·쇼핑몰,GDWEB 선정작,cafe24,,0
+de15,designer,https://remaincareer.com/,리메인커리어,교육·클래스,GDWEB 선정작,custom,,0
+de16,designer,https://www.wacky.kr/,왜키컴퍼니,디지털 에이전시,GDWEB 선정작,webflow,,0
+de17,designer,https://solewofficial.com/,솔유,패션·쇼핑몰,GDWEB 선정작,cafe24,,0
+de18,designer,https://www.onflou.com/,온플루,브랜드,GDWEB 선정작,custom,,0
+de19,designer,https://unixshop.co.kr/,유닉스,뷰티·쇼핑몰,GDWEB 선정작,cafe24,,0
+de20,designer,https://plan-et.co.kr/,플래닛,브랜드,GDWEB 선정작,cafe24,,0
+de21,designer,https://devs7ud.io/,데브스튜디오,디지털 에이전시,GDWEB 선정작,custom,,0
+de22,designer,https://www.dminusone.com/,디마이너스원,디지털 에이전시,GDWEB 선정작,custom,,0
+de23,designer,https://unipics.com/,유니픽스,디지털 에이전시,GDWEB 선정작,custom,,0
+de24,designer,https://www.short-flow.com/,숏플로우,플랫폼 서비스,GDWEB 선정작,custom,,0
+de25,designer,https://www.mediabrain.co.kr/,미디어브레인,디지털 에이전시,GDWEB 선정작,custom,,0
+de26,designer,https://www.dfy.co.kr/,디파이,디지털 에이전시,GDWEB 선정작,custom,,0
+de27,designer,https://skunkworks.co.kr/,스컹크웍스스튜디오,디지털 에이전시,GDWEB 선정작,custom,,0
+de28,designer,https://remainlayer.com/,리메인레이어,디지털 에이전시,GDWEB 선정작,custom,,0
+de29,designer,https://designhouse.co.kr/,디자인하우스,출판·미디어,GDWEB 선정작,custom,,0
+de30,designer,https://www.acryl.ai/,아크릴,IT 서비스,GDWEB 선정작,custom,,0
+der1,designer,https://unk-korea.com/,유엔케이코리아,제조·B2B,GDWEB 선정작,wix,,1
