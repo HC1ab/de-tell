@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, File, UploadFile, status
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from api.deps import get_db, get_queues
 from api.schemas import JobRef, ReferenceCreate, StyleDnaOut, StyleDnaPatch
+from common import storage
 from common.db import models as m
 from common.errors import AppError, NotFound
 from common.queue import COLLECT_TIMEOUT_S, RESULT_TTL_S
@@ -51,6 +52,57 @@ def create_reference(
         "worker.tasks.extract_reference_url",
         str(project_id),
         url,
+        job_timeout=COLLECT_TIMEOUT_S,
+        result_ttl=RESULT_TTL_S,
+        failure_ttl=RESULT_TTL_S,
+        meta={"project_id": str(project_id), "kind": "reference"},
+    )
+    return JobRef(id=job.id, status=job.get_status().value, url=f"/api/jobs/{job.id}")
+
+
+_IMAGE_TYPES = {b"\x89PNG\r\n\x1a\n": "image/png", b"\xff\xd8\xff": "image/jpeg"}
+
+
+def _image_type(data: bytes) -> str | None:
+    return next((ct for magic, ct in _IMAGE_TYPES.items() if data.startswith(magic)), None)
+
+
+@router.post(
+    "/projects/{project_id}/reference/screenshots",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=JobRef,
+)
+def create_reference_from_screenshots(
+    project_id: uuid.UUID,
+    files: list[UploadFile] = File(description="참고 디자인 스크린샷 1~3장 (PNG·JPG)"),
+    db: Session = Depends(get_db),
+    queues=Depends(get_queues),
+) -> JobRef:
+    """스크린샷에서 스타일 DNA를 뽑는 작업을 시작한다. 이미지는 원본과 같이 24시간 뒤 지워진다."""
+    if db.get(m.Project, project_id) is None:
+        raise NotFound("프로젝트")
+    if not 1 <= len(files) <= 3:
+        raise AppError(400, "TOO_MANY_FILES", "참고 스크린샷은 1~3장까지 올릴 수 있습니다.")
+    limit = load_yaml("style.yaml")["screenshot"]["max_upload_mb"] * 1024 * 1024
+    batch = uuid.uuid4().hex[:8]
+    keys = []
+    for i, f in enumerate(files):
+        data = f.file.read(limit + 1)
+        if len(data) > limit:
+            raise AppError(413, "FILE_TOO_LARGE", f"한 장에 {limit // (1024 * 1024)}MB까지 올릴 수 있습니다.")
+        ctype = _image_type(data)
+        if ctype is None:
+            raise AppError(400, "UNSUPPORTED_IMAGE", "PNG나 JPG 이미지만 올릴 수 있습니다.")
+        ext = "png" if ctype == "image/png" else "jpg"
+        keys.append(
+            storage.put_object(
+                storage.original_key(str(project_id), f"reference-{batch}", f"{i}.{ext}"), data, ctype
+            )
+        )
+    job = queues("collect").enqueue(
+        "worker.tasks.extract_reference_screenshots",
+        str(project_id),
+        keys,
         job_timeout=COLLECT_TIMEOUT_S,
         result_ttl=RESULT_TTL_S,
         failure_ttl=RESULT_TTL_S,
