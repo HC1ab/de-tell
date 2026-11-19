@@ -7,6 +7,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from worker.contracts.diagnosis import PatternLevel, SignalScore
+
 
 class ErrorOut(BaseModel):
     code: str
@@ -55,6 +57,29 @@ class ProjectCreated(BaseModel):
     project: ProjectOut
     job: JobRef
     entry: str | None = Field(None, description="zip 업로드일 때 진입 HTML 경로")
+
+
+class DiagnoseRequest(BaseModel):
+    locked: list[str] = Field(
+        default_factory=list, description="잠근 요소 선택자. 이 요소와 하위는 판정에서 뺀다"
+    )
+
+
+class SignalOut(SignalScore):
+    fix: str = Field(description="고칠 방법 한 줄 (FR-05)")
+    target_count: int = Field(description="대상 요소 수 = 근거 선택자 수")
+
+
+class DiagnosisOut(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    snapshot_id: uuid.UUID
+    created_at: datetime
+    total_score: float = Field(description="0~100")
+    removable_score: float = Field(description="스타일 수정으로 없앨 수 있는 점수")
+    pattern_count: int
+    pattern_level: PatternLevel
+    signals: list[SignalOut]
 
 
 class Progress(BaseModel):
