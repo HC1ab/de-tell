@@ -1,0 +1,104 @@
+"""스타일 프리셋 범위와 추천 (PRD 10.1, 14.7절, FR-09). 담당: #17
+
+- 범위 정의는 config/presets.yaml
+- 프리셋을 고르지 않으면 recommend()의 1순위를 쓴다. 규칙: 업종 키워드 + 원본 팔레트 온도
+- in_range()는 planner(#26)가 LLM 결과를 범위로 검사할 때, 다양성 가드(#42)가 다시 뽑을 범위를 알 때 쓴다
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from pydantic import BaseModel, Field
+
+from worker.collector.schema import StyleTree
+from worker.contracts.selection import Preset
+from worker.contracts.style import Density, FontClass, RadiusGrade, ShadowGrade, StyleVector, Temperature
+from worker.utils.config import load_yaml
+from worker.utils.palette import tree_palette
+from worker.utils.style_axes import hue_distance, palette_temperature
+
+_TEXT_TAGS = ("title", "h1", "h2")
+
+
+class HueRange(BaseModel):
+    relative: float | None = Field(None, description="원본 강조색 ±N°")
+    ranges: list[tuple[float, float]] = Field(
+        default_factory=list, description="절대 범위 (lo > hi면 360을 감쌈)"
+    )
+    any: bool = False
+
+    def contains(self, hue: float, original_hue: float | None = None) -> bool:
+        if self.any:
+            return True
+        if self.relative is not None:
+            return original_hue is None or hue_distance(hue, original_hue) <= self.relative
+        return any((lo <= hue <= hi) if lo <= hi else (hue >= lo or hue <= hi) for lo, hi in self.ranges)
+
+
+class PresetRange(BaseModel):
+    id: Preset
+    name: str
+    description: str = ""
+    accent_hue: HueRange
+    temperature: list[Temperature]
+    font_class: list[FontClass]
+    radius: list[RadiusGrade]
+    shadow: list[ShadowGrade]
+    density: list[Density]
+    industries: list[str] = Field(default_factory=list)
+
+    def violations(self, v: StyleVector, original_hue: float | None = None) -> list[str]:
+        """범위를 벗어난 축 이름. 비어 있으면 범위 안."""
+        out = []
+        if not self.accent_hue.contains(v.accent_hue, original_hue):
+            out.append("accent_hue")
+        for axis in ("temperature", "font_class", "radius", "shadow", "density"):
+            if getattr(v, axis) not in getattr(self, axis):
+                out.append(axis)
+        return out
+
+
+def load_presets() -> dict[Preset, PresetRange]:
+    raw = load_yaml("presets.yaml")["presets"]
+    return {Preset(pid): PresetRange(id=pid, **spec) for pid, spec in raw.items()}
+
+
+@dataclass
+class Recommendation:
+    preset: PresetRange
+    score: float
+    reasons: list[str]
+
+
+def page_keywords_text(tree: StyleTree) -> str:
+    """업종 추정에 쓰는 글: 페이지 제목과 h1·h2 텍스트."""
+    parts = [tree.page.title] + [n.text for n in tree.nodes if n.tag in _TEXT_TAGS and n.visible and n.text]
+    return " ".join(parts).lower()
+
+
+def recommend(text: str, temperature: Temperature) -> list[Recommendation]:
+    """추천 순위 (1순위가 맨 앞). text는 업종 추정용 글 (제목·h1 등), temperature는 원본 팔레트 온도."""
+    cfg = load_yaml("presets.yaml")["recommend"]
+    presets = load_presets()
+    order = {Preset(p): i for i, p in enumerate(cfg["default_order"])}
+    text = text.lower()
+    out = []
+    for p in presets.values():
+        score, reasons = 0.0, []
+        hits = [kw for kw in p.industries if kw.lower() in text]
+        if hits:
+            score += cfg["industry_weight"]
+            reasons.append(f"업종 키워드: {', '.join(hits[:3])}")
+        if temperature in p.temperature:
+            score += cfg["temperature_weight"]
+            reasons.append(f"원본 팔레트 온도({temperature.value})와 맞음")
+        out.append(Recommendation(preset=p, score=score, reasons=reasons))
+    out.sort(key=lambda r: (-r.score, order.get(r.preset.id, len(order))))
+    return out
+
+
+def recommend_for_tree(tree: StyleTree) -> list[Recommendation]:
+    palette = tree_palette(tree)
+    temp = palette_temperature((e.hex, e.area) for e in palette)
+    return recommend(page_keywords_text(tree), temp)

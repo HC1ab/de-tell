@@ -87,6 +87,32 @@ def radius(node: StyleNode) -> float | None:
     return max(nums) if nums else None
 
 
+_GRADIENT = re.compile(r"\b(?:repeating-)?(?:linear|radial|conic)-gradient\(")
+_COLOR_FN = re.compile(r"(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)|#[0-9a-fA-F]{3,8}\b")
+_BUTTON_INPUT_TYPES = frozenset({"button", "submit", "reset"})
+
+
+def has_gradient(background_image: str) -> bool:
+    """background-image 계산값에 CSS 그라데이션이 있는가 (url() 이미지는 제외)."""
+    return bool(_GRADIENT.search(background_image or ""))
+
+
+def gradient_colors(background_image: str) -> list[str]:
+    """그라데이션 색 정지점의 색 문자열. 계산값은 'linear-gradient(90deg, rgb(..) 0%, rgb(..) 100%)' 꼴이다."""
+    if not has_gradient(background_image):
+        return []
+    return _COLOR_FN.findall(background_image)
+
+
+def is_interactive(node: StyleNode) -> bool:
+    """버튼·링크 (a[href], button, role=button, input[type=button|submit|reset])."""
+    if node.tag == "button" or node.attrs.get("role") == "button":
+        return True
+    if node.tag == "a":
+        return "href" in node.attrs
+    return node.tag == "input" and node.attrs.get("type", "").lower() in _BUTTON_INPUT_TYPES
+
+
 def is_card_like(node: StyleNode, child_count: int) -> bool:
     """PRD 14.5절 '카드형 요소': 배경색이나 테두리·그림자가 있고 자식이 2개 이상인 블록."""
     s = node.styles
