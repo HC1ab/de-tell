@@ -55,6 +55,16 @@ def test_recommend_by_industry_and_temperature():
     assert recommend("AI 자동화 SaaS 플랫폼", Temperature.COOL)[0].preset.id == Preset.TECH_MINIMAL
 
 
+def test_english_keywords_match_whole_words_only():
+    # 'AI'가 'domain' 안에서 걸리던 문제 (example.com end-to-end에서 발견)
+    first = recommend("example domain for illustrative examples", Temperature.WARM)[0]
+    assert not any("업종" in r for r in first.reasons)
+    assert recommend("Build AI agents", Temperature.NEUTRAL)[0].preset.id == Preset.TECH_MINIMAL
+    assert (
+        recommend("우리 카페에서 만나요", Temperature.NEUTRAL)[0].preset.id == Preset.LOCAL_SHOP
+    )  # 한글은 조사 붙어도
+
+
 def test_recommend_falls_back_to_default_order():
     order = load_yaml("presets.yaml")["recommend"]["default_order"]
     recs = recommend("", Temperature.NEUTRAL)

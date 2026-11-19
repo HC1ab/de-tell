@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
@@ -64,6 +65,15 @@ def load_presets() -> dict[Preset, PresetRange]:
     return {Preset(pid): PresetRange(id=pid, **spec) for pid, spec in raw.items()}
 
 
+def keyword_in(keyword: str, text: str) -> bool:
+    """업종 키워드가 글에 있는가. 영문은 단어 단위로 ('AI'가 'domain'에 걸리지 않게),
+    한글은 조사가 붙으므로 부분 문자열로 본다."""
+    kw = keyword.lower()
+    if kw.isascii():
+        return re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", text) is not None
+    return kw in text
+
+
 @dataclass
 class Recommendation:
     preset: PresetRange
@@ -86,7 +96,7 @@ def recommend(text: str, temperature: Temperature) -> list[Recommendation]:
     out = []
     for p in presets.values():
         score, reasons = 0.0, []
-        hits = [kw for kw in p.industries if kw.lower() in text]
+        hits = [kw for kw in p.industries if keyword_in(kw, text)]
         if hits:
             score += cfg["industry_weight"]
             reasons.append(f"업종 키워드: {', '.join(hits[:3])}")
