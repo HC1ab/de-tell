@@ -124,7 +124,9 @@ def test_reference_screenshots(client, project, monkeypatch):
     monkeypatch.setattr(storage, "put_object", lambda key, data, ctype: store.setdefault(key, data) and key)
     monkeypatch.setattr(storage, "get_object", lambda key: store[key])
     monkeypatch.setattr(
-        tasks, "extract_from_screenshots", lambda images: DNA.model_copy(update={"source": "screenshot"})
+        tasks,
+        "extract_from_screenshots",
+        lambda images: DNA.model_copy(update={"source": DnaSource.SCREENSHOT}),
     )
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 10
     files = [("files", ("a.png", png, "image/png")), ("files", ("b.png", png, "image/png"))]
