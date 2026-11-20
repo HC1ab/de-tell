@@ -43,8 +43,11 @@ from worker.contracts.tokens import CssPatch
 
 RENDER_TIMEOUT_S = 30.0
 PATCH_STYLE_ID = "detell-patch"
+RENDER_TIMEOUT = "RENDER_TIMEOUT"  # 수집 TIMEOUT과 달리 'zip을 올려 주세요' 안내가 붙지 않는다
 
 _NOSCRIPT = re.compile(r"<noscript\b[^>]*>.*?</noscript\s*>", re.IGNORECASE | re.DOTALL)
+# meta refresh는 스크립트를 꺼도 동작해서 렌더 도중 다른 페이지로 넘어갈 수 있다
+_META_REFRESH = re.compile(r"<meta\b[^>]*http-equiv\s*=\s*[\"']?refresh[^>]*>", re.IGNORECASE)
 _HEAD_OPEN = re.compile(r"<head\b[^>]*>", re.IGNORECASE)
 _HAS_BASE = re.compile(r"<base\b[^>]*\bhref\s*=", re.IGNORECASE)
 
@@ -72,8 +75,8 @@ async ({ waitMs }) => {
 
 
 def prepare_html(html: str, base_url: str | None) -> str:
-    """noscript를 지우고, base가 없으면 원래 주소를 base로 넣는다."""
-    html = _NOSCRIPT.sub("", html)
+    """noscript·meta refresh를 지우고, base가 없으면 원래 주소를 base로 넣는다."""
+    html = _META_REFRESH.sub("", _NOSCRIPT.sub("", html))
     if base_url and not _HAS_BASE.search(html):
         tag = f'<base href="{escape(base_url, quote=True)}">'
         m = _HEAD_OPEN.search(html)
@@ -111,10 +114,13 @@ class Renderer:
                 self._pw.stop()
 
     def render(self, snapshot: Snapshot, patch: CssPatch | None = None) -> dict[str, ViewportCapture]:
-        """스냅샷의 모든 뷰포트를 렌더한다. patch가 없으면 기준선."""
+        """스냅샷의 모든 뷰포트를 렌더한다. patch가 없으면 기준선.
+
+        주소는 뷰포트마다 수집 때 실제로 도착한 주소를 쓴다 (모바일만 m. 주소로 가는 사이트가 있다).
+        """
         css = patch.css if patch else ""
         return {
-            name: self.render_html(cap.html, snapshot.final_url, cap.viewport, css)
+            name: self.render_html(cap.html, cap.tree.page.final_url or snapshot.final_url, cap.viewport, css)
             for name, cap in snapshot.captures.items()
         }
 
@@ -160,7 +166,7 @@ class Renderer:
             return ViewportCapture(viewport=viewport, html=page.content(), tree=tree, screenshot=shot)
         except PlaywrightTimeout as exc:
             raise CollectError(
-                "TIMEOUT", "패치를 적용한 페이지를 제한 시간 안에 렌더하지 못했습니다."
+                RENDER_TIMEOUT, "패치를 적용한 페이지를 제한 시간 안에 렌더하지 못했습니다."
             ) from exc
         finally:
             ctx.close()
@@ -169,7 +175,7 @@ class Renderer:
 def _ms(deadline: float) -> float:
     left = (deadline - time.monotonic()) * 1000
     if left <= 0:
-        raise CollectError("TIMEOUT", "패치를 적용한 페이지를 제한 시간 안에 렌더하지 못했습니다.")
+        raise CollectError(RENDER_TIMEOUT, "패치를 적용한 페이지를 제한 시간 안에 렌더하지 못했습니다.")
     return left
 
 
