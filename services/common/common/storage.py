@@ -1,11 +1,15 @@
 """S3 호환 객체 저장소. 로컬은 SeaweedFS, 배포 환경은 아무 S3 호환 저장소.
 
-키 규칙:
-- `originals/{project_id}/{viewport}/page.html|styles.json|screenshot.png`  원본. 24시간 뒤 삭제 (#21에서 수명 규칙)
-- `originals/{project_id}/upload.zip`  업로드한 zip (#9)
-- 결과물(패치·내보내기)은 `results/…` 아래에 둔다 (#35, #36)
+키 규칙 (보관 기간은 prefix로 정한다):
 
-수명 규칙·공유 링크용 보관은 #21에서 이 모듈에 추가한다.
+| prefix | 내용 | 보관 |
+| --- | --- | --- |
+| `originals/{project_id}/{viewport}/page.html·styles.json·screenshot.png` | 수집 원본 | 24시간 (PRD 13절) |
+| `originals/{project_id}/upload.zip` | 업로드한 zip (#9) | 24시간 |
+| `shared/{share_id}/…` | 공유 링크용 전후 스크린샷 (#52) | 30일 |
+| `results/…` | 패치·내보내기 (#35, #36) | 원본과 함께 정리 예정 |
+
+24시간 삭제는 worker.cleanup이 하고(정확한 시각), 버킷 수명 규칙은 놓친 파일을 잡는 안전망이다 (일 단위).
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from botocore.config import Config
 from common.settings import Settings, get_settings
 
 ORIGINALS_PREFIX = "originals"
+SHARED_PREFIX = "shared"  # #52에서 사용. 30일 보관
 
 
 def s3_client(settings: Settings | None = None, timeout: float | None = None):
@@ -55,3 +60,56 @@ def put_object(key: str, data: bytes, content_type: str) -> str:
 def get_object(key: str) -> bytes:
     s = get_settings()
     return s3_client(s).get_object(Bucket=s.s3_bucket, Key=key)["Body"].read()
+
+
+def delete_keys(keys: list[str]) -> int:
+    """여러 키를 지운다. 없는 키는 무시. 지운 요청 수를 돌려준다."""
+    s = get_settings()
+    client = s3_client(s)
+    n = 0
+    for i in range(0, len(keys), 1000):  # S3 DeleteObjects는 한 번에 1000개까지
+        chunk = keys[i : i + 1000]
+        if chunk:
+            client.delete_objects(
+                Bucket=s.s3_bucket, Delete={"Objects": [{"Key": k} for k in chunk], "Quiet": True}
+            )
+            n += len(chunk)
+    return n
+
+
+def delete_prefix(prefix: str) -> int:
+    """prefix 아래 파일을 모두 지운다. 지운 수를 돌려준다."""
+    s = get_settings()
+    client = s3_client(s)
+    keys: list[str] = []
+    for page in client.get_paginator("list_objects_v2").paginate(Bucket=s.s3_bucket, Prefix=prefix):
+        keys += [o["Key"] for o in page.get("Contents", [])]
+    return delete_keys(keys)
+
+
+def ensure_lifecycle(days: int = 2) -> bool:
+    """안전망: originals/를 days일 뒤 지우는 버킷 수명 규칙. 저장소가 지원하지 않으면 False (정리 작업만으로 동작)."""
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    s = get_settings()
+    rules = [
+        {
+            "ID": "originals-ttl",
+            "Filter": {"Prefix": f"{ORIGINALS_PREFIX}/"},
+            "Status": "Enabled",
+            "Expiration": {"Days": days},
+        },
+        {
+            "ID": "shared-ttl",
+            "Filter": {"Prefix": f"{SHARED_PREFIX}/"},
+            "Status": "Enabled",
+            "Expiration": {"Days": 31},
+        },
+    ]
+    try:
+        s3_client(s).put_bucket_lifecycle_configuration(
+            Bucket=s.s3_bucket, LifecycleConfiguration={"Rules": rules}
+        )
+        return True
+    except (ClientError, BotoCoreError):
+        return False

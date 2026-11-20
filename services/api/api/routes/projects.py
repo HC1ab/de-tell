@@ -47,6 +47,7 @@ def _project_out(p: m.Project, snapshots: list[m.Snapshot]) -> ProjectOut:
         source_url=p.source_url,
         created_at=p.created_at,
         snapshots=[_snapshot_out(s) for s in snapshots],
+        originals_expired=p.originals_purged_at is not None,
     )
 
 

@@ -40,6 +40,9 @@ class ProjectOut(BaseModel):
     source_url: str | None
     created_at: datetime
     snapshots: list[SnapshotOut] = Field(default_factory=list)
+    originals_expired: bool = Field(
+        False, description="24시간이 지나 원본이 지워졌으면 True. 다시 수집해야 한다"
+    )
 
 
 class JobRef(BaseModel):
