@@ -38,6 +38,7 @@ from worker.collector.snapshot import (
     _PublicOnlyGuard,
     extract_tree,
 )
+from worker.collector.upload import ZipSite
 from worker.collector.urls import CollectError
 from worker.contracts.tokens import CssPatch
 
@@ -90,12 +91,14 @@ class Renderer:
         allow_private: bool = False,
         timeout_s: float = RENDER_TIMEOUT_S,
         browser: Browser | None = None,
+        site: ZipSite | None = None,
     ) -> None:
         self.allow_private = allow_private  # 테스트·zip 업로드(로컬 서버)용
         self.timeout_s = timeout_s
         self._pw: Playwright | None = None
         self._browser: Browser | None = browser
         self._owns = browser is None  # 넘겨받은 브라우저는 닫지 않는다
+        self.site = site  # zip 업로드 프로젝트면 하위 리소스를 zip에서 내려 준다 (#9)
 
     def __enter__(self) -> Renderer:
         if self._owns:
@@ -134,6 +137,8 @@ class Renderer:
         try:
             if not self.allow_private:
                 ctx.route("**/*", _PublicOnlyGuard())
+            if self.site is not None:
+                ctx.route(self.site.pattern, self.site.handle)
             page = ctx.new_page()
             if base_url and base_url.startswith(("http://", "https://")):
                 # 저장한 HTML을 원래 주소에서 내려 주는 것처럼 띄운다. 문서 출처가 원본과 같아서

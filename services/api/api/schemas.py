@@ -51,6 +51,7 @@ class JobRef(BaseModel):
 class ProjectCreated(BaseModel):
     project: ProjectOut
     job: JobRef
+    entry: str | None = Field(None, description="zip 업로드일 때 진입 HTML 경로")
 
 
 class Progress(BaseModel):

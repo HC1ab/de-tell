@@ -29,6 +29,7 @@ from worker.collector.schema import (
     StyleTree,
     Viewport,
 )
+from worker.collector.upload import ZipSite
 from worker.collector.urls import UPLOAD_HINT, CollectError, host_is_public, validate_url
 
 __all__ = [
@@ -92,6 +93,8 @@ class _PublicOnlyGuard:
 
     def __init__(self) -> None:
         self._cache: dict[str, bool] = {}
+        # 메인 프레임 이동(리다이렉트·meta refresh·location 변경)을 막았으면 그 주소. 수집을 실패로 끝내는 데 쓴다
+        self.blocked_navigation: str | None = None
 
     def __call__(self, route: Route) -> None:
         parts = urlsplit(route.request.url)
@@ -99,18 +102,21 @@ class _PublicOnlyGuard:
             route.continue_()
             return
         host = parts.hostname or ""
-        if parts.scheme not in ("http", "https") or not host:
-            route.abort("blockedbyclient")
-            return
-        if host not in self._cache:
-            try:
-                self._cache[host] = host_is_public(host)
-            except (socket.gaierror, UnicodeError):
-                self._cache[host] = False
-        if self._cache[host]:
+        allowed = parts.scheme in ("http", "https") and bool(host)
+        if allowed:
+            if host not in self._cache:
+                try:
+                    self._cache[host] = host_is_public(host)
+                except (socket.gaierror, UnicodeError):
+                    self._cache[host] = False
+            allowed = self._cache[host]
+        if allowed:
             route.continue_()
-        else:
-            route.abort("blockedbyclient")
+            return
+        req = route.request
+        if req.is_navigation_request() and req.frame.parent_frame is None:
+            self.blocked_navigation = req.url
+        route.abort("blockedbyclient")
 
 
 # ───────────────────────── 결과 ─────────────────────────
@@ -176,7 +182,12 @@ def settle(page: Page) -> None:
 
 
 def _capture_viewport(
-    browser: Browser, url: str, vp: Viewport, deadline: float, allow_private: bool
+    browser: Browser,
+    url: str,
+    vp: Viewport,
+    deadline: float,
+    allow_private: bool,
+    site: ZipSite | None = None,
 ) -> tuple[ViewportCapture, int | None, str]:
     ctx = browser.new_context(
         viewport={"width": vp.width, "height": vp.height},
@@ -188,8 +199,11 @@ def _capture_viewport(
         service_workers="block",
     )
     try:
+        guard = _PublicOnlyGuard()
         if not allow_private:
-            ctx.route("**/*", _PublicOnlyGuard())
+            ctx.route("**/*", guard)
+        if site is not None:  # 나중에 등록한 라우트가 먼저 돈다: zip 주소는 여기서 답하고 나머지는 위 가드로
+            ctx.route(site.pattern, site.handle)
         page = ctx.new_page()
         try:
             resp = page.goto(url, wait_until="load", timeout=_remaining_ms(deadline))
@@ -216,6 +230,15 @@ def _capture_viewport(
         _remaining_ms(deadline)
         settle(page)
 
+        # 공개 페이지가 meta refresh·스크립트로 내부 주소로 넘어가려 하면 가드가 막고 브라우저는 오류 페이지를 띄운다.
+        # 오류 페이지를 수집 결과로 저장하지 않게 여기서 실패로 끝낸다.
+        if guard.blocked_navigation:
+            raise CollectError(
+                "BLOCKED_ADDRESS", "페이지가 내부망·로컬 주소로 이동하려 해서 수집을 멈췄습니다."
+            )
+        if page.url.startswith("chrome-error://"):
+            raise CollectError("NAVIGATION_FAILED", "페이지가 열 수 없는 주소로 이동했습니다.")
+
         probe = page.evaluate(_LOGIN_PROBE_JS)
         if probe["password"] > 0 and (_LOGIN_URL.search(urlsplit(page.url).path) or probe["textLen"] < 1500):
             raise CollectError("LOGIN_REQUIRED", "로그인이 필요한 페이지는 수집하지 않습니다.")
@@ -238,19 +261,21 @@ def capture_url(
     timeout_s: float = DEFAULT_TIMEOUT_S,
     allow_private: bool = False,
     browser: Browser | None = None,
+    site: ZipSite | None = None,
 ) -> Snapshot:
     """URL 하나를 뷰포트별로 수집한다. 실패하면 CollectError.
 
     browser를 넘기면 그 브라우저를 쓰고 닫지 않는다 (같은 스레드에서 Playwright를 두 번 시작할 수 없어서).
+    site를 넘기면 zip 업로드 사이트를 수집한다 (url은 무시하고 site.entry_url, #9).
     """
     start = time.monotonic()
     deadline = start + timeout_s
-    url = validate_url(url, allow_private=allow_private)
+    url = site.entry_url if site is not None else validate_url(url, allow_private=allow_private)
     snap = Snapshot(url=url, final_url=url, status=None, elapsed_s=0.0)
 
     def run(b: Browser) -> None:
         for vp in viewports:
-            cap, status, final_url = _capture_viewport(b, url, vp, deadline, allow_private)
+            cap, status, final_url = _capture_viewport(b, url, vp, deadline, allow_private, site)
             snap.captures[vp.name] = cap
             if vp is viewports[0]:
                 snap.status, snap.final_url = status, final_url

@@ -2,6 +2,7 @@
 
 키 규칙:
 - `originals/{project_id}/{viewport}/page.html|styles.json|screenshot.png`  원본. 24시간 뒤 삭제 (#21에서 수명 규칙)
+- `originals/{project_id}/upload.zip`  업로드한 zip (#9)
 - 결과물(패치·내보내기)은 `results/…` 아래에 둔다 (#35, #36)
 
 수명 규칙·공유 링크용 보관은 #21에서 이 모듈에 추가한다.
@@ -38,6 +39,11 @@ def s3_client(settings: Settings | None = None, timeout: float | None = None):
 
 def original_key(project_id: str, viewport: str, filename: str) -> str:
     return f"{ORIGINALS_PREFIX}/{project_id}/{viewport}/{filename}"
+
+
+def upload_key(project_id: str) -> str:
+    """사용자가 올린 zip 원본 (#9). originals/ 아래라 24시간 뒤 같이 지워진다."""
+    return f"{ORIGINALS_PREFIX}/{project_id}/upload.zip"
 
 
 def put_object(key: str, data: bytes, content_type: str) -> str:

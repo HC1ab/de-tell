@@ -1,11 +1,11 @@
-"""프로젝트 생성·조회와 원본 파일 (FR-01). zip 업로드(FR-02)는 #9에서 이 라우터에 추가한다."""
+"""프로젝트 생성(URL FR-01, zip FR-02)·조회와 원본 파일."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, File, Response, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,6 +15,7 @@ from common import storage
 from common.db import models as m
 from common.errors import AppError, NotFound
 from common.queue import COLLECT_TIMEOUT_S, RESULT_TTL_S
+from worker.collector.upload import MAX_UPLOAD_BYTES, read_zip
 from worker.collector.urls import CollectError, validate_url
 
 router = APIRouter(tags=["projects"])
@@ -49,22 +50,15 @@ def _project_out(p: m.Project, snapshots: list[m.Snapshot]) -> ProjectOut:
     )
 
 
-@router.post("/projects", status_code=status.HTTP_202_ACCEPTED, response_model=ProjectCreated)
-def create_project(
-    body: ProjectCreate, db: Session = Depends(get_db), queues=Depends(get_queues)
-) -> ProjectCreated:
-    """URL로 프로젝트를 만들고 수집 작업을 시작한다. 진행 상황은 job.url로 조회."""
-    try:
-        url = validate_url(body.url)
-    except CollectError as e:  # 주소가 잘못됐으면 작업을 넣기 전에 바로 알려 준다
-        raise AppError(400, e.code, e.message, e.hint) from e
-
-    project = m.Project(source_type="url", source_url=url)
+def _start_collect(db: Session, queues, project: m.Project, task: str) -> ProjectCreated:
     db.add(project)
     db.commit()  # 워커가 바로 읽을 수 있게 작업을 넣기 전에 커밋
+    return _enqueue_collect(db, queues, project, task)
 
+
+def _enqueue_collect(db: Session, queues, project: m.Project, task: str) -> ProjectCreated:
     job = queues("collect").enqueue(
-        "worker.tasks.collect_project",
+        task,
         str(project.id),
         job_timeout=COLLECT_TIMEOUT_S,
         result_ttl=RESULT_TTL_S,
@@ -76,6 +70,43 @@ def create_project(
         project=_project_out(project, []),
         job=JobRef(id=job.id, status=job.get_status().value, url=f"/api/jobs/{job.id}"),
     )
+
+
+@router.post("/projects", status_code=status.HTTP_202_ACCEPTED, response_model=ProjectCreated)
+def create_project(
+    body: ProjectCreate, db: Session = Depends(get_db), queues=Depends(get_queues)
+) -> ProjectCreated:
+    """URL로 프로젝트를 만들고 수집 작업을 시작한다. 진행 상황은 job.url로 조회."""
+    try:
+        url = validate_url(body.url)
+    except CollectError as e:  # 주소가 잘못됐으면 작업을 넣기 전에 바로 알려 준다
+        raise AppError(400, e.code, e.message, e.hint) from e
+    return _start_collect(
+        db, queues, m.Project(source_type="url", source_url=url), "worker.tasks.collect_project"
+    )
+
+
+@router.post("/projects/upload", status_code=status.HTTP_202_ACCEPTED, response_model=ProjectCreated)
+def upload_project(
+    file: UploadFile = File(description="HTML·CSS를 담은 zip (20MB까지, index.html 우선)"),
+    db: Session = Depends(get_db),
+    queues=Depends(get_queues),
+) -> ProjectCreated:
+    """zip으로 프로젝트를 만들고 수집 작업을 시작한다 (FR-02). URL 수집이 막힐 때 쓴다."""
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
+    try:
+        site = read_zip(data)  # 경로 탈출·zip 폭탄·HTML 없음은 작업을 넣기 전에 바로 알려 준다
+    except CollectError as e:
+        raise AppError(400, e.code, e.message) from e
+
+    project = m.Project(source_type="zip", source_url=None)
+    db.add(project)
+    db.flush()
+    storage.put_object(storage.upload_key(str(project.id)), data, "application/zip")
+    db.commit()
+    created = _enqueue_collect(db, queues, project, "worker.tasks.collect_zip_project")
+    created.entry = site.entry
+    return created
 
 
 @router.get("/projects/{project_id}", response_model=ProjectOut)
