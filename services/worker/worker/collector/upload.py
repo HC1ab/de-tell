@@ -17,6 +17,7 @@ import mimetypes
 import posixpath
 import stat
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from urllib.parse import unquote, urlsplit
 
@@ -69,7 +70,13 @@ class ZipSite:
         root = posixpath.dirname(self.entry)
         if root:
             candidates += [posixpath.join(root, path), posixpath.join(root, path, "index.html")]
-        return next((c for c in candidates if c in self.files), None)
+        hit = next((c for c in candidates if c in self.files), None)
+        if (
+            hit is None
+        ):  # 윈도우에서 만든 사이트는 대소문자가 섞여 있어도 동작했다 ('Img/Logo.PNG' ↔ 'img/logo.png')
+            lower = {k.lower(): k for k in self.files}
+            hit = next((lower[c.lower()] for c in candidates if c.lower() in lower), None)
+        return hit
 
     def handle(self, route) -> None:
         """Playwright route 핸들러: zip 안 파일을 돌려준다."""
@@ -141,8 +148,19 @@ def read_zip(data: bytes) -> ZipSite:
             raise upload_error(
                 "ZIP_TOO_LARGE", f"{MAX_FILE_BYTES // 1024 // 1024}MB가 넘는 파일이 있습니다: {path}"
             )
-        content = zf.read(info)
-        if len(content) != info.file_size:  # 헤더를 속인 zip 폭탄 방어
+        if info.flag_bits & 0x1:
+            raise upload_error(
+                "INVALID_ZIP", "암호가 걸린 zip은 열 수 없습니다. 암호 없이 다시 압축해 주세요."
+            )
+        try:
+            content = zf.read(
+                info
+            )  # 선언한 크기까지만 풀고 CRC를 확인한다 (헤더를 속인 zip 폭탄도 여기서 걸림)
+        except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, OSError) as exc:
+            raise upload_error(
+                "INVALID_ZIP", f"zip 파일이 손상되었거나 지원하지 않는 압축 방식입니다: {path}"
+            ) from exc
+        if len(content) != info.file_size:
             raise upload_error("INVALID_ZIP", "zip 파일이 손상되었습니다.")
         files[path] = content
 
