@@ -178,14 +178,16 @@ def restyle(
     plan: TokenPlan | None = None
     rounds = 0
     for rounds in range(1, MAX_PLAN_ROUNDS + 1):
-        report("3안 계획 중" if rounds == 1 else f"다시 뽑는 중 ({rounds}회차)", 20 + 15 * (rounds - 1))
+        report("3안 계획 중" if rounds == 1 else f"다시 뽑는 중 ({rounds}회차)", 20 + 25 * (rounds - 1))
         t = time.monotonic()
         plan = plan_tokens(diagnosis, selection, original, dna, retry_axes=retry_axes)
         clock.lap("plan", t)
 
         results = []
         for i, variant in enumerate(plan.variants):
-            report(f"{i + 1}안 만드는 중", 30 + 15 * (rounds - 1) + i * 5)
+            report(
+                f"{i + 1}안 만드는 중", 30 + 25 * (rounds - 1) + i * 5
+            )  # 회차마다 25씩: 진행률이 뒤로 가지 않게
             results.append(
                 _build_variant(
                     renderer, snapshot, baseline, desktop, original, diagnosis, selection, variant, clock

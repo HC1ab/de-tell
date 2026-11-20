@@ -1,5 +1,6 @@
 """프로젝트·작업 API. 큐는 fakeredis 동기 실행, DB는 테스트 전용 DB, 저장소는 메모리로 바꿔 끼운다."""
 
+import uuid
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
@@ -344,3 +345,52 @@ def test_restyle_rejects_bad_requests(client, restyle_fakes, db):
     p.originals_purged_at = datetime.now(UTC)
     db.flush()
     assert client.post(f"/api/projects/{p.id}/restyles", json={}).json()["error"]["code"] == "EXPIRED"
+
+
+def test_restyle_reference_dna_must_belong_to_project(client, restyle_fakes, db):
+    from worker.contracts.dna import DnaSource, StyleDna
+
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    other = m.Project(source_type="url", source_url="https://other.example")
+    db.add(other)
+    db.flush()
+    foreign = m.StyleDnaRow(
+        project_id=other.id, source_type="url", dna=StyleDna(source=DnaSource.URL, palette=[])
+    )
+    db.add(foreign)
+    db.flush()
+    for dna_id in ("not-a-uuid", str(foreign.id)):
+        r = client.post(f"/api/projects/{pid}/restyles", json={"reference_dna_id": dna_id})
+        assert r.status_code == 404 and r.json()["error"]["code"] == "NOT_FOUND", r.text
+
+
+def test_restyle_not_ready_is_reported(client, monkeypatch):
+    from worker import pipeline
+    from worker.collector import render
+
+    class NoBrowser:
+        def __init__(self, **kw): ...
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a): ...
+
+    def not_yet(*a, **k):
+        raise NotImplementedError
+
+    monkeypatch.setattr(render, "Renderer", NoBrowser)
+    monkeypatch.setattr(pipeline, "restyle", not_yet)
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    job = client.post(f"/api/projects/{pid}/restyles", json={}).json()["job"]
+    j = client.get(job["url"]).json()
+    assert j["status"] == "failed" and j["error"]["code"] == "NOT_READY"
+
+
+def test_result_files_gone_after_purge(client, restyle_fakes, db):
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    sel = client.post(f"/api/projects/{pid}/restyles", json={}).json()["selection_id"]
+    first = client.get(f"/api/selections/{sel}/restyles").json()["restyles"][0]
+    db.get(m.Project, uuid.UUID(pid)).originals_purged_at = datetime.now(UTC)
+    db.flush()
+    r = client.get(first["files"]["desktop"])
+    assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"

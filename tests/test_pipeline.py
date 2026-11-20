@@ -242,3 +242,19 @@ def test_progress_reported(stages):
     pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer(), progress=lambda s, p: steps.append((s, p)))
     pcts = [p for _, p in steps]
     assert pcts == sorted(pcts) and pcts[0] < 10 and pcts[-1] >= 95
+
+
+def test_progress_never_goes_backwards_on_redraw(stages, monkeypatch):
+    verdicts = iter([False, False, True])
+    monkeypatch.setattr(
+        pipeline,
+        "check_diversity",
+        lambda vectors, color_fixed: (
+            ok := next(verdicts),
+            GuardResult(kind=GuardKind.DIVERSITY, passed=ok, retry_axes=[] if ok else ["radius"]),
+        )[1],
+    )
+    pcts: list[int] = []
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer(), progress=lambda s, p: pcts.append(p))
+    assert r.plan_rounds == 3
+    assert pcts == sorted(pcts), pcts

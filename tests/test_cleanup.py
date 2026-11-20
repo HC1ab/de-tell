@@ -132,3 +132,12 @@ def test_project_api_reports_purged(db, store, monkeypatch):
     finally:
         app.dependency_overrides.clear()
     assert body["snapshots"] == [] and body["originals_expired"] is True
+
+
+def test_results_purged_with_originals(db, store):
+    """미리보기 스크린샷·내보내기 묶음에도 원본이 들어 있어 원본과 함께 지운다 (PRD 13절)."""
+    p = _project(db, store, age=timedelta(hours=25))
+    for f in ("patch.css", "desktop.png", "export.zip"):
+        store[storage.result_key(str(p.id), "r1", f)] = b"x"
+    cleanup.purge_expired(NOW)
+    assert [k for k in store if k.startswith(f"results/{p.id}/")] == []
