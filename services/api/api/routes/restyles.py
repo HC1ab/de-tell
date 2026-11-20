@@ -202,12 +202,13 @@ def get_restyle_file(restyle_id: uuid.UUID, name: str, db: Session = Depends(get
     responses={200: {"content": {"application/zip": {}}, "description": "패치·토큰·수정 HTML 묶음"}},
 )
 def export_restyle(restyle_id: uuid.UUID, db: Session = Depends(get_db)) -> Response:
-    """내보내기 (FR-20): 패치 CSS + 토큰 JSON + 수정 HTML. 원본이 만료됐으면 패치·토큰만 담는다."""
+    """내보내기 (FR-20): 패치 CSS + 토큰 JSON + 수정 HTML. 결과 파일은 원본과 함께 24시간 뒤 지워진다 (410)."""
     from worker.export import ExportInput, build_export
 
     r = db.get(m.Restyle, restyle_id)
     if r is None:
         raise NotFound("안")
+    _ensure_not_purged(db, r)
     pid, rid = str(r.project_id), str(r.id)
     filename = f"detell-{r.variant}-{r.label}.zip"
     headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
@@ -220,7 +221,10 @@ def export_restyle(restyle_id: uuid.UUID, db: Session = Depends(get_db)) -> Resp
             pass  # 저장소에서 지워졌으면 다시 만든다
 
     project = db.get(m.Project, r.project_id)
-    css = storage.get_object(storage.result_key(pid, rid, "patch.css")).decode("utf-8")
+    try:
+        css = storage.get_object(storage.result_key(pid, rid, "patch.css")).decode("utf-8")
+    except Exception as e:  # 저장 중 실패했거나 지워진 결과
+        raise NotFound("패치 파일") from e
     try:
         tokens = json.loads(storage.get_object(storage.result_key(pid, rid, "tokens.json")))
     except Exception:
@@ -244,7 +248,7 @@ def export_restyle(restyle_id: uuid.UUID, db: Session = Depends(get_db)) -> Resp
     db.add(
         m.Export(
             restyle_id=r.id,
-            html_path=key,
+            html_path=key,  # 수정 HTML이 든 내보내기 묶음(zip)
             patch_path=storage.result_key(pid, rid, "patch.css"),
             tokens_path=storage.result_key(pid, rid, "tokens.json"),
         )

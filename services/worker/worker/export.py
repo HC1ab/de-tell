@@ -21,6 +21,7 @@ import posixpath
 import re
 import zipfile
 from dataclasses import dataclass
+from html import escape
 
 from worker.collector.upload import read_zip
 
@@ -31,14 +32,27 @@ _HTML_CLOSE = re.compile(rb"</html\s*>", re.IGNORECASE)
 _HEAD_OPEN = re.compile(rb"<head\b[^>]*>", re.IGNORECASE)
 
 
+def _last(pattern: re.Pattern, html: bytes) -> re.Match | None:
+    """마지막으로 나오는 위치. 스크립트 문자열 안의 '</body>'(document.write 등)를 진짜 닫는 태그로 착각하지 않게."""
+    found = None
+    for found in pattern.finditer(html):  # noqa: B007
+        pass
+    return found
+
+
+def _insert_at_end(html: bytes, snippet: bytes) -> bytes:
+    """마지막 </body> 바로 앞(없으면 마지막 </html> 앞, 그것도 없으면 맨 끝)에 넣는다."""
+    m = _last(_BODY_CLOSE, html) or _last(_HTML_CLOSE, html)
+    at = m.start() if m else len(html)
+    return html[:at] + snippet + html[at:]
+
+
 def insert_patch_link(html: bytes) -> bytes:
-    """</body> 바로 앞(없으면 </html> 앞, 그것도 없으면 맨 끝)에 패치 링크 한 줄을 넣는다.
+    """패치 링크 한 줄을 문서 끝(</body> 앞)에 넣는다.
 
     문서 맨 끝 쪽이라 원본의 어떤 스타일시트보다 나중에 적용된다 (같은 우선순위면 패치가 이김).
     """
-    m = _BODY_CLOSE.search(html) or _HTML_CLOSE.search(html)
-    at = m.start() if m else len(html)
-    return html[:at] + PATCH_LINK + html[at:]
+    return _insert_at_end(html, PATCH_LINK)
 
 
 def remove_patch_link(html: bytes) -> bytes:
@@ -50,13 +64,12 @@ def _preview_html(dom: str, final_url: str | None, css: str) -> bytes:
     """수집한 화면(스크립트 실행 뒤 DOM)에 패치를 넣은 확인용 HTML. 상대 경로는 원래 사이트를 가리키게 한다."""
     html = dom.encode("utf-8")
     if final_url and final_url.startswith(("http://", "https://")):
-        base = f'<base href="{final_url}">'.encode()
+        base = f'<base href="{escape(final_url, quote=True)}">'.encode()
         m = _HEAD_OPEN.search(html)
         html = html[: m.end()] + base + html[m.end() :] if m else base + html
-    style = b'<style id="detell-patch">\n' + css.encode("utf-8") + b"\n</style>\n"
-    m = _BODY_CLOSE.search(html)
-    at = m.start() if m else len(html)
-    return html[:at] + style + html[at:]
+    # 패치 CSS에 '</style>'이 들어 있어도 태그가 끊기지 않게
+    safe_css = css.replace("</style", "<\\/style").encode("utf-8")
+    return _insert_at_end(html, b'<style id="detell-patch">\n' + safe_css + b"\n</style>\n")
 
 
 def _readme(kind: str, entry: str | None, label: str, expired: bool) -> str:

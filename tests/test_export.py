@@ -112,3 +112,24 @@ def test_exported_site_really_applies_patch(_browser):
     assert h1_color(site_files) == "rgb(1, 2, 3)"  # 패치 적용
     reverted = site_files | {"index.html": remove_patch_link(site_files["index.html"])}
     assert h1_color(reverted) == "rgb(255, 0, 0)"  # 한 줄 빼면 원본
+
+
+def test_link_goes_before_last_body_close():
+    """스크립트 문자열 안의 '</body>'가 아니라 진짜 닫는 태그 앞에 넣는다 (JS 문자열에 줄바꿈이 들어가면 깨짐)."""
+    html = b'<html><body><script>document.write("<p>a</p></body>");</script><h1>x</h1></body></html>'
+    out = insert_patch_link(html)
+    assert b'</body>");' in out  # 스크립트 안은 그대로
+    assert out.index(PATCH_LINK) > out.index(b"<h1>x</h1>")
+    assert remove_patch_link(out) == html
+
+
+def test_preview_escapes_url_and_css():
+    files = _open(
+        build_export(
+            ExportInput(kind="url", label="b", css="a::after{content:'</style><script>x</script>'}", tokens={},
+                        dom="<html><head></head><body></body></html>", final_url='https://ex.com/"><script>alert(1)</script>')
+        )
+    )  # fmt: skip
+    preview = files["preview.html"].decode()
+    assert "<script>alert(1)</script>" not in preview and "&quot;" in preview
+    assert preview.count("</style>") == 1  # 패치 안의 '</style'이 태그를 끊지 않음

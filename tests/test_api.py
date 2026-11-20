@@ -414,3 +414,14 @@ def test_result_files_gone_after_purge(client, restyle_fakes, db):
     db.flush()
     r = client.get(first["files"]["desktop"])
     assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"
+
+
+def test_export_gone_after_purge(client, restyle_fakes, db):
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    sel = client.post(f"/api/projects/{pid}/restyles", json={}).json()["selection_id"]
+    rid = client.get(f"/api/selections/{sel}/restyles").json()["restyles"][0]["id"]
+    assert client.get(f"/api/restyles/{rid}/export").status_code == 200
+    db.get(m.Project, uuid.UUID(pid)).originals_purged_at = datetime.now(UTC)
+    db.flush()
+    r = client.get(f"/api/restyles/{rid}/export")
+    assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"
