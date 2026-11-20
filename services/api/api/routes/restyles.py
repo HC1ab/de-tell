@@ -1,0 +1,196 @@
+"""3안 생성 시작·조회 (PRD 14.4절, FR-12·14·16). 생성은 restyle 큐의 worker.tasks.restyle_project가 한다."""
+
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, Query, Response, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from api.deps import get_db, get_queues
+from api.schemas import JobRef
+from common import storage
+from common.db import models as m
+from common.errors import AppError, NotFound
+from common.queue import RESULT_TTL_S
+from worker.contracts.selection import Selection
+from worker.contracts.style import StyleVector
+from worker.contracts.tokens import Variant
+
+router = APIRouter(tags=["restyles"])
+
+RESTYLE_TIMEOUT_S = 240  # worker.tasks.RESTYLE_TIMEOUT_S와 같게 (API 이미지는 worker.tasks를 불러오지 않음)
+
+
+class RestyleStarted(BaseModel):
+    selection_id: uuid.UUID
+    job: JobRef
+
+
+class GuardOut(BaseModel):
+    kind: str
+    passed: bool
+    attempts: int
+    reasons: list[str] = Field(default_factory=list)
+
+
+class ChangeOut(BaseModel):
+    cause_type: str = Field(description="signal·user_choice")
+    cause_id: str = Field(description="S01 같은 신호 ID 또는 mood·preset 같은 선택 ID")
+    selector: str
+    property: str
+    before: str
+    after: str
+
+
+class RestyleFiles(BaseModel):
+    patch: str
+    desktop: str
+    mobile: str
+
+
+class RestyleOut(BaseModel):
+    id: uuid.UUID
+    selection_id: uuid.UUID
+    variant: int
+    label: str = Field(description="conservative·balanced·bold (보수적·균형·과감)")
+    visible: bool = Field(description="보존 검증을 통과했는가. False면 화면에 보여 주지 않는다")
+    token_plan: Variant
+    style_vector: StyleVector | None
+    guards: list[GuardOut]
+    changes: list[ChangeOut]
+    files: RestyleFiles
+    prompt_version: str
+    model_version: str
+
+
+class RestyleList(BaseModel):
+    selection_id: uuid.UUID
+    restyles: list[RestyleOut]
+
+
+def _out(r: m.Restyle) -> RestyleOut:
+    base = f"/api/restyles/{r.id}/files"
+    return RestyleOut(
+        id=r.id,
+        selection_id=r.selection_id,
+        variant=r.variant,
+        label=r.label,
+        visible=r.visible,
+        token_plan=r.token_plan,
+        style_vector=r.style_vector,
+        guards=[
+            GuardOut(kind=g.kind, passed=g.passed, attempts=g.attempts, reasons=g.result.reasons)
+            for g in r.guard_checks
+        ],
+        changes=[ChangeOut.model_validate(c, from_attributes=True) for c in r.changes],
+        files=RestyleFiles(
+            patch=f"{base}/patch.css", desktop=f"{base}/desktop.png", mobile=f"{base}/mobile.png"
+        ),
+        prompt_version=r.prompt_version,
+        model_version=r.model_version,
+    )
+
+
+@router.post(
+    "/projects/{project_id}/restyles", status_code=status.HTTP_202_ACCEPTED, response_model=RestyleStarted
+)
+def start_restyle(
+    project_id: uuid.UUID, body: Selection, db: Session = Depends(get_db), queues=Depends(get_queues)
+) -> RestyleStarted:
+    """잠금·색감·프리셋·참고 디자인 선택으로 3안 생성을 시작한다. 결과는 job 완료 뒤 GET /api/selections/{id}/restyles."""
+    project = db.get(m.Project, project_id)
+    if project is None:
+        raise NotFound("프로젝트")
+    if project.originals_purged_at is not None:
+        raise AppError(410, "EXPIRED", "원본은 24시간 뒤 삭제됩니다. 다시 수집해 주세요.")
+    if db.scalar(select(m.Snapshot.id).where(m.Snapshot.project_id == project_id).limit(1)) is None:
+        raise AppError(
+            409, "NOT_COLLECTED", "아직 수집이 끝나지 않았습니다. 수집 작업이 끝난 뒤 다시 시도해 주세요."
+        )
+    dna_id: uuid.UUID | None = None
+    if body.reference_dna_id:
+        try:
+            dna_id = uuid.UUID(body.reference_dna_id)
+        except ValueError as e:
+            raise NotFound("참고 디자인") from e
+        dna = db.get(m.StyleDnaRow, dna_id)
+        # 다른 프로젝트의 참고 디자인은 쓸 수 없다 (남이 올린 참고 디자인을 ID만으로 가져다 쓰지 못하게)
+        if dna is None or dna.project_id != project_id:
+            raise NotFound("참고 디자인")
+
+    sel = m.Selection(
+        project_id=project_id,
+        locks=body.locks,
+        mood=body.mood.value if body.mood else None,
+        main_color=body.main_color,
+        preset=body.preset.value if body.preset else None,
+        reference_dna_id=dna_id,
+        reference_attrs=body.reference_attrs,
+        reference_strength=body.reference_strength,
+        strength=body.strength.value,
+    )
+    db.add(sel)
+    db.commit()
+    job = queues("restyle").enqueue(
+        "worker.tasks.restyle_project",
+        str(sel.id),
+        job_timeout=RESTYLE_TIMEOUT_S,
+        result_ttl=RESULT_TTL_S,
+        failure_ttl=RESULT_TTL_S,
+        meta={"project_id": str(project_id), "selection_id": str(sel.id)},
+    )
+    return RestyleStarted(
+        selection_id=sel.id, job=JobRef(id=job.id, status=job.get_status().value, url=f"/api/jobs/{job.id}")
+    )
+
+
+@router.get("/selections/{selection_id}/restyles", response_model=RestyleList)
+def list_restyles(
+    selection_id: uuid.UUID,
+    include_hidden: bool = Query(False, description="보존 검증을 통과하지 못한 안도 포함 (디버깅용)"),
+    db: Session = Depends(get_db),
+) -> RestyleList:
+    if db.get(m.Selection, selection_id) is None:
+        raise NotFound("선택")
+    q = select(m.Restyle).where(m.Restyle.selection_id == selection_id).order_by(m.Restyle.variant)
+    if not include_hidden:
+        q = q.where(m.Restyle.visible.is_(True))
+    return RestyleList(selection_id=selection_id, restyles=[_out(r) for r in db.scalars(q).all()])
+
+
+@router.get("/restyles/{restyle_id}", response_model=RestyleOut)
+def get_restyle(restyle_id: uuid.UUID, db: Session = Depends(get_db)) -> RestyleOut:
+    r = db.get(m.Restyle, restyle_id)
+    if r is None:
+        raise NotFound("안")
+    return _out(r)
+
+
+def _ensure_not_purged(db: Session, r: m.Restyle) -> None:
+    """결과 파일은 원본과 함께 24시간 뒤 지워진다 (#21)."""
+    if db.get(m.Project, r.project_id).originals_purged_at is not None:
+        raise AppError(410, "EXPIRED", "결과 파일은 원본과 함께 24시간 뒤 삭제됩니다. 다시 수집해 주세요.")
+
+
+_FILES = {"patch.css": "text/css; charset=utf-8", "desktop.png": "image/png", "mobile.png": "image/png"}
+
+
+@router.get(
+    "/restyles/{restyle_id}/files/{name}", responses={200: {"content": {"image/png": {}, "text/css": {}}}}
+)
+def get_restyle_file(restyle_id: uuid.UUID, name: str, db: Session = Depends(get_db)) -> Response:
+    """CSS 패치와 패치를 적용한 미리보기 스크린샷 (전후 비교 화면용)."""
+    if name not in _FILES:
+        raise NotFound("파일 종류")
+    r = db.get(m.Restyle, restyle_id)
+    if r is None:
+        raise NotFound("안")
+    _ensure_not_purged(db, r)
+    try:
+        body = storage.get_object(storage.result_key(str(r.project_id), str(r.id), name))
+    except Exception as e:  # 저장소에 없음
+        raise NotFound("파일") from e
+    return Response(content=body, media_type=_FILES[name], headers={"Cache-Control": "private, max-age=3600"})

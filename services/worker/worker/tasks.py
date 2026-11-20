@@ -94,3 +94,132 @@ def collect_zip_project(project_id: str) -> dict:
         "missing_files": sorted(set(site.missing))[:50],
         "skipped_files": site.skipped[:50],
     }
+
+
+# ───────────────────────── 3안 생성 (#35) ─────────────────────────
+
+RESTYLE_TIMEOUT_S = 240  # 파이프라인 3분(FR-12) + 불러오기·저장
+
+
+def load_snapshot(project_id: str) -> tuple[Snapshot, object | None]:
+    """저장해 둔 원본으로 Snapshot을 다시 만든다. zip 업로드 프로젝트면 사이트(ZipSite)도 함께."""
+    from worker.collector.schema import DESKTOP, MOBILE, StyleTree
+    from worker.collector.snapshot import ViewportCapture
+
+    vps = {"desktop": DESKTOP, "mobile": MOBILE}
+    with session_scope() as s:
+        project = s.get(m.Project, uuid.UUID(project_id))
+        if project is None:
+            raise LookupError(f"project {project_id} 없음")
+        rows = s.query(m.Snapshot).filter(m.Snapshot.project_id == project.id).all()
+        is_zip = project.source_type == "zip"
+        if project.originals_purged_at is not None or not rows:
+            raise CollectError("ORIGINALS_EXPIRED", "원본이 없습니다. 다시 수집해 주세요.")
+    snap = Snapshot(
+        url=rows[0].final_url or "",
+        final_url=rows[0].final_url or "",
+        status=rows[0].http_status,
+        elapsed_s=0,
+    )
+    for row in rows:
+        snap.captures[row.viewport] = ViewportCapture(
+            viewport=vps[row.viewport],
+            html=storage.get_object(row.dom_path).decode("utf-8"),
+            tree=StyleTree.model_validate_json(storage.get_object(row.styles_path)),
+            screenshot=b"",
+        )
+    site = read_zip(storage.get_object(storage.upload_key(project_id))) if is_zip else None
+    return snap, site
+
+
+def restyle_project(selection_id: str) -> dict:
+    """선택값으로 3안을 만들어 저장한다 (FR-12·13·14·16~19)."""
+    from worker import pipeline
+    from worker.collector.render import Renderer
+    from worker.contracts.selection import Locks, Selection
+
+    with session_scope() as s:
+        sel = s.get(m.Selection, uuid.UUID(selection_id))
+        if sel is None:
+            raise LookupError(f"selection {selection_id} 없음")
+        project_id = str(sel.project_id)
+        selection = Selection(
+            locks=sel.locks or Locks(), mood=sel.mood, main_color=sel.main_color, preset=sel.preset,
+            reference_dna_id=str(sel.reference_dna_id) if sel.reference_dna_id else None,
+            reference_attrs=sel.reference_attrs or [], reference_strength=sel.reference_strength, strength=sel.strength,
+        )  # fmt: skip
+        dna = s.get(m.StyleDnaRow, sel.reference_dna_id).dna if sel.reference_dna_id else None
+
+    report_progress("원본 불러오는 중", 2)
+    try:
+        snap, site = load_snapshot(project_id)
+    except CollectError as e:
+        report_error(e.code, e.message, e.hint)
+        raise
+
+    try:
+        with Renderer(site=site) as renderer:
+            result = pipeline.restyle(snap, selection, renderer=renderer, dna=dna, progress=report_progress)
+    except CollectError as e:
+        report_error(e.code, e.message, e.hint)
+        raise
+    except NotImplementedError:
+        # 개발 중: 아직 stub인 단계가 있다. 화면 연동 때 원인을 알 수 있게 (INTERNAL 대신)
+        report_error("NOT_READY", "3안 생성 기능이 아직 준비 중입니다.")
+        raise
+
+    report_progress("저장 중", 97)
+    ids: list[str] = []
+    with session_scope() as s:
+        for i, v in enumerate(result.variants, start=1):
+            row = m.Restyle(
+                project_id=uuid.UUID(project_id), selection_id=uuid.UUID(selection_id), variant=i,
+                label=v.variant.label, token_plan=v.variant, style_vector=v.vector, visible=v.visible,
+                prompt_version=result.plan.prompt_version, model_version=result.plan.model_version,
+            )  # fmt: skip
+            s.add(row)
+            s.flush()
+            rid = str(row.id)
+            row.css_patch_path = storage.put_object(
+                storage.result_key(project_id, rid, "patch.css"),
+                v.patch.css.encode("utf-8"),
+                "text/css; charset=utf-8",
+            )
+            for name, cap in v.captures.items():
+                storage.put_object(
+                    storage.result_key(project_id, rid, f"{name}.png"), cap.screenshot, "image/png"
+                )
+            for g in v.guards:
+                attempts = (
+                    v.fix_rounds
+                    if g.kind == "regate"
+                    else result.plan_rounds
+                    if g.kind in ("diversity", "cliche")
+                    else 1
+                )
+                row.guard_checks.append(
+                    m.GuardCheck(kind=g.kind.value, passed=g.passed, attempts=attempts, result=g)
+                )
+            for c in v.patch.changes:
+                row.changes.append(
+                    m.Change(
+                        cause_type=c.cause.type.value,
+                        cause_id=c.cause.id,
+                        selector=c.selector,
+                        property=c.property,
+                        before=c.before,
+                        after=c.after,
+                    )  # fmt: skip
+                )
+            ids.append(rid)
+
+    report_progress("완료", 100)
+    return {
+        "selection_id": selection_id,
+        "restyle_ids": ids,
+        "visible": sum(v.visible for v in result.variants),
+        "timed_out": result.timed_out,
+        "remaining_signals": result.remaining_signals,
+        "plan_rounds": result.plan_rounds,
+        "timings": result.timings,
+    }

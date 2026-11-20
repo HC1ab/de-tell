@@ -1,7 +1,8 @@
 """원본 24시간 자동 삭제 (PRD 13절, #21).
 
 1. 만료된 스냅샷(expires_at 지남): 저장소의 원본 파일 3개와 스냅샷 행을 지운다 (그 스냅샷의 진단도 함께 지워짐)
-2. 만든 지 24시간이 지난 프로젝트: `originals/{project_id}/` 아래를 모두 지우고 originals_purged_at을 남긴다
+2. 만든 지 24시간이 지난 프로젝트: `originals/{project_id}/`와 `results/{project_id}/`(원본이 들어간 미리보기·내보내기)를
+   모두 지우고 originals_purged_at을 남긴다
    (수집이 실패해 스냅샷이 없는 업로드 zip도 여기서 지워진다)
 
 프로젝트 행은 남긴다. 화면이 "원본이 만료됐다"를 보여 주고 다시 수집하게 할 수 있게.
@@ -66,6 +67,9 @@ def purge_expired(now: datetime | None = None, *, batch: int = BATCH) -> PurgeRe
             if alive is not None:
                 continue
             report.objects += storage.delete_prefix(f"{storage.ORIGINALS_PREFIX}/{p.id}/")
+            # 결과물에도 원본 복사본이 들어 있다 (패치를 적용한 사이트 스크린샷, zip 프로젝트 내보내기의 원본 파일).
+            # PRD 13절에 따라 원본과 함께 지운다. 공유 링크용으로 동의받아 남기는 건 shared/ (#52)
+            report.objects += storage.delete_prefix(f"{storage.RESULTS_PREFIX}/{p.id}/")
             p.originals_purged_at = now
             report.projects += 1
     return report
