@@ -109,6 +109,17 @@ services:
       seaweedfs-init:
         condition: service_completed_successfully
 
+  # 원본 24시간 자동 삭제 (#21). 10분마다 만료된 원본 파일·스냅샷을 지운다
+  cleaner:
+    build: *appbuild
+    command: ["python", "-m", "worker.cleanup", "--interval", "600"]
+    environment: *appenv
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      seaweedfs-init:
+        condition: service_completed_successfully
+
 volumes:
   pgdata:
   s3data:
