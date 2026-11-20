@@ -150,3 +150,47 @@ def test_cors_allows_frontend(client):
         headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "POST"},
     )
     assert r.headers.get("access-control-allow-origin") == "http://localhost:3000"
+
+
+# ───────────────────────── zip 업로드 (#9) ─────────────────────────
+
+
+def _zip(files: dict[str, str]) -> bytes:
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, data in files.items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+def test_upload_zip_runs_collect_job(client):
+    data = _zip({"site/index.html": "<h1>업로드</h1>", "site/a.css": "h1{}"})
+    r = client.post("/api/projects/upload", files={"file": ("site.zip", data, "application/zip")})
+    assert r.status_code == 202, r.text
+    body = r.json()
+    pid = body["project"]["id"]
+    assert body["project"]["source_type"] == "zip" and body["entry"] == "site/index.html"
+    assert client.store[f"originals/{pid}/upload.zip"] == data
+
+    j = client.get(body["job"]["url"]).json()
+    assert j["status"] == "finished"
+    assert j["result"]["entry"] == "site/index.html"
+    p = client.get(f"/api/projects/{pid}").json()
+    assert [s["viewport"] for s in p["snapshots"]] == ["desktop", "mobile"]
+
+
+@pytest.mark.parametrize(
+    ("data", "code"),
+    [(b"not a zip", "INVALID_ZIP"), (None, "UNSAFE_PATH"), (None, "NO_HTML")],
+)
+def test_upload_rejects_bad_zip_before_queue(client, data, code):
+    if code == "UNSAFE_PATH":
+        data = _zip({"../evil.html": "<p>"})
+    elif code == "NO_HTML":
+        data = _zip({"a.css": "a{}"})
+    r = client.post("/api/projects/upload", files={"file": ("x.zip", data, "application/zip")})
+    assert r.status_code == 400 and r.json()["error"]["code"] == code
+    assert client.store == {}
