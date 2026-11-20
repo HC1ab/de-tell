@@ -16,7 +16,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 
-from worker.collector.render import render_with_patch
+from worker.collector.render import Renderer
 from worker.collector.schema import StyleTree
 from worker.collector.snapshot import Snapshot
 from worker.contracts.diagnosis import Diagnosis
@@ -72,7 +72,6 @@ def restyle(
     deadline = time.monotonic() + TIME_LIMIT_S
     desktop = snapshot.captures["desktop"].tree
     mobile = snapshot.captures["mobile"].tree
-    original_trees = {"desktop": desktop, "mobile": mobile}
 
     diagnosis = diagnose(desktop, mobile, locked=selection.locks.selectors)
     original = bind_tokens(desktop, selection.locks)
@@ -81,22 +80,27 @@ def restyle(
 
     plan = plan_tokens(diagnosis, selection, original, dna)
     results: list[VariantResult] = []
-    for variant in plan.variants:
-        tokens = _apply_variant(original, variant)
-        patch = build_patch(desktop, original, variant, selection.locks)
-        patch = apply_rules(desktop, diagnosis, patch, selection)
+    with Renderer() as renderer:  # 브라우저 하나로 기준선·안·보정 회차를 모두 렌더
+        # 보존 검증은 원본 수집이 아니라 같은 방식으로 렌더한 기준선과 비교한다 (렌더 방식 차이 제외)
+        baseline = {name: cap.tree for name, cap in renderer.render(snapshot).items()}
+        for variant in plan.variants:
+            tokens = _apply_variant(original, variant)
+            patch = build_patch(desktop, original, variant, selection.locks)
+            patch = apply_rules(desktop, diagnosis, patch, selection)
 
-        res = VariantResult(variant=variant, patch=patch, tokens=tokens)
-        for _ in range(MAX_FIX_ROUNDS):
-            rendered = render_with_patch(snapshot, res.patch)
-            res.patched = {name: cap.tree for name, cap in rendered.items()}
-            preserve = check_preservation(original_trees, res.patched)
-            gate = regate(res.patched, selection)
-            res.guards = [preserve, gate]
-            if gate.passed or time.monotonic() > deadline:
-                break
-            res.patch = apply_rules(desktop, diagnosis, res.patch, selection, only=set(gate.retry_signals))
-        results.append(res)
+            res = VariantResult(variant=variant, patch=patch, tokens=tokens)
+            for _ in range(MAX_FIX_ROUNDS):
+                rendered = renderer.render(snapshot, res.patch)
+                res.patched = {name: cap.tree for name, cap in rendered.items()}
+                preserve = check_preservation(baseline, res.patched)
+                gate = regate(res.patched, selection)
+                res.guards = [preserve, gate]
+                if gate.passed or time.monotonic() > deadline:
+                    break
+                res.patch = apply_rules(
+                    desktop, diagnosis, res.patch, selection, only=set(gate.retry_signals)
+                )
+            results.append(res)
 
     # 3안 전체 검사. TODO(#35): 실패 시 retry_axes로 plan_tokens 재호출 (최대 3회, 시간 제한 안에서)
     vectors = [style_vector(r.tokens) for r in results]
