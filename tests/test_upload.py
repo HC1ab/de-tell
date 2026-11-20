@@ -200,3 +200,40 @@ def test_rerender_uploaded_site(captured, _browser):
         base = r.render(snap)
     assert style_diff(snap.captures["desktop"].tree, base["desktop"].tree) == {}
     assert base["desktop"].tree.page.final_url == snap.final_url
+
+
+def _corrupt(data: bytes, marker: bytes) -> bytes:
+    b = bytearray(data)
+    i = b.find(marker) + len(marker) + 5
+    for k in range(i, i + 20):
+        b[k] ^= 0xFF
+    return bytes(b)
+
+
+def _encrypted_flag(data: bytes) -> bytes:
+    b = bytearray(data)
+    for sig, off in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        j = b.find(sig)
+        b[j + off] |= 0x01
+    return bytes(b)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        _corrupt(make_zip({"index.html": "<h1>" + "x" * 5000 + "</h1>"}), b"index.html"),
+        _encrypted_flag(make_zip({"index.html": "<h1>a</h1>"})),
+    ],
+    ids=["corrupt", "encrypted"],
+)
+def test_broken_zip_is_400_not_500(data):
+    """손상·암호 zip이 예외로 새어 나가 API 500이 되지 않게 INVALID_ZIP으로 바꾼다."""
+    with pytest.raises(Exception) as e:
+        read_zip(data)
+    assert e.value.code == "INVALID_ZIP"
+
+
+def test_case_insensitive_fallback():
+    site = read_zip(make_zip({"index.html": "<p>", "Img/Logo.PNG": PNG_1PX}))
+    assert site.resolve(f"{ORIGIN}/img/logo.png") == "Img/Logo.PNG"
+    assert site.resolve(f"{ORIGIN}/Img/Logo.PNG") == "Img/Logo.PNG"  # 정확히 맞으면 그대로

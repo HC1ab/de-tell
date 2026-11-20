@@ -127,3 +127,57 @@ def test_saved_html_served_at_original_url(renderer, http_site):
     assert h2.text == "저장한 원본"
     assert h2.styles["letter-spacing"] == "3px"
     assert cap.tree.page.final_url == f"{base}/index.html"
+
+
+def test_meta_refresh_removed():
+    html = (
+        '<html><head><meta http-equiv="refresh" content="0;url=https://evil.example/">'
+        "<META HTTP-EQUIV=Refresh CONTENT=5></head><body>A</body></html>"
+    )
+    out = prepare_html(html, None)
+    assert "refresh" not in out.lower() and "<body>A</body>" in out
+
+
+def test_each_viewport_uses_its_own_final_url(snap):
+    """모바일만 다른 주소(m.)로 간 사이트: 뷰포트별로 실제 도착한 주소로 렌더한다."""
+    from worker.collector.snapshot import Snapshot, ViewportCapture
+
+    seen = {}
+
+    class Spy(Renderer):
+        def render_html(self, html, base_url, viewport, css=""):
+            seen[viewport.name] = base_url
+
+    mobile = snap.captures["mobile"]
+    page = mobile.tree.page.model_copy(update={"final_url": "https://m.ex.com/"})
+    mobile2 = ViewportCapture(
+        viewport=mobile.viewport,
+        html=mobile.html,
+        tree=mobile.tree.model_copy(update={"page": page}),
+        screenshot=b"",
+    )
+    desktop = snap.captures["desktop"]
+    page_d = desktop.tree.page.model_copy(update={"final_url": "https://ex.com/"})
+    desktop2 = ViewportCapture(
+        viewport=desktop.viewport,
+        html=desktop.html,
+        tree=desktop.tree.model_copy(update={"page": page_d}),
+        screenshot=b"",
+    )
+    s2 = Snapshot(
+        url="u",
+        final_url="https://ex.com/",
+        status=200,
+        elapsed_s=0,
+        captures={"desktop": desktop2, "mobile": mobile2},
+    )
+    Spy(browser=object()).render(s2)
+    assert seen == {"desktop": "https://ex.com/", "mobile": "https://m.ex.com/"}
+
+
+def test_render_timeout_has_no_upload_hint():
+    from worker.collector.render import RENDER_TIMEOUT, _ms
+
+    with pytest.raises(Exception) as e:
+        _ms(0)
+    assert e.value.code == RENDER_TIMEOUT and e.value.hint is None
