@@ -237,21 +237,32 @@ def capture_url(
     viewports: tuple[Viewport, ...] = (DESKTOP, MOBILE),
     timeout_s: float = DEFAULT_TIMEOUT_S,
     allow_private: bool = False,
+    browser: Browser | None = None,
 ) -> Snapshot:
-    """URL 하나를 뷰포트별로 수집한다. 실패하면 CollectError."""
+    """URL 하나를 뷰포트별로 수집한다. 실패하면 CollectError.
+
+    browser를 넘기면 그 브라우저를 쓰고 닫지 않는다 (같은 스레드에서 Playwright를 두 번 시작할 수 없어서).
+    """
     start = time.monotonic()
     deadline = start + timeout_s
     url = validate_url(url, allow_private=allow_private)
     snap = Snapshot(url=url, final_url=url, status=None, elapsed_s=0.0)
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        try:
-            for vp in viewports:
-                cap, status, final_url = _capture_viewport(browser, url, vp, deadline, allow_private)
-                snap.captures[vp.name] = cap
-                if vp is viewports[0]:
-                    snap.status, snap.final_url = status, final_url
-        finally:
-            browser.close()
+
+    def run(b: Browser) -> None:
+        for vp in viewports:
+            cap, status, final_url = _capture_viewport(b, url, vp, deadline, allow_private)
+            snap.captures[vp.name] = cap
+            if vp is viewports[0]:
+                snap.status, snap.final_url = status, final_url
+
+    if browser is not None:
+        run(browser)
+    else:
+        with sync_playwright() as pw:
+            own = pw.chromium.launch()
+            try:
+                run(own)
+            finally:
+                own.close()
     snap.elapsed_s = time.monotonic() - start
     return snap
