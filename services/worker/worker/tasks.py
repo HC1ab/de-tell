@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 
 from common import storage
@@ -180,6 +181,11 @@ def restyle_project(selection_id: str) -> dict:
                 storage.result_key(project_id, rid, "patch.css"),
                 v.patch.css.encode("utf-8"),
                 "text/css; charset=utf-8",
+            )
+            storage.put_object(
+                storage.result_key(project_id, rid, "tokens.json"),
+                json.dumps(v.tokens.to_dtcg(), ensure_ascii=False).encode("utf-8"),
+                "application/json",
             )
             for name, cap in v.captures.items():
                 storage.put_object(
