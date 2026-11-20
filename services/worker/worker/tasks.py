@@ -164,6 +164,10 @@ def restyle_project(selection_id: str) -> dict:
     except CollectError as e:
         report_error(e.code, e.message, e.hint)
         raise
+    except NotImplementedError:
+        # 개발 중: 아직 stub인 단계가 있다. 화면 연동 때 원인을 알 수 있게 (INTERNAL 대신)
+        report_error("NOT_READY", "3안 생성 기능이 아직 준비 중입니다.")
+        raise
 
     report_progress("저장 중", 97)
     ids: list[str] = []

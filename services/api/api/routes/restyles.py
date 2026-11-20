@@ -111,8 +111,16 @@ def start_restyle(
         raise AppError(
             409, "NOT_COLLECTED", "아직 수집이 끝나지 않았습니다. 수집 작업이 끝난 뒤 다시 시도해 주세요."
         )
-    if body.reference_dna_id and db.get(m.StyleDnaRow, uuid.UUID(body.reference_dna_id)) is None:
-        raise NotFound("참고 디자인")
+    dna_id: uuid.UUID | None = None
+    if body.reference_dna_id:
+        try:
+            dna_id = uuid.UUID(body.reference_dna_id)
+        except ValueError as e:
+            raise NotFound("참고 디자인") from e
+        dna = db.get(m.StyleDnaRow, dna_id)
+        # 다른 프로젝트의 참고 디자인은 쓸 수 없다 (남이 올린 참고 디자인을 ID만으로 가져다 쓰지 못하게)
+        if dna is None or dna.project_id != project_id:
+            raise NotFound("참고 디자인")
 
     sel = m.Selection(
         project_id=project_id,
@@ -120,7 +128,7 @@ def start_restyle(
         mood=body.mood.value if body.mood else None,
         main_color=body.main_color,
         preset=body.preset.value if body.preset else None,
-        reference_dna_id=uuid.UUID(body.reference_dna_id) if body.reference_dna_id else None,
+        reference_dna_id=dna_id,
         reference_attrs=body.reference_attrs,
         reference_strength=body.reference_strength,
         strength=body.strength.value,
@@ -162,6 +170,12 @@ def get_restyle(restyle_id: uuid.UUID, db: Session = Depends(get_db)) -> Restyle
     return _out(r)
 
 
+def _ensure_not_purged(db: Session, r: m.Restyle) -> None:
+    """결과 파일은 원본과 함께 24시간 뒤 지워진다 (#21)."""
+    if db.get(m.Project, r.project_id).originals_purged_at is not None:
+        raise AppError(410, "EXPIRED", "결과 파일은 원본과 함께 24시간 뒤 삭제됩니다. 다시 수집해 주세요.")
+
+
 _FILES = {"patch.css": "text/css; charset=utf-8", "desktop.png": "image/png", "mobile.png": "image/png"}
 
 
@@ -175,6 +189,7 @@ def get_restyle_file(restyle_id: uuid.UUID, name: str, db: Session = Depends(get
     r = db.get(m.Restyle, restyle_id)
     if r is None:
         raise NotFound("안")
+    _ensure_not_purged(db, r)
     try:
         body = storage.get_object(storage.result_key(str(r.project_id), str(r.id), name))
     except Exception as e:  # 저장소에 없음
