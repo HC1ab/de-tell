@@ -1,29 +1,29 @@
 """3안 생성 파이프라인 (PRD 5·8절, FR-12). 담당: #35
 
-각 단계 함수가 어디서 어떤 입력으로 불리는지 보여 주는 뼈대다. 단계가 구현되면 이 흐름 그대로 이어진다.
+    진단 ─ 토큰 묶기 ─ (참고 반영) ─ 토큰 계획(3안) ─┬─ 안마다: 패치 ─ 규칙 ─ 렌더 ─ 보존 검증 ─ 재진단 게이트
+                                                    │           (남은 P0 신호 규칙만 다시, 최대 3회)
+                                                    └─ 3안 모아서: 다양성 ─ 클리셰 ─ (참고 가드)
+                                                       실패하면 걸린 축만 다시 뽑아(retry_axes) 최대 3회
 
-    스냅샷 ─ diagnose ─┐
-                       ├─ bind_tokens ─ (blend) ─ plan_tokens ─┬─ 안마다: build_patch ─ apply_rules ─ render
-    선택(Selection) ───┘                                       │      ─ 보존 검증 ─ 재진단 게이트(≤3회)
-                                                               └─ 3안 모아서: 다양성 ─ 클리셰 ─ (참고 가드)
-                                                                  실패 축만 plan_tokens(retry_axes)로 다시
-
-전체 3분 제한(FR-12). 넘으면 그때까지의 결과와 남은 신호를 돌려준다 (8절 5단계).
+- 전체 3분 제한 (FR-12). 넘으면 그때까지 만든 결과와 남은 신호를 돌려준다 (8절 5단계)
+- 보존 검증은 원본 수집이 아니라 같은 방식으로 렌더한 기준선과 비교한다 (#22)
+- 각 단계 함수는 담당 이슈에서 구현한다. 여기는 순서·재시도·시간 제한만 책임진다
 """
 
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from worker.collector.render import Renderer
 from worker.collector.schema import StyleTree
-from worker.collector.snapshot import Snapshot
+from worker.collector.snapshot import Snapshot, ViewportCapture
 from worker.contracts.diagnosis import Diagnosis
 from worker.contracts.dna import StyleDna
-from worker.contracts.guards import GuardResult
+from worker.contracts.guards import GuardKind, GuardResult
 from worker.contracts.selection import Selection
-from worker.contracts.tokens import CssPatch, TokenSet, Variant
+from worker.contracts.style import StyleVector
+from worker.contracts.tokens import CssPatch, TokenPlan, TokenSet, Variant
 from worker.guards.cliche import check_cliche
 from worker.guards.diversity import check_diversity, style_vector
 from worker.guards.preserve import check_preservation
@@ -37,7 +37,10 @@ from worker.tokens.bind import bind_tokens
 from worker.tokens.patch import build_patch
 
 TIME_LIMIT_S = 180
-MAX_FIX_ROUNDS = 3
+MAX_FIX_ROUNDS = 3  # 재진단 게이트 보정
+MAX_PLAN_ROUNDS = 3  # 다양성·클리셰 재추첨
+
+Progress = Callable[[str, int], None]
 
 
 @dataclass
@@ -47,12 +50,52 @@ class VariantResult:
     tokens: TokenSet
     guards: list[GuardResult] = field(default_factory=list)
     patched: dict[str, StyleTree] = field(default_factory=dict)  # 패치 적용 후 뷰포트별 트리
+    captures: dict[str, ViewportCapture] = field(default_factory=dict)  # 미리보기 스크린샷 포함
+    vector: StyleVector | None = None
+    fix_rounds: int = 0
     diagnosis_after: Diagnosis | None = None
 
     @property
     def visible(self) -> bool:
         """보존 검증을 통과하지 못한 안은 화면에 보여 주지 않는다 (4절 원칙 2)."""
-        return all(g.passed for g in self.guards if g.kind == "preservation")
+        return all(g.passed for g in self.guards if g.kind == GuardKind.PRESERVATION)
+
+    def guard(self, kind: GuardKind) -> GuardResult | None:
+        return next((g for g in self.guards if g.kind == kind), None)
+
+
+@dataclass
+class PipelineResult:
+    variants: list[VariantResult]
+    diagnosis: Diagnosis
+    plan: TokenPlan
+    plan_rounds: int
+    timed_out: bool
+    timings: dict[str, float] = field(default_factory=dict)  # 단계별 소요 시간(초), 튜닝 지표 '생성 시간'
+
+    @property
+    def remaining_signals(self) -> list[str]:
+        """3회 보정 뒤에도 남은 신호 (화면에 이유와 함께 보여 줌)."""
+        out: list[str] = []
+        for v in self.variants:
+            gate = v.guard(GuardKind.REGATE)
+            if gate is not None:
+                out += [s for s in gate.retry_signals if s not in out]
+        return out
+
+
+class _Clock:
+    def __init__(self, limit_s: float) -> None:
+        self.start = time.monotonic()
+        self.deadline = self.start + limit_s
+        self.timings: dict[str, float] = {}
+
+    @property
+    def over(self) -> bool:
+        return time.monotonic() > self.deadline
+
+    def lap(self, name: str, since: float) -> None:
+        self.timings[name] = round(self.timings.get(name, 0.0) + time.monotonic() - since, 2)
 
 
 def _apply_variant(original: TokenSet, variant: Variant) -> TokenSet:
@@ -63,52 +106,120 @@ def _apply_variant(original: TokenSet, variant: Variant) -> TokenSet:
     return TokenSet(tokens=tokens)
 
 
+def _build_variant(
+    renderer,
+    snapshot: Snapshot,
+    baseline: dict[str, StyleTree],
+    desktop: StyleTree,
+    original: TokenSet,
+    diagnosis: Diagnosis,
+    selection: Selection,
+    variant: Variant,
+    clock: _Clock,
+) -> VariantResult:
+    t = time.monotonic()
+    patch = build_patch(desktop, original, variant, selection.locks)
+    patch = apply_rules(desktop, diagnosis, patch, selection)
+    clock.lap("patch", t)
+    res = VariantResult(variant=variant, patch=patch, tokens=_apply_variant(original, variant))
+
+    for round_ in range(1, MAX_FIX_ROUNDS + 1):
+        t = time.monotonic()
+        res.captures = renderer.render(snapshot, res.patch)
+        res.patched = {name: cap.tree for name, cap in res.captures.items()}
+        clock.lap("render", t)
+
+        t = time.monotonic()
+        preserve = check_preservation(baseline, res.patched)
+        gate = regate(res.patched, selection)
+        clock.lap("guards", t)
+        res.guards = [preserve, gate]
+        res.fix_rounds = round_
+        if gate.passed or not gate.retry_signals or clock.over:
+            break
+        # 남은 '없앨 수 있는' P0 신호의 규칙만 다시 적용 (8절 5단계)
+        t = time.monotonic()
+        res.patch = apply_rules(desktop, diagnosis, res.patch, selection, only=set(gate.retry_signals))
+        clock.lap("patch", t)
+    return res
+
+
 def restyle(
     snapshot: Snapshot,
     selection: Selection,
+    *,
+    renderer,
     dna: StyleDna | None = None,
     reference_snapshot: Snapshot | None = None,
-) -> list[VariantResult]:
-    deadline = time.monotonic() + TIME_LIMIT_S
+    time_limit_s: float = TIME_LIMIT_S,
+    progress: Progress | None = None,
+) -> PipelineResult:
+    """3안을 만든다. renderer는 worker.collector.render.Renderer (with 블록 안에서 넘긴다)."""
+    report = progress or (lambda step, pct: None)
+    clock = _Clock(time_limit_s)
     desktop = snapshot.captures["desktop"].tree
-    mobile = snapshot.captures["mobile"].tree
+    mobile = snapshot.captures["mobile"].tree if "mobile" in snapshot.captures else None
 
+    report("진단 중", 5)
+    t = time.monotonic()
     diagnosis = diagnose(desktop, mobile, locked=selection.locks.selectors)
     original = bind_tokens(desktop, selection.locks)
     if dna is not None:
-        blend(original, dna, selection)  # TODO(#35): 고정 토큰을 plan_tokens에 넘기기 (#41과 맞춤)
+        blend(original, dna, selection)  # TODO(#41): 고정 토큰을 plan_tokens에 넘기기 (blend_variants와 맞춤)
+    clock.lap("diagnose", t)
 
-    plan = plan_tokens(diagnosis, selection, original, dna)
+    report("기준선 렌더 중", 15)
+    t = time.monotonic()
+    baseline = {name: cap.tree for name, cap in renderer.render(snapshot).items()}
+    clock.lap("render", t)
+
+    retry_axes: list[str] | None = None
     results: list[VariantResult] = []
-    with Renderer() as renderer:  # 브라우저 하나로 기준선·안·보정 회차를 모두 렌더
-        # 보존 검증은 원본 수집이 아니라 같은 방식으로 렌더한 기준선과 비교한다 (렌더 방식 차이 제외)
-        baseline = {name: cap.tree for name, cap in renderer.render(snapshot).items()}
-        for variant in plan.variants:
-            tokens = _apply_variant(original, variant)
-            patch = build_patch(desktop, original, variant, selection.locks)
-            patch = apply_rules(desktop, diagnosis, patch, selection)
+    plan: TokenPlan | None = None
+    rounds = 0
+    for rounds in range(1, MAX_PLAN_ROUNDS + 1):
+        report("3안 계획 중" if rounds == 1 else f"다시 뽑는 중 ({rounds}회차)", 20 + 15 * (rounds - 1))
+        t = time.monotonic()
+        plan = plan_tokens(diagnosis, selection, original, dna, retry_axes=retry_axes)
+        clock.lap("plan", t)
 
-            res = VariantResult(variant=variant, patch=patch, tokens=tokens)
-            for _ in range(MAX_FIX_ROUNDS):
-                rendered = renderer.render(snapshot, res.patch)
-                res.patched = {name: cap.tree for name, cap in rendered.items()}
-                preserve = check_preservation(baseline, res.patched)
-                gate = regate(res.patched, selection)
-                res.guards = [preserve, gate]
-                if gate.passed or time.monotonic() > deadline:
-                    break
-                res.patch = apply_rules(
-                    desktop, diagnosis, res.patch, selection, only=set(gate.retry_signals)
+        results = []
+        for i, variant in enumerate(plan.variants):
+            report(f"{i + 1}안 만드는 중", 30 + 15 * (rounds - 1) + i * 5)
+            results.append(
+                _build_variant(
+                    renderer, snapshot, baseline, desktop, original, diagnosis, selection, variant, clock
                 )
-            results.append(res)
+            )
+            if clock.over:
+                break
 
-    # 3안 전체 검사. TODO(#35): 실패 시 retry_axes로 plan_tokens 재호출 (최대 3회, 시간 제한 안에서)
-    vectors = [style_vector(r.tokens) for r in results]
-    diversity = check_diversity(vectors, selection.color_fixed)
-    for r, vec in zip(results, vectors, strict=True):
-        r.guards.append(diversity)
-        r.guards.append(check_cliche(r.tokens, selection))
-        if dna is not None:
-            ref_tree = reference_snapshot.captures["desktop"].tree if reference_snapshot else None
-            r.guards.append(check_reference(vec, dna, r.patched, ref_tree))
-    return results
+        # 3안 전체 검사
+        t = time.monotonic()
+        for r in results:
+            r.vector = style_vector(r.tokens)
+        diversity = check_diversity([r.vector for r in results], selection.color_fixed)
+        failed_axes = list(diversity.retry_axes)
+        for r in results:
+            cliche = check_cliche(r.tokens, selection)
+            r.guards += [diversity, cliche]
+            failed_axes += [a for a in cliche.retry_axes if a not in failed_axes]
+            if dna is not None:
+                ref_tree = reference_snapshot.captures["desktop"].tree if reference_snapshot else None
+                r.guards.append(check_reference(r.vector, dna, r.patched, ref_tree))
+        clock.lap("guards", t)
+
+        if not failed_axes or clock.over:
+            break
+        retry_axes = failed_axes  # 걸린 축만 다시 뽑는다 (사용자가 고른 값은 planner가 유지)
+
+    report("정리 중", 95)
+    assert plan is not None
+    return PipelineResult(
+        variants=results,
+        diagnosis=diagnosis,
+        plan=plan,
+        plan_rounds=rounds,
+        timed_out=clock.over,
+        timings=clock.timings | {"total": round(time.monotonic() - clock.start, 2)},
+    )

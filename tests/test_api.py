@@ -194,3 +194,153 @@ def test_upload_rejects_bad_zip_before_queue(client, data, code):
     r = client.post("/api/projects/upload", files={"file": ("x.zip", data, "application/zip")})
     assert r.status_code == 400 and r.json()["error"]["code"] == code
     assert client.store == {}
+
+
+# ───────────────────────── 3안 생성 (#35) ─────────────────────────
+
+
+def _fake_pipeline_result(snapshot):
+    from worker.contracts.diagnosis import Diagnosis, PatternLevel
+    from worker.contracts.guards import GuardKind, GuardResult
+    from worker.contracts.tokens import Cause, CauseType, Change, CssPatch, TokenPlan, TokenSet, Variant
+    from worker.pipeline import PipelineResult, VariantResult
+
+    variants = []
+    for i, label in enumerate(("conservative", "balanced", "bold")):
+        v = Variant(label=label, probability=0.3, tokens={}, causes={})
+        patch = CssPatch(
+            css=f"h1{{color:#00000{i}}}",
+            changes=[
+                Change(
+                    cause=Cause(type=CauseType.SIGNAL, id="S01"),
+                    selector="h1",
+                    property="color",
+                    before="#6366f1",
+                    after=f"#00000{i}",
+                )
+            ],
+        )
+        preserved = label != "bold"  # 과감 안은 보존 검증 실패 → 숨김
+        variants.append(
+            VariantResult(
+                variant=v,
+                patch=patch,
+                tokens=TokenSet(tokens={}),
+                guards=[
+                    GuardResult(
+                        kind=GuardKind.PRESERVATION,
+                        passed=preserved,
+                        reasons=[] if preserved else ["섹션 2 IoU 0.7"],
+                    ),
+                    GuardResult(kind=GuardKind.REGATE, passed=True),
+                ],
+                captures={
+                    n: ViewportCapture(viewport=c.viewport, html=c.html, tree=c.tree, screenshot=PNG)
+                    for n, c in snapshot.captures.items()
+                },
+                fix_rounds=1,
+            )  # fmt: skip
+        )
+    diag = Diagnosis(
+        total_score=40, removable_score=30, pattern_count=3, pattern_level=PatternLevel.MEDIUM, signals=[]
+    )
+    plan = TokenPlan(
+        variants=[v.variant for v in variants], prompt_version="token_plan.v1", model_version="fake-model"
+    )
+    return PipelineResult(
+        variants=variants, diagnosis=diag, plan=plan, plan_rounds=1, timed_out=False, timings={"total": 1.0}
+    )
+
+
+@pytest.fixture
+def restyle_fakes(monkeypatch):
+    from worker import pipeline
+    from worker.collector import render
+
+    class NoBrowser:
+        def __init__(self, **kw):
+            self.site = kw.get("site")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+    seen = {}
+
+    def fake_restyle(snapshot, selection, *, renderer, dna=None, progress=None, **kw):
+        seen["selection"], seen["snapshot"] = selection, snapshot
+        return _fake_pipeline_result(snapshot)
+
+    monkeypatch.setattr(render, "Renderer", NoBrowser)
+    monkeypatch.setattr(pipeline, "restyle", fake_restyle)
+    return seen
+
+
+def test_restyle_flow(client, restyle_fakes):
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+
+    body = {"locks": {"colors": ["#ff0000"]}, "mood": "warm", "preset": "local_shop"}
+    r = client.post(f"/api/projects/{pid}/restyles", json=body)
+    assert r.status_code == 202, r.text
+    sel_id, job = r.json()["selection_id"], r.json()["job"]
+
+    j = client.get(job["url"]).json()
+    assert j["status"] == "finished" and j["queue"] == "restyle", j
+    assert j["result"]["visible"] == 2 and len(j["result"]["restyle_ids"]) == 3
+    # 저장한 원본을 다시 불러와 파이프라인에 넘겼다
+    assert restyle_fakes["selection"].locks.colors == ["#ff0000"]
+    assert set(restyle_fakes["snapshot"].captures) == {"desktop", "mobile"}
+
+    listed = client.get(f"/api/selections/{sel_id}/restyles").json()["restyles"]
+    assert [x["label"] for x in listed] == ["conservative", "balanced"]  # 보존 검증 실패 안은 숨김
+    everything = client.get(f"/api/selections/{sel_id}/restyles?include_hidden=true").json()["restyles"]
+    bold = everything[2]
+    assert bold["visible"] is False and bold["guards"][0]["reasons"] == ["섹션 2 IoU 0.7"]
+
+    first = listed[0]
+    assert first["changes"] == [
+        {
+            "cause_type": "signal",
+            "cause_id": "S01",
+            "selector": "h1",
+            "property": "color",
+            "before": "#6366f1",
+            "after": "#000000",
+        }
+    ]
+    assert first["model_version"] == "fake-model"
+    css = client.get(first["files"]["patch"])
+    assert (
+        css.status_code == 200
+        and css.text == "h1{color:#000000}"
+        and css.headers["content-type"].startswith("text/css")
+    )
+    assert client.get(first["files"]["desktop"]).content == PNG
+    assert client.get(f"/api/restyles/{first['id']}").json()["variant"] == 1
+
+
+def test_restyle_rejects_bad_requests(client, restyle_fakes, db):
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    # 10.2절 규칙: 세 속성 모두면 강도 상한 60%
+    r = client.post(
+        f"/api/projects/{pid}/restyles",
+        json={"reference_attrs": ["color", "font", "shape"], "reference_strength": 90},
+    )
+    assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert (
+        client.post("/api/projects/00000000-0000-0000-0000-000000000000/restyles", json={}).status_code == 404
+    )
+
+    # 수집이 안 끝난 프로젝트
+    p = m.Project(source_type="url", source_url="https://example.com")
+    db.add(p)
+    db.flush()
+    r = client.post(f"/api/projects/{p.id}/restyles", json={})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "NOT_COLLECTED"
+
+    # 원본이 지워진 프로젝트
+    p.originals_purged_at = datetime.now(UTC)
+    db.flush()
+    assert client.post(f"/api/projects/{p.id}/restyles", json={}).json()["error"]["code"] == "EXPIRED"

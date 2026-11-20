@@ -7,7 +7,7 @@
 | `originals/{project_id}/{viewport}/page.html·styles.json·screenshot.png` | 수집 원본 | 24시간 (PRD 13절) |
 | `originals/{project_id}/upload.zip` | 업로드한 zip (#9) | 24시간 |
 | `shared/{share_id}/…` | 공유 링크용 전후 스크린샷 (#52) | 30일 |
-| `results/…` | 패치·내보내기 (#35, #36) | 원본과 함께 정리 예정 |
+| `results/{project_id}/{restyle_id}/patch.css·desktop.png·mobile.png` | 생성한 안 (#35) | 정리 정책 미정 |
 
 24시간 삭제는 worker.cleanup이 하고(정확한 시각), 버킷 수명 규칙은 놓친 파일을 잡는 안전망이다 (일 단위).
 """
@@ -21,6 +21,7 @@ from common.settings import Settings, get_settings
 
 ORIGINALS_PREFIX = "originals"
 SHARED_PREFIX = "shared"  # #52에서 사용. 30일 보관
+RESULTS_PREFIX = "results"
 
 
 def s3_client(settings: Settings | None = None, timeout: float | None = None):
@@ -49,6 +50,11 @@ def original_key(project_id: str, viewport: str, filename: str) -> str:
 def upload_key(project_id: str) -> str:
     """사용자가 올린 zip 원본 (#9). originals/ 아래라 24시간 뒤 같이 지워진다."""
     return f"{ORIGINALS_PREFIX}/{project_id}/upload.zip"
+
+
+def result_key(project_id: str, restyle_id: str, filename: str) -> str:
+    """생성 결과 (#35): patch.css, desktop.png, mobile.png."""
+    return f"{RESULTS_PREFIX}/{project_id}/{restyle_id}/{filename}"
 
 
 def put_object(key: str, data: bytes, content_type: str) -> str:
