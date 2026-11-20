@@ -8,6 +8,7 @@ import pytest
 from fakeredis import FakeStrictRedis
 from fastapi.testclient import TestClient
 from rq import Queue
+from sqlalchemy import select
 
 from api import deps
 from api.main import app
@@ -347,6 +348,25 @@ def test_restyle_rejects_bad_requests(client, restyle_fakes, db):
     assert client.post(f"/api/projects/{p.id}/restyles", json={}).json()["error"]["code"] == "EXPIRED"
 
 
+def test_export_bundle(client, restyle_fakes, db):
+    import io
+    import zipfile
+
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    sel = client.post(f"/api/projects/{pid}/restyles", json={}).json()["selection_id"]
+    rid = client.get(f"/api/selections/{sel}/restyles").json()["restyles"][0]["id"]
+
+    r = client.get(f"/api/restyles/{rid}/export")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert 'filename="detell-1-conservative.zip"' in r.headers["content-disposition"]
+    names = set(zipfile.ZipFile(io.BytesIO(r.content)).namelist())
+    assert names == {"detell-patch.css", "tokens.json", "preview.html", "README.md"}
+    assert len(db.scalars(select(m.Export)).all()) == 1
+
+    again = client.get(f"/api/restyles/{rid}/export")  # 두 번째는 저장해 둔 묶음을 그대로
+    assert again.content == r.content and len(db.scalars(select(m.Export)).all()) == 1
+
+
 def test_restyle_reference_dna_must_belong_to_project(client, restyle_fakes, db):
     from worker.contracts.dna import DnaSource, StyleDna
 
@@ -393,4 +413,15 @@ def test_result_files_gone_after_purge(client, restyle_fakes, db):
     db.get(m.Project, uuid.UUID(pid)).originals_purged_at = datetime.now(UTC)
     db.flush()
     r = client.get(first["files"]["desktop"])
+    assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"
+
+
+def test_export_gone_after_purge(client, restyle_fakes, db):
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    sel = client.post(f"/api/projects/{pid}/restyles", json={}).json()["selection_id"]
+    rid = client.get(f"/api/selections/{sel}/restyles").json()["restyles"][0]["id"]
+    assert client.get(f"/api/restyles/{rid}/export").status_code == 200
+    db.get(m.Project, uuid.UUID(pid)).originals_purged_at = datetime.now(UTC)
+    db.flush()
+    r = client.get(f"/api/restyles/{rid}/export")
     assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"

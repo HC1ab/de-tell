@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 
 from fastapi import APIRouter, Depends, Query, Response, status
@@ -194,3 +195,63 @@ def get_restyle_file(restyle_id: uuid.UUID, name: str, db: Session = Depends(get
     except Exception as e:  # 저장소에 없음
         raise NotFound("파일") from e
     return Response(content=body, media_type=_FILES[name], headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.get(
+    "/restyles/{restyle_id}/export",
+    responses={200: {"content": {"application/zip": {}}, "description": "패치·토큰·수정 HTML 묶음"}},
+)
+def export_restyle(restyle_id: uuid.UUID, db: Session = Depends(get_db)) -> Response:
+    """내보내기 (FR-20): 패치 CSS + 토큰 JSON + 수정 HTML. 결과 파일은 원본과 함께 24시간 뒤 지워진다 (410)."""
+    from worker.export import ExportInput, build_export
+
+    r = db.get(m.Restyle, restyle_id)
+    if r is None:
+        raise NotFound("안")
+    _ensure_not_purged(db, r)
+    pid, rid = str(r.project_id), str(r.id)
+    filename = f"detell-{r.variant}-{r.label}.zip"
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+
+    done = db.scalar(select(m.Export).where(m.Export.restyle_id == r.id).limit(1))
+    if done is not None:
+        try:
+            return Response(storage.get_object(done.html_path), media_type="application/zip", headers=headers)
+        except Exception:
+            pass  # 저장소에서 지워졌으면 다시 만든다
+
+    project = db.get(m.Project, r.project_id)
+    try:
+        css = storage.get_object(storage.result_key(pid, rid, "patch.css")).decode("utf-8")
+    except Exception as e:  # 저장 중 실패했거나 지워진 결과
+        raise NotFound("패치 파일") from e
+    try:
+        tokens = json.loads(storage.get_object(storage.result_key(pid, rid, "tokens.json")))
+    except Exception:
+        tokens = {}
+    inp = ExportInput(kind=project.source_type, label=r.label, css=css, tokens=tokens)
+    if project.originals_purged_at is None:
+        if project.source_type == "zip":
+            inp.upload_zip = storage.get_object(storage.upload_key(pid))
+        else:
+            snap = db.scalar(
+                select(m.Snapshot).where(
+                    m.Snapshot.project_id == r.project_id, m.Snapshot.viewport == "desktop"
+                )
+            )
+            if snap is not None:
+                inp.dom = storage.get_object(snap.dom_path).decode("utf-8")
+                inp.final_url = snap.final_url
+
+    data = build_export(inp)
+    key = storage.put_object(storage.result_key(pid, rid, "export.zip"), data, "application/zip")
+    db.add(
+        m.Export(
+            restyle_id=r.id,
+            html_path=key,  # 수정 HTML이 든 내보내기 묶음(zip)
+            patch_path=storage.result_key(pid, rid, "patch.css"),
+            tokens_path=storage.result_key(pid, rid, "tokens.json"),
+        )
+    )
+    db.commit()
+    return Response(data, media_type="application/zip", headers=headers)
