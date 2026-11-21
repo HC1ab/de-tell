@@ -25,6 +25,8 @@ SITES = ROOT / "datasets" / "korean_sites.csv"
 LABELS = ROOT / "datasets" / "labels"
 PRED = ROOT / "data" / "eval" / "predictions.csv"
 SIGNALS = [f"S{i:02d}" for i in range(1, 18)]
+CANDS = [f"C{i:02d}" for i in range(1, 7)]  # 후보 신호 (점수 미포함, signals.yaml candidates 절)
+EVAL_TIMEOUT_S = 120  # 서비스는 60초(FR-01)지만 평가는 무거운 디자이너 사이트도 받으려고 늘린다
 KOREAN_DEFAULT_FONTS = {
     "pretendard",
     "pretendard variable",
@@ -108,19 +110,31 @@ def _korean_default_font(tree) -> int:
 def predict(only: list[str]) -> None:
     from worker.collector.snapshot import CollectError, capture_url
     from worker.signals.base import diagnose
+    from worker.signals.candidates import run_candidates
 
     old = {r["site_id"]: r for r in _read(PRED)} if PRED.exists() else {}
-    cols = ["site_id", "group", "total", "removable", "level", "korean_default_font", "error", *SIGNALS]
+    cols = [
+        "site_id",
+        "group",
+        "total",
+        "removable",
+        "level",
+        "korean_default_font",
+        "error",
+        *SIGNALS,
+        *CANDS,
+    ]
     for site in _sites():
         if only and site["id"] not in only:
             continue
         row = {"site_id": site["id"], "group": site["group"], "error": ""}
         try:
-            snap = capture_url(site["url"])
+            snap = capture_url(site["url"], timeout_s=EVAL_TIMEOUT_S)
             tree = snap.captures["desktop"].tree
             d = diagnose(tree, snap.captures["mobile"].tree)
             row |= {"total": d.total_score, "removable": d.removable_score, "level": d.pattern_level.value}
             row |= {s.id: round(s.strength, 3) for s in d.signals}
+            row |= {cid: round(r.strength, 3) for cid, r in run_candidates(tree).items()}
             row["korean_default_font"] = _korean_default_font(tree)
         except CollectError as e:
             row["error"] = e.code
@@ -175,6 +189,20 @@ def score(min_strength: float) -> str:
         a = sum(hit[i][s] for i in ai_ids) / len(ai_ids) if ai_ids else 0
         d = sum(hit[i][s] for i in de_ids) / len(de_ids) if de_ids else 0
         out.append(f"| {s} | {a:.0%} | {d:.0%} | {(a - d) * 100:+.0f}%p |")
+
+    if ai_ids and de_ids and any(preds[i].get("C01") not in (None, "") for i in ids):
+        out.append(
+            "\n## 후보 신호 출현율 (점수 미포함, unslop 체크리스트)\n\n"
+            "| 후보 | AI | 디자이너 | 차이 | AI 평균 강도 | 디자이너 평균 강도 |\n| --- | --- | --- | --- | --- | --- |"
+        )
+        for c in CANDS:
+            sa = [float(preds[i].get(c) or 0) for i in ai_ids]
+            sd = [float(preds[i].get(c) or 0) for i in de_ids]
+            a = sum(x > min_strength for x in sa) / len(sa)
+            d = sum(x > min_strength for x in sd) / len(sd)
+            out.append(
+                f"| {c} | {a:.0%} | {d:.0%} | {(a - d) * 100:+.0f}%p | {sum(sa) / len(sa):.2f} | {sum(sd) / len(sd):.2f} |"
+            )
 
     if labeled:
         out.append(
