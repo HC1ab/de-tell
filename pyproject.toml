@@ -28,6 +28,12 @@ dependencies = [
 worker = [
   "playwright>=1.48",
 ]
+# AI 기본값 근접도 임베딩 파일럿 (#24). 이미지에는 넣지 않는다
+embed = [
+  "torch>=2.4",
+  "timm>=1.0.20",
+  "torchvision>=0.19",
+]
 dev = [
   "pytest>=8.3",
   "fakeredis>=2.26",
