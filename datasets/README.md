@@ -9,6 +9,15 @@
 
 **테스트 20개는 튜닝이나 임계값 조정에 쓰지 않는다** (PRD 14.9절).
 
+## 라벨 (#4)
+
+[LABELING.md](LABELING.md)에 판정 기준과 분배가 있습니다. 결과는 `labels/<GitHub 아이디>.csv`.
+
+| 파일 | 내용 |
+| --- | --- |
+| `labels/assignment.csv` | 사이트별 담당자, 교차 라벨 담당자 (10개) |
+| `labels/_template.csv` | 라벨 파일 양식 (`_`로 시작하는 파일은 집계에서 뺀다) |
+
 ## korean_sites.csv
 
 | 열 | 뜻 |
