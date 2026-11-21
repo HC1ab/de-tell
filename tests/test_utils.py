@@ -50,3 +50,12 @@ def test_card_like_and_radius(tree_from_html):
     assert css.is_card_like(card, len(tree.children(card.id)))
     assert not css.is_card_like(plain, len(tree.children(plain.id)))
     assert css.radius(card) == 12
+
+
+def test_shadows_authored_token_format():
+    # 토큰 값처럼 사람이 쓴 형식: 단위 없는 0, 색이 뒤, 이름 있는 색
+    s = css.shadows("0 8px 24px rgba(0,0,0,.2)")[0]
+    assert (s.x, s.y, s.blur, s.spread) == (0, 8, 24, 0) and s.color == "rgba(0,0,0,.2)"
+    s = css.shadows("inset 0 0 0 1px #e5e7eb, 2px 2px black")
+    assert s[0].inset and s[0].spread == 1 and s[0].color == "#e5e7eb"
+    assert s[1].color == "black" and s[1].blur == 0

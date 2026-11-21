@@ -55,20 +55,28 @@ class Shadow(NamedTuple):
     inset: bool
 
 
+_SHADOW_LEN = re.compile(r"^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px)?$")
+_SHADOW_COLOR = re.compile(r"(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)|#[0-9a-fA-F]{3,8}\b")
+
+
 def shadows(value: str) -> list[Shadow]:
-    """계산된 box-shadow → 그림자 목록. 'none'이면 빈 목록.
+    """box-shadow → 그림자 목록. 'none'이면 빈 목록.
 
     크롬 계산값 형식: 'rgba(99, 102, 241, 0.35) 0px 0px 24px 0px[, ...]' (색이 앞, inset은 뒤)
+    토큰처럼 사람이 쓴 형식('0 8px 24px rgba(0,0,0,.2)', 단위 없는 0, 색이 뒤)도 읽는다.
     """
     if not value or value.strip() == "none":
         return []
     out = []
     for part in split_top_level(value):
-        inset = "inset" in part.split()
-        lengths = [float(x[:-2]) for x in _LENGTH.findall(part)]
-        color = _LENGTH.sub("", part).replace("inset", "").strip() or "currentcolor"
+        m = _SHADOW_COLOR.search(part)
+        rest = (part[: m.start()] + " " + part[m.end() :]) if m else part
+        words = rest.split()
+        lengths = [float(w.removesuffix("px")) for w in words if _SHADOW_LEN.match(w)]
+        named = [w for w in words if w != "inset" and not _SHADOW_LEN.match(w)]
+        color = m.group(0) if m else (named[0] if named else "currentcolor")
         x, y, blur, spread = (lengths + [0.0] * 4)[:4]
-        out.append(Shadow(color=color, x=x, y=y, blur=blur, spread=spread, inset=inset))
+        out.append(Shadow(color=color, x=x, y=y, blur=blur, spread=spread, inset="inset" in words))
     return out
 
 
