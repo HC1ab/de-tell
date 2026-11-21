@@ -26,3 +26,9 @@ def test_strength_scales_with_ratio(run_signal):
     html = "<p>혁신적인 서비스입니다.</p>" + "<p>평범한 소개 문장입니다.</p>" * 9
     r = run_signal("S17", html)
     assert abs(r.strength - 0.5) < 1e-9  # 10문장 중 1개 = 0.1 / 0.2
+
+
+def test_english_hype_words_case_insensitive(run_signal):
+    html = "<h1>Supercharge your workflow</h1><p>Seamless AI-Powered tools.</p><p>평범한 소개 문장입니다.</p>"
+    r = run_signal("S17", html)
+    assert r.strength == 1 and len(r.selectors) == 2

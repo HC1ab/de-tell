@@ -81,3 +81,29 @@ def test_score_report(tmp_path, monkeypatch):
     assert "AI 100% − 디자이너 0% = **100%p** → S05 목록에" in report  # 라벨 기준
     assert "| S01 | 100% | 50% | +50%p |" in report  # 출현율은 예측 기준
     assert "교차 라벨 일치도" in report
+
+
+def test_score_reports_candidates(tmp_path, monkeypatch):
+    pred = tmp_path / "pred.csv"
+    head = [
+        "site_id",
+        "group",
+        "total",
+        "removable",
+        "level",
+        "korean_default_font",
+        "error",
+        *ev.SIGNALS,
+        *ev.CANDS,
+    ]
+    _csv(pred, head, [
+        ["ai01", "ai", 10, 5, "low", 0, "", *[0] * 17, 1, *[0] * 5],
+        ["de01", "designer", 0, 0, "low", 0, "", *[0] * 17, 0, *[0] * 5],
+    ])  # fmt: skip
+    labels = tmp_path / "labels"
+    labels.mkdir()
+    _csv(labels / "assignment.csv", ["site_id", "url", "labeler", "second_labeler"], [])
+    monkeypatch.setattr(ev, "PRED", pred)
+    monkeypatch.setattr(ev, "LABELS", labels)
+    report = ev.score(0.0)
+    assert "후보 신호 출현율" in report and "| C01 | 100% | 0% | +100%p | 1.00 | 0.00 |" in report
