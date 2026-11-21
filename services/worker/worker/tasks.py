@@ -8,12 +8,16 @@ from __future__ import annotations
 import json
 import uuid
 
+from sqlalchemy import select
+
 from common import storage
 from common.db import models as m
 from common.db.session import session_scope
 from common.queue import report_error, report_progress
+from worker.collector.schema import StyleTree
 from worker.collector.snapshot import CollectError, Snapshot, capture_url
 from worker.collector.upload import read_zip
+from worker.signals.base import diagnose
 
 _FILES = (
     ("page.html", "text/html; charset=utf-8"),
@@ -229,3 +233,56 @@ def restyle_project(selection_id: str) -> dict:
         "plan_rounds": result.plan_rounds,
         "timings": result.timings,
     }
+
+
+# ───────────────────────── 진단 (#13) ─────────────────────────
+
+
+def _latest_snapshots(s, pid: uuid.UUID) -> dict[str, m.Snapshot]:
+    """뷰포트별 가장 최근 스냅샷."""
+    rows = s.scalars(
+        select(m.Snapshot).where(m.Snapshot.project_id == pid).order_by(m.Snapshot.created_at.desc())
+    ).all()
+    out: dict[str, m.Snapshot] = {}
+    for r in rows:
+        out.setdefault(r.viewport, r)
+    return out
+
+
+def diagnose_project(project_id: str, locked: list[str] | None = None) -> dict:
+    """최근 스냅샷의 스타일 트리로 17개 신호를 판정해 diagnoses에 저장한다 (FR-04)."""
+    pid = uuid.UUID(project_id)
+    report_progress("스타일 트리 읽는 중", 10)
+    with session_scope() as s:
+        project = s.get(m.Project, pid)
+        if project is not None and project.originals_purged_at is not None:
+            report_error("ORIGINALS_EXPIRED", "원본이 없습니다. 다시 수집해 주세요.")
+            raise CollectError("ORIGINALS_EXPIRED", "원본이 없습니다. 다시 수집해 주세요.")
+        snaps = _latest_snapshots(s, pid)
+        if "desktop" not in snaps:
+            report_error("NOT_COLLECTED", "수집된 페이지가 없습니다. 먼저 URL을 수집해 주세요.")
+            raise LookupError(f"project {project_id}: 데스크톱 스냅샷 없음")
+        paths = {vp: (row.id, row.styles_path) for vp, row in snaps.items()}
+
+    trees = {vp: StyleTree.model_validate_json(storage.get_object(path)) for vp, (_, path) in paths.items()}
+
+    report_progress("신호 판정 중", 40)
+    result = diagnose(trees["desktop"], trees.get("mobile"), locked=locked or [])
+
+    report_progress("저장 중", 90)
+    with session_scope() as s:
+        row = m.Diagnosis(
+            project_id=pid,
+            snapshot_id=paths["desktop"][0],
+            total_score=result.total_score,
+            removable_score=result.removable_score,
+            pattern_count=result.pattern_count,
+            pattern_level=result.pattern_level.value,
+            signals=result.signals,
+        )
+        s.add(row)
+        s.flush()
+        diagnosis_id = str(row.id)
+
+    report_progress("완료", 100)
+    return {"project_id": project_id, "diagnosis_id": diagnosis_id, "total_score": result.total_score}

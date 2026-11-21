@@ -17,6 +17,8 @@ from common.db import models as m
 from worker import tasks
 from worker.collector.schema import DESKTOP, MOBILE, BBox, PageInfo, StyleNode, StyleTree
 from worker.collector.snapshot import CollectError, Snapshot, ViewportCapture
+from worker.contracts.diagnosis import SignalResult
+from worker.signals import base as signals_base
 
 PNG = b"\x89PNG\r\n\x1a\nfake"
 
@@ -143,7 +145,13 @@ def test_expired_original_returns_410(client, db):
 
 def test_openapi_published(client):
     paths = client.get("/openapi.json").json()["paths"]
-    assert {"/api/projects", "/api/projects/{project_id}", "/api/jobs/{job_id}"} <= set(paths)
+    assert {
+        "/api/projects",
+        "/api/projects/{project_id}",
+        "/api/jobs/{job_id}",
+        "/api/projects/{project_id}/diagnose",
+        "/api/projects/{project_id}/diagnosis",
+    } <= set(paths)
 
 
 def test_cors_allows_frontend(client):
@@ -424,4 +432,73 @@ def test_export_gone_after_purge(client, restyle_fakes, db):
     db.get(m.Project, uuid.UUID(pid)).originals_purged_at = datetime.now(UTC)
     db.flush()
     r = client.get(f"/api/restyles/{rid}/export")
+    assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"
+
+
+# ── 진단 (#13) ──
+
+
+def _collected(client, monkeypatch, text=""):
+    """텍스트 있는 html 노드 하나짜리 페이지를 수집하고, S17만 '텍스트 있는 노드'를 잡는 가짜 검사기로 바꾼다.
+    실제 검사기 구현과 무관하게 API·작업·저장 흐름만 본다."""
+
+    def capture(url, **_):
+        snap = _fake_capture(url)
+        for cap in snap.captures.values():
+            cap.tree.nodes[0].text = text
+        return snap
+
+    def fake_s17(ctx):
+        hits = [n.selector for n in ctx.nodes() if n.text]
+        return SignalResult(strength=1 if hits else 0, selectors=hits)
+
+    monkeypatch.setattr(tasks, "capture_url", capture)
+    monkeypatch.setattr(signals_base, "registry", lambda: {"S17": fake_s17})
+    return client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+
+
+def test_diagnose_then_get_diagnosis(client, monkeypatch):
+    pid = _collected(client, monkeypatch, text="혁신적인 서비스로 업무를 손쉽게 바꾸세요.")
+    r = client.post(f"/api/projects/{pid}/diagnose")
+    assert r.status_code == 202, r.text
+    j = client.get(r.json()["url"]).json()
+    assert j["status"] == "finished" and j["queue"] == "diagnose"
+    assert j["progress"]["percent"] == 100
+
+    d = client.get(f"/api/projects/{pid}/diagnosis").json()
+    assert d["id"] == j["result"]["diagnosis_id"]
+    assert [s["id"] for s in d["signals"]] == [f"S{i:02d}" for i in range(1, 18)]
+    assert all(s["fix"] for s in d["signals"])  # FR-05: 신호마다 수정 계획 한 줄
+    s17 = next(s for s in d["signals"] if s["id"] == "S17")
+    assert s17["strength"] == 1 and s17["target_count"] == 1 and s17["selectors"] == ["html"]
+    assert d["total_score"] == 5 and d["removable_score"] == 0  # S17은 '제안만' 묶음
+    assert d["pattern_count"] == 1 and d["pattern_level"] == "low"
+
+
+def test_diagnose_excludes_locked(client, monkeypatch):
+    pid = _collected(client, monkeypatch, text="혁신적인 서비스입니다.")
+    client.post(f"/api/projects/{pid}/diagnose", json={"locked": ["html"]})
+    assert client.get(f"/api/projects/{pid}/diagnosis").json()["total_score"] == 0
+
+
+def test_diagnose_requires_snapshot(client, db):
+    p = m.Project(source_type="url", source_url="https://example.com")
+    db.add(p)
+    db.flush()
+    r = client.post(f"/api/projects/{p.id}/diagnose")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "NOT_COLLECTED"
+    r = client.get(f"/api/projects/{p.id}/diagnosis")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_diagnose_unknown_project(client):
+    r = client.post("/api/projects/00000000-0000-0000-0000-000000000000/diagnose")
+    assert r.status_code == 404
+
+
+def test_diagnose_after_originals_purged(client, monkeypatch, db):
+    pid = _collected(client, monkeypatch)
+    db.get(m.Project, uuid.UUID(pid)).originals_purged_at = datetime.now(UTC)
+    db.flush()
+    r = client.post(f"/api/projects/{pid}/diagnose")
     assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"

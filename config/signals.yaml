@@ -1,6 +1,7 @@
 # 신호 정의 (PRD 6.1절)와 판정 임계값 초기값 (14.5절).
 # 임계값은 1주차 라벨링 데이터로 2주차에 조정한다 (#23). 배점은 등급 범위 안에서만 조정 (6.3절, #47).
 # 담당: #10. 검사기 코드는 services/worker/worker/signals/sNN_*.py
+# fix: 진단 화면에 보여 줄 신호별 수정 계획 한 줄 (FR-05, PRD 8절 신호별 수정 규칙)
 
 pattern_levels:   # 패턴 개수 등급: 0~1 낮음, 2~3 보통, 4개 이상 높음
   medium: 2
@@ -14,6 +15,7 @@ signals:
     weight: 10
     group: removable
     source: Anthropic 블로그, Krebs, Tailwind indigo-500
+    fix: 선택 색감·브랜드색으로 역할 팔레트를 만들어 교체 (잠근 색이면 면적·조합색으로 완화)
     params:
       hue_min: 270        # OKLCH h
       hue_max: 310
@@ -27,6 +29,7 @@ signals:
     weight: 10
     group: removable
     source: Krebs, avoid-ai-design, Anthropic SKILL.md
+    fix: 글자 그라데이션은 단색으로, 배경 그라데이션은 제거하거나 같은 색상 안의 명도 차만 남김
     params:
       text_gradient_min_strength: 0.5   # 글자 그라데이션이 있으면 강도 최소값
       gradient_chroma_min: 0.05         # 정지점 중 하나라도 이 채도 이상이어야 셈 (무채색 어둡게 깔기 제외)
@@ -39,6 +42,7 @@ signals:
     weight: 6
     group: removable
     source: Krebs, Impeccable
+    fix: 글로우·글래스를 제거하고 깊이가 필요한 곳 하나만 중립색 그림자로 남김
     params:
       shadow_chroma_min: 0.05
       shadow_blur_min_px: 16
@@ -50,6 +54,7 @@ signals:
     weight: 4
     group: removable
     source: Krebs, WCAG 2.2
+    fix: 본문 대비 4.5:1 이상, 순수 검정·흰색 대신 색조 있는 중립색
     params:
       bg_lightness_max: 0.2     # OKLCH L
       body_contrast_max: 7.0
@@ -64,6 +69,7 @@ signals:
     weight: 10
     group: removable
     source: Anthropic 블로그, Krebs, 120개 분석 60%
+    fix: 제목·본문 글꼴을 1~2종으로 뚜렷이 다르게 바꾸고 타입 스케일 설정
     params:
       default_fonts: [Inter, Roboto, Open Sans, Lato, Arial, system-ui, -apple-system]
       korean_default_fonts: []  # Pretendard·Noto Sans KR 포함 여부는 #23에서 결정 (6.3절)
@@ -75,6 +81,7 @@ signals:
     weight: 4
     group: removable
     source: Krebs, Anthropic 블로그
+    fix: 템플릿 제목 글꼴을 다른 후보로 교체
     params:
       template_fonts: [Space Grotesk, Instrument Serif, Geist, Syne, Fraunces]
 
@@ -85,6 +92,7 @@ signals:
     weight: 6
     group: removable
     source: Anthropic SKILL.md, Krebs
+    fix: 한 단어 강조를 풀고 굵기·크기 대비로 위계 표현
     params:
       span_text_ratio_max: 0.4
 
@@ -95,6 +103,7 @@ signals:
     weight: 4
     group: removable
     source: Anthropic SKILL.md, Krebs
+    fix: 대문자 변환과 넓은 자간 해제 (라벨 삭제는 제안만)
     params:
       font_size_max_px: 14
       letter_spacing_min_em: 0.05
@@ -107,6 +116,7 @@ signals:
     weight: 8
     group: removable
     source: Krebs, 120개 분석 51%
+    fix: 정렬과 제목 크기 대비를 조정하고 배지를 평범한 텍스트 스타일로
     params:
       badge_text_max: 30
       no_badge_strength: 0.5
@@ -118,6 +128,7 @@ signals:
     weight: 8
     group: mitigate
     source: Krebs, 120개 분석 63%, Boussioux
+    fix: 카드 하나만 강조하고 아이콘 크기·채도를 낮춤 (배치는 유지)
     params:
       width_tolerance: 0.05
       min_cards: 3
@@ -131,6 +142,7 @@ signals:
     weight: 6
     group: removable
     source: Krebs
+    fix: 한쪽 색 테두리를 제거하고 필요하면 중립색 1px 구분선
     params:
       border_width_min_px: 2
       chroma_min: 0.05
@@ -142,6 +154,7 @@ signals:
     weight: 6
     group: removable
     source: Anthropic SKILL.md
+    fix: 위계에 따라 카드 모서리·그림자를 차등
     params:
       same_ratio_min: 0.8
 
@@ -152,6 +165,7 @@ signals:
     weight: 4
     group: removable
     source: Krebs, 120개 분석 61%
+    fix: 토큰 치환으로 기본 테마 값을 덮어씀
     params:
       # shadcn/ui init 기본값 (v3 slate·zinc의 HSL 표기, v4의 oklch 표기). 값은 공백을 하나로 줄여 비교
       shadcn_defaults:
@@ -172,6 +186,7 @@ signals:
     weight: 3
     group: mitigate
     source: Anthropic SKILL.md, Krebs
+    fix: 순서 없는 번호는 시각적으로 숨김 (통계 배너는 제안만)
     params:
       stat_row_min: 3
 
@@ -182,6 +197,7 @@ signals:
     weight: 3
     group: mitigate
     source: Krebs
+    fix: 아이콘 색·선 굵기 통일 (이모지 교체는 제안만)
     params:
       icon_set_class_prefixes: [lucide]
 
@@ -192,6 +208,7 @@ signals:
     weight: 3
     group: removable
     source: Anthropic SKILL.md, Impeccable
+    fix: 섹션마다 반복되는 등장 효과를 없애고 한 번의 정돈된 등장만
     params:
       min_sections: 3
       class_patterns: [aos, fade-up, fade-in, animate__]
@@ -203,6 +220,7 @@ signals:
     weight: 5
     group: suggest
     source: antislop, capitalandcompute
+    fix: 고치지 않고 대안 문장 제안, 출처 없는 수치는 표시만
     params:
       phrases: [혁신적인, 손쉽게, 의 미래, 차원이 다른]
       use_llm: true
