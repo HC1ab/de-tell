@@ -54,3 +54,9 @@ palette:
   merge_delta_e: 8          # CIEDE2000가 이보다 작은 색은 한 색으로 합친다
   text_area_ratio: 0.5      # 글자 면적 ≈ 글자 수 × font-size² × 이 값
   chromatic_min: 0.05       # 주색·강조색 후보가 되는 최소 채도
+
+dna:
+  # 참고 디자인 스타일 DNA 추출 (#29 URL, #30 스크린샷)
+  card_width_max_ratio: 0.9   # 화면 폭의 이 비율 이상인 블록은 카드가 아니라 섹션 띠
+  shadow_share_min: 0.3       # 카드형 요소 중 그림자가 있는 비율이 이보다 낮으면 '그림자 없음'
+  font_candidates: 3          # 무료 대체 글꼴 후보 수

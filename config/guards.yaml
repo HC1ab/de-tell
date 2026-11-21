@@ -7,3 +7,13 @@ diversity:   # #42, FR-13 (11절)
   # 색 고정 시 규칙: 아래 축 중 어느 두 안을 비교해도 이만큼 달라야 한다
   color_fixed_axes: [font_class, radius, shadow]
   color_fixed_min_diff_axes: 2
+
+preservation:   # #28, FR-16 (7절)
+  section_iou_min: 0.85        # 섹션별 위치·크기 겹침률 (섹션 시작점을 맞춘 뒤 섹션 안에서)
+  height_change_max: 0.15      # 페이지 전체 높이 변화 비율
+  # 섹션 찾기: body에서 내려가며 자식이 하나뿐인 감싸개(부모 높이의 이 비율 이상)는 건너뛰고,
+  # 문서 높이의 이 비율 이상인 큰 블록(main 등)은 한 단계 더 쪼갠다
+  wrapper_ratio: 0.5
+  expand_ratio: 0.5
+  # 비교할 원소 속성 (텍스트는 항상 비교)
+  compare_attrs: [src, href, alt, srcset, poster]
