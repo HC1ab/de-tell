@@ -402,6 +402,42 @@ def test_restyle_reference_dna_must_belong_to_project(client, restyle_fakes, db)
         assert r.status_code == 404 and r.json()["error"]["code"] == "NOT_FOUND", r.text
 
 
+def test_restyle_reference_recollects_and_returns_metrics(client, restyle_fakes, db, monkeypatch):
+    """URL 참고: 참고 페이지를 다시 수집해 넘기고 그 시간만큼 제한을 줄인다. 참고 지표를 응답에 (#92-3·5)."""
+    from worker import pipeline, tasks
+    from worker.contracts.dna import DnaSource, StyleDna
+    from worker.contracts.guards import GuardKind, GuardResult
+
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    dna = m.StyleDnaRow(
+        project_id=uuid.UUID(pid), source_type="url", source_url="https://ref.example",
+        dna=StyleDna(source=DnaSource.URL, palette=[]),
+    )  # fmt: skip
+    db.add(dna)
+    db.flush()
+    ref_snap = object()
+    monkeypatch.setattr(tasks, "_recollect_reference", lambda url: (ref_snap, 30.0) if url else (None, 0))
+    metrics = {"strength": 60, "stack": 1, "retention": 0.4, "reflection": 0.6, "different_axes": 3}
+    seen = {}
+
+    def fake_restyle(snapshot, selection, *, renderer, dna=None, progress=None, **kw):
+        seen.update(kw)
+        res = _fake_pipeline_result(snapshot)
+        res.variants[0].guards.append(
+            GuardResult(kind=GuardKind.REFERENCE, passed=True, details={"metrics": metrics})
+        )
+        return res
+
+    monkeypatch.setattr(pipeline, "restyle", fake_restyle)
+    body = {"reference_dna_id": str(dna.id), "reference_attrs": ["color"], "reference_strength": 90}
+    r = client.post(f"/api/projects/{pid}/restyles", json=body)
+    assert r.status_code == 202, r.text
+    assert seen["reference_snapshot"] is ref_snap
+    assert seen["time_limit_s"] == pipeline.TIME_LIMIT_S - 30.0
+    listed = client.get(f"/api/selections/{r.json()['selection_id']}/restyles").json()["restyles"]
+    assert listed[0]["reference"] == metrics and listed[1]["reference"] is None
+
+
 def test_restyle_not_ready_is_reported(client, monkeypatch):
     from worker import pipeline
     from worker.collector import render

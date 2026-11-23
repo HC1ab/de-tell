@@ -7,7 +7,7 @@ LLM은 TokenPlan JSON만 낸다. 스키마·잠금·프리셋 범위를 벗어�
 from worker.contracts.diagnosis import Diagnosis
 from worker.contracts.dna import StyleDna
 from worker.contracts.selection import Selection
-from worker.contracts.tokens import TokenPlan, TokenSet
+from worker.contracts.tokens import TokenPlan, TokenRole, TokenSet
 
 
 def plan_tokens(
@@ -16,6 +16,16 @@ def plan_tokens(
     original: TokenSet,
     dna: StyleDna | None = None,
     retry_axes: list[str] | None = None,
+    *,
+    fixed: list[dict[TokenRole, str]] | None = None,
+    previous: TokenPlan | None = None,
+    retry_variants: list[int] | None = None,
 ) -> TokenPlan:
-    """3안(보수적·균형·과감). retry_axes가 있으면 그 축만 다시 뽑는다 (다양성·클리셰 가드 재시도)."""
+    """3안(보수적·균형·과감)을 순서대로 돌려준다. 계약은 worker.pipeline 머리말 (#92).
+
+    fixed: 안별 참고 반영 고정 토큰 (reference.blend.blend_variants). 이 값은 바꾸지 않고 나머지 축만 벌린다
+    previous·retry_variants: 다시 뽑기. retry_variants(0부터) 안만 새로 뽑고 나머지는 previous 그대로 둔다.
+        새 안은 남은 안과 retry_axes 축에서 달라야 한다
+    LLM은 공용 클라이언트(worker.llm.get_client)로 부른다.
+    """
     raise NotImplementedError  # TODO(#26)
