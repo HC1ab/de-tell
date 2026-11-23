@@ -5,15 +5,21 @@
 
 from __future__ import annotations
 
+import json
 import uuid
+
+from sqlalchemy import select
 
 from common import storage
 from common.db import models as m
 from common.db.session import session_scope
 from common.queue import report_error, report_progress
-from worker.collector.snapshot import CollectError, capture_url
+from worker.collector.schema import StyleTree
+from worker.collector.snapshot import CollectError, Snapshot, capture_url
+from worker.collector.upload import read_zip
 from worker.reference.from_screenshot import extract_from_screenshots
 from worker.reference.from_url import extract_from_tree
+from worker.signals.base import diagnose
 
 _FILES = (
     ("page.html", "text/html; charset=utf-8"),
@@ -22,22 +28,25 @@ _FILES = (
 )
 
 
-def collect_project(project_id: str) -> dict:
-    """프로젝트의 URL을 수집해 원본을 저장소에, 스냅샷 행을 DB에 남긴다 (FR-01)."""
-    pid = uuid.UUID(project_id)
+def _load_project(project_id: str) -> m.Project:
     with session_scope() as s:
-        project = s.get(m.Project, pid)
+        project = s.get(m.Project, uuid.UUID(project_id))
         if project is None:
             raise LookupError(f"project {project_id} 없음")
-        url = project.source_url
+        return project
 
+
+def _capture(**kw) -> Snapshot:
     report_progress("페이지 수집 중", 10)
     try:
-        snap = capture_url(url)
+        return capture_url(**kw)
     except CollectError as e:
         report_error(e.code, e.message, e.hint)
         raise
 
+
+def _save(project_id: str, snap: Snapshot) -> dict[str, str]:
+    """원본 파일은 저장소(originals/…, 24시간)에, 스냅샷 행은 DB에."""
     report_progress("저장 중", 85)
     snapshot_ids: dict[str, str] = {}
     with session_scope() as s:
@@ -52,7 +61,7 @@ def collect_project(project_id: str) -> dict:
                 for fn, ctype in _FILES
             }
             row = m.Snapshot(
-                project_id=pid,
+                project_id=uuid.UUID(project_id),
                 viewport=name,
                 final_url=snap.final_url,
                 http_status=snap.status,
@@ -64,9 +73,224 @@ def collect_project(project_id: str) -> dict:
             s.add(row)
             s.flush()
             snapshot_ids[name] = str(row.id)
+    return snapshot_ids
+
+
+def collect_project(project_id: str) -> dict:
+    """프로젝트의 URL을 수집한다 (FR-01)."""
+    project = _load_project(project_id)
+    snap = _capture(url=project.source_url)
+    ids = _save(project_id, snap)
+    report_progress("완료", 100)
+    return {"project_id": project_id, "snapshot_ids": ids, "elapsed_s": round(snap.elapsed_s, 1)}
+
+
+def collect_zip_project(project_id: str) -> dict:
+    """업로드한 zip을 가짜 주소의 사이트로 띄워 수집한다 (FR-02). zip은 API가 저장소에 올려 둔다."""
+    _load_project(project_id)
+    site = read_zip(storage.get_object(storage.upload_key(project_id)))
+    snap = _capture(url=site.entry_url, site=site)
+    ids = _save(project_id, snap)
+    report_progress("완료", 100)
+    return {
+        "project_id": project_id,
+        "snapshot_ids": ids,
+        "elapsed_s": round(snap.elapsed_s, 1),
+        "entry": site.entry,
+        # 페이지가 불렀지만 zip에 없던 파일. 화면에 '빠진 파일'로 알려 준다
+        "missing_files": sorted(set(site.missing))[:50],
+        "skipped_files": site.skipped[:50],
+    }
+
+
+# ───────────────────────── 3안 생성 (#35) ─────────────────────────
+
+RESTYLE_TIMEOUT_S = 240  # 파이프라인 3분(FR-12) + 불러오기·저장
+
+
+def load_snapshot(project_id: str) -> tuple[Snapshot, object | None]:
+    """저장해 둔 원본으로 Snapshot을 다시 만든다. zip 업로드 프로젝트면 사이트(ZipSite)도 함께."""
+    from worker.collector.schema import DESKTOP, MOBILE, StyleTree
+    from worker.collector.snapshot import ViewportCapture
+
+    vps = {"desktop": DESKTOP, "mobile": MOBILE}
+    with session_scope() as s:
+        project = s.get(m.Project, uuid.UUID(project_id))
+        if project is None:
+            raise LookupError(f"project {project_id} 없음")
+        rows = s.query(m.Snapshot).filter(m.Snapshot.project_id == project.id).all()
+        is_zip = project.source_type == "zip"
+        if project.originals_purged_at is not None or not rows:
+            raise CollectError("ORIGINALS_EXPIRED", "원본이 없습니다. 다시 수집해 주세요.")
+    snap = Snapshot(
+        url=rows[0].final_url or "",
+        final_url=rows[0].final_url or "",
+        status=rows[0].http_status,
+        elapsed_s=0,
+    )
+    for row in rows:
+        snap.captures[row.viewport] = ViewportCapture(
+            viewport=vps[row.viewport],
+            html=storage.get_object(row.dom_path).decode("utf-8"),
+            tree=StyleTree.model_validate_json(storage.get_object(row.styles_path)),
+            screenshot=b"",
+        )
+    site = read_zip(storage.get_object(storage.upload_key(project_id))) if is_zip else None
+    return snap, site
+
+
+def restyle_project(selection_id: str) -> dict:
+    """선택값으로 3안을 만들어 저장한다 (FR-12·13·14·16~19)."""
+    from worker import pipeline
+    from worker.collector.render import Renderer
+    from worker.contracts.selection import Locks, Selection
+
+    with session_scope() as s:
+        sel = s.get(m.Selection, uuid.UUID(selection_id))
+        if sel is None:
+            raise LookupError(f"selection {selection_id} 없음")
+        project_id = str(sel.project_id)
+        selection = Selection(
+            locks=sel.locks or Locks(), mood=sel.mood, main_color=sel.main_color, preset=sel.preset,
+            reference_dna_id=str(sel.reference_dna_id) if sel.reference_dna_id else None,
+            reference_attrs=sel.reference_attrs or [], reference_strength=sel.reference_strength, strength=sel.strength,
+        )  # fmt: skip
+        dna = s.get(m.StyleDnaRow, sel.reference_dna_id).dna if sel.reference_dna_id else None
+
+    report_progress("원본 불러오는 중", 2)
+    try:
+        snap, site = load_snapshot(project_id)
+    except CollectError as e:
+        report_error(e.code, e.message, e.hint)
+        raise
+
+    try:
+        with Renderer(site=site) as renderer:
+            result = pipeline.restyle(snap, selection, renderer=renderer, dna=dna, progress=report_progress)
+    except CollectError as e:
+        report_error(e.code, e.message, e.hint)
+        raise
+    except NotImplementedError:
+        # 개발 중: 아직 stub인 단계가 있다. 화면 연동 때 원인을 알 수 있게 (INTERNAL 대신)
+        report_error("NOT_READY", "3안 생성 기능이 아직 준비 중입니다.")
+        raise
+
+    report_progress("저장 중", 97)
+    ids: list[str] = []
+    with session_scope() as s:
+        for i, v in enumerate(result.variants, start=1):
+            row = m.Restyle(
+                project_id=uuid.UUID(project_id), selection_id=uuid.UUID(selection_id), variant=i,
+                label=v.variant.label, token_plan=v.variant, style_vector=v.vector, visible=v.visible,
+                prompt_version=result.plan.prompt_version, model_version=result.plan.model_version,
+            )  # fmt: skip
+            s.add(row)
+            s.flush()
+            rid = str(row.id)
+            row.css_patch_path = storage.put_object(
+                storage.result_key(project_id, rid, "patch.css"),
+                v.patch.css.encode("utf-8"),
+                "text/css; charset=utf-8",
+            )
+            storage.put_object(
+                storage.result_key(project_id, rid, "tokens.json"),
+                json.dumps(v.tokens.to_dtcg(), ensure_ascii=False).encode("utf-8"),
+                "application/json",
+            )
+            for name, cap in v.captures.items():
+                storage.put_object(
+                    storage.result_key(project_id, rid, f"{name}.png"), cap.screenshot, "image/png"
+                )
+            for g in v.guards:
+                attempts = (
+                    v.fix_rounds
+                    if g.kind == "regate"
+                    else result.plan_rounds
+                    if g.kind in ("diversity", "cliche")
+                    else 1
+                )
+                row.guard_checks.append(
+                    m.GuardCheck(kind=g.kind.value, passed=g.passed, attempts=attempts, result=g)
+                )
+            for c in v.patch.changes:
+                row.changes.append(
+                    m.Change(
+                        cause_type=c.cause.type.value,
+                        cause_id=c.cause.id,
+                        selector=c.selector,
+                        property=c.property,
+                        before=c.before,
+                        after=c.after,
+                    )  # fmt: skip
+                )
+            ids.append(rid)
 
     report_progress("완료", 100)
-    return {"project_id": project_id, "snapshot_ids": snapshot_ids, "elapsed_s": round(snap.elapsed_s, 1)}
+    return {
+        "selection_id": selection_id,
+        "restyle_ids": ids,
+        "visible": sum(v.visible for v in result.variants),
+        "timed_out": result.timed_out,
+        "remaining_signals": result.remaining_signals,
+        "plan_rounds": result.plan_rounds,
+        "timings": result.timings,
+    }
+
+
+# ───────────────────────── 진단 (#13) ─────────────────────────
+
+
+def _latest_snapshots(s, pid: uuid.UUID) -> dict[str, m.Snapshot]:
+    """뷰포트별 가장 최근 스냅샷."""
+    rows = s.scalars(
+        select(m.Snapshot).where(m.Snapshot.project_id == pid).order_by(m.Snapshot.created_at.desc())
+    ).all()
+    out: dict[str, m.Snapshot] = {}
+    for r in rows:
+        out.setdefault(r.viewport, r)
+    return out
+
+
+def diagnose_project(project_id: str, locked: list[str] | None = None) -> dict:
+    """최근 스냅샷의 스타일 트리로 17개 신호를 판정해 diagnoses에 저장한다 (FR-04)."""
+    pid = uuid.UUID(project_id)
+    report_progress("스타일 트리 읽는 중", 10)
+    with session_scope() as s:
+        project = s.get(m.Project, pid)
+        if project is not None and project.originals_purged_at is not None:
+            report_error("ORIGINALS_EXPIRED", "원본이 없습니다. 다시 수집해 주세요.")
+            raise CollectError("ORIGINALS_EXPIRED", "원본이 없습니다. 다시 수집해 주세요.")
+        snaps = _latest_snapshots(s, pid)
+        if "desktop" not in snaps:
+            report_error("NOT_COLLECTED", "수집된 페이지가 없습니다. 먼저 URL을 수집해 주세요.")
+            raise LookupError(f"project {project_id}: 데스크톱 스냅샷 없음")
+        paths = {vp: (row.id, row.styles_path) for vp, row in snaps.items()}
+
+    trees = {vp: StyleTree.model_validate_json(storage.get_object(path)) for vp, (_, path) in paths.items()}
+
+    report_progress("신호 판정 중", 40)
+    result = diagnose(trees["desktop"], trees.get("mobile"), locked=locked or [])
+
+    report_progress("저장 중", 90)
+    with session_scope() as s:
+        row = m.Diagnosis(
+            project_id=pid,
+            snapshot_id=paths["desktop"][0],
+            total_score=result.total_score,
+            removable_score=result.removable_score,
+            pattern_count=result.pattern_count,
+            pattern_level=result.pattern_level.value,
+            signals=result.signals,
+        )
+        s.add(row)
+        s.flush()
+        diagnosis_id = str(row.id)
+
+    report_progress("완료", 100)
+    return {"project_id": project_id, "diagnosis_id": diagnosis_id, "total_score": result.total_score}
+
+
+# ───────────────────────── 참고 디자인 (#29) ─────────────────────────
 
 
 def extract_reference_url(project_id: str, url: str) -> dict:

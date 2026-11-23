@@ -68,6 +68,7 @@ def db(db_engine):
 
 @pytest.fixture(scope="session")
 def _browser():
+    """세션 전체가 공유하는 Chromium. Playwright를 직접 시작하는 코드는 browser=_browser로 넘겨받게 한다."""
     sync_api = pytest.importorskip("playwright.sync_api")
     with sync_api.sync_playwright() as pw:
         try:

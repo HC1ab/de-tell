@@ -1,10 +1,15 @@
 # 신호 정의 (PRD 6.1절)와 판정 임계값 초기값 (14.5절).
 # 임계값은 1주차 라벨링 데이터로 2주차에 조정한다 (#23). 배점은 등급 범위 안에서만 조정 (6.3절, #47).
 # 담당: #10. 검사기 코드는 services/worker/worker/signals/sNN_*.py
+# fix: 진단 화면에 보여 줄 신호별 수정 계획 한 줄 (FR-05, PRD 8절 신호별 수정 규칙)
 
 pattern_levels:   # 패턴 개수 등급: 0~1 낮음, 2~3 보통, 4개 이상 높음
   medium: 2
   high: 4
+
+regate:   # 재진단 게이트 (PRD 8절 5단계, FR-17, #37)
+  retry_grades: [P0]            # 이 등급의 '없앨 수 있음' 신호가 남으면 그 신호 규칙만 다시 적용
+  mitigated_max_strength: 0.5   # '완화만' 묶음(S10)은 이 강도 이하면 완화된 것으로 본다 (15절)
 
 signals:
   S01:
@@ -14,10 +19,12 @@ signals:
     weight: 10
     group: removable
     source: Anthropic 블로그, Krebs, Tailwind indigo-500
+    fix: 선택 색감·브랜드색으로 역할 팔레트를 만들어 교체 (잠근 색이면 면적·조합색으로 완화)
     params:
       hue_min: 270        # OKLCH h
       hue_max: 310
       chroma_min: 0.08    # OKLCH C
+      accent_chroma_min: 0.05   # 버튼·링크가 아닌 요소는 이 채도 이상 배경을 깔았을 때만 강조 요소로 본다
 
   S02:
     name: 그라데이션 남용 (배경·버튼·제목 글자)
@@ -26,8 +33,11 @@ signals:
     weight: 10
     group: removable
     source: Krebs, avoid-ai-design, Anthropic SKILL.md
+    fix: 글자 그라데이션은 단색으로, 배경 그라데이션은 제거하거나 같은 색상 안의 명도 차만 남김
     params:
       text_gradient_min_strength: 0.5   # 글자 그라데이션이 있으면 강도 최소값
+      gradient_chroma_min: 0.05         # 정지점 중 하나라도 이 채도 이상이어야 셈 (무채색 어둡게 깔기 제외)
+      band_width_min: 0.9               # body·main 바로 아래에서 화면 폭 이 비율 이상인 블록은 섹션
 
   S03:
     name: 색 있는 글로우·글래스 카드
@@ -36,6 +46,7 @@ signals:
     weight: 6
     group: removable
     source: Krebs, Impeccable
+    fix: 글로우·글래스를 제거하고 깊이가 필요한 곳 하나만 중립색 그림자로 남김
     params:
       shadow_chroma_min: 0.05
       shadow_blur_min_px: 16
@@ -47,10 +58,13 @@ signals:
     weight: 4
     group: removable
     source: Krebs, WCAG 2.2
+    fix: 본문 대비 4.5:1 이상, 순수 검정·흰색 대신 색조 있는 중립색
     params:
       bg_lightness_max: 0.2     # OKLCH L
       body_contrast_max: 7.0
       gray_chroma_max: 0.02
+      gray_lightness_max: 0.9   # 회색 본문의 밝기 상한 (흰 글자도 C가 0이라 뺀다)
+      text_share_min: 0.5       # 본문 글자 수 중 이 비율 이상이면 '다크 페이지', '저대비 본문'
 
   S05:
     name: 기본 글꼴만 사용
@@ -59,6 +73,7 @@ signals:
     weight: 10
     group: removable
     source: Anthropic 블로그, Krebs, 120개 분석 60%
+    fix: 제목·본문 글꼴을 1~2종으로 뚜렷이 다르게 바꾸고 타입 스케일 설정
     params:
       default_fonts: [Inter, Roboto, Open Sans, Lato, Arial, system-ui, -apple-system]
       korean_default_fonts: []  # Pretendard·Noto Sans KR 포함 여부는 #23에서 결정 (6.3절)
@@ -70,6 +85,7 @@ signals:
     weight: 4
     group: removable
     source: Krebs, Anthropic 블로그
+    fix: 템플릿 제목 글꼴을 다른 후보로 교체
     params:
       template_fonts: [Space Grotesk, Instrument Serif, Geist, Syne, Fraunces]
 
@@ -80,6 +96,7 @@ signals:
     weight: 6
     group: removable
     source: Anthropic SKILL.md, Krebs
+    fix: 한 단어 강조를 풀고 굵기·크기 대비로 위계 표현
     params:
       span_text_ratio_max: 0.4
 
@@ -90,6 +107,7 @@ signals:
     weight: 4
     group: removable
     source: Anthropic SKILL.md, Krebs
+    fix: 대문자 변환과 넓은 자간 해제 (라벨 삭제는 제안만)
     params:
       font_size_max_px: 14
       letter_spacing_min_em: 0.05
@@ -102,6 +120,7 @@ signals:
     weight: 8
     group: removable
     source: Krebs, 120개 분석 51%
+    fix: 정렬과 제목 크기 대비를 조정하고 배지를 평범한 텍스트 스타일로
     params:
       badge_text_max: 30
       no_badge_strength: 0.5
@@ -113,10 +132,12 @@ signals:
     weight: 8
     group: mitigate
     source: Krebs, 120개 분석 63%, Boussioux
+    fix: 카드 하나만 강조하고 아이콘 크기·채도를 낮춤 (배치는 유지)
     params:
       width_tolerance: 0.05
       min_cards: 3
       max_cards: 4
+      mitigated_strength: 0.5   # 카드 하나만 강조된(완화된) 그룹의 강도 (15절)
 
   S11:
     name: 카드 위·왼쪽 색 테두리
@@ -125,6 +146,7 @@ signals:
     weight: 6
     group: removable
     source: Krebs
+    fix: 한쪽 색 테두리를 제거하고 필요하면 중립색 1px 구분선
     params:
       border_width_min_px: 2
       chroma_min: 0.05
@@ -136,6 +158,7 @@ signals:
     weight: 6
     group: removable
     source: Anthropic SKILL.md
+    fix: 위계에 따라 카드 모서리·그림자를 차등
     params:
       same_ratio_min: 0.8
 
@@ -146,8 +169,19 @@ signals:
     weight: 4
     group: removable
     source: Krebs, 120개 분석 61%
+    fix: 토큰 치환으로 기본 테마 값을 덮어씀
     params:
-      shadcn_vars: [--radius, --primary, --background, --foreground, --ring]
+      # shadcn/ui init 기본값 (v3 slate·zinc의 HSL 표기, v4의 oklch 표기). 값은 공백을 하나로 줄여 비교
+      shadcn_defaults:
+        --radius: [0.5rem, 0.625rem]
+        --background: [0 0% 100%, oklch(1 0 0)]
+        --foreground: [222.2 84% 4.9%, 240 10% 3.9%, oklch(0.145 0 0)]
+        --primary: [222.2 47.4% 11.2%, 240 5.9% 10%, oklch(0.205 0 0)]
+        --ring: [222.2 84% 4.9%, 240 10% 3.9%, 240 5.9% 10%, oklch(0.708 0 0)]
+      # Tailwind 기본 팔레트 (config/tailwind_palette.yaml)만 쓰는지
+      tailwind_min_colors: 3      # 유채색이 이만큼은 있어야 판정
+      tailwind_ratio_min: 0.9     # 팔레트 색 비율이 이 이상이면 해당
+      tailwind_delta_e_max: 1.0   # 팔레트 색과 이만큼 가까우면 같은 색
 
   S14:
     name: 순서 없는 01·02·03 번호, 통계 배너
@@ -156,8 +190,10 @@ signals:
     weight: 3
     group: mitigate
     source: Anthropic SKILL.md, Krebs
+    fix: 순서 없는 번호는 시각적으로 숨김 (통계 배너는 제안만)
     params:
       stat_row_min: 3
+      stat_font_min_px: 28      # 통계 숫자로 보는 글자 크기
 
   S15:
     name: 이모지 아이콘, 한 가지 기본 아이콘 세트
@@ -166,8 +202,11 @@ signals:
     weight: 3
     group: mitigate
     source: Krebs
+    fix: 아이콘 색·선 굵기 통일 (이모지 교체는 제안만)
     params:
-      icon_set_class_prefixes: [lucide]
+      icon_set_class_prefixes: [lucide, heroicon, tabler, bi-, fa-]
+      icon_max_px: 64           # 이보다 큰 svg·img는 아이콘이 아니라 그림
+      set_share_min: 0.8        # svg 아이콘의 이 비율 이상이 한 세트면 '한 가지 세트'
 
   S16:
     name: 모든 섹션에 같은 페이드업·바운스
@@ -176,9 +215,12 @@ signals:
     weight: 3
     group: removable
     source: Anthropic SKILL.md, Impeccable
+    fix: 섹션마다 반복되는 등장 효과를 없애고 한 번의 정돈된 등장만
     params:
       min_sections: 3
-      class_patterns: [aos, fade-up, fade-in, animate__]
+      class_patterns: [aos, fade-up, fade-in, animate__, reveal, wow]
+      transition_min_s: 0.4     # 이보다 짧은 transition은 hover 효과로 보고 무시
+      block_min_px: 100         # transition을 보는 요소의 최소 높이
 
   S17:
     name: 상투적 문구, 출처 없는 수치
@@ -186,7 +228,62 @@ signals:
     grade: P1
     weight: 5
     group: suggest
-    source: antislop, capitalandcompute
+    source: antislop, capitalandcompute, unslop
+    fix: 고치지 않고 대안 문장 제안, 출처 없는 수치는 표시만
     params:
-      phrases: [혁신적인, 손쉽게, 의 미래, 차원이 다른]
-      use_llm: true
+      # 상투 문구 사전. #23에서 디자이너 사이트 오탐을 보고 고친다. 대소문자는 가리지 않는다
+      phrases: [혁신적인, 손쉽게, 의 미래, 차원이 다른, 새로운 차원, 한 차원 높은, 지금 바로 시작하세요,
+                당신의 비즈니스, 비즈니스를 성장, 완벽한 솔루션, 올인원, 게임 체인저, 극대화하세요,
+                원활한 경험, 최첨단, 혁신을 경험, 놀라운 경험, 더 스마트하게, 단 몇 분 만에, 클릭 몇 번으로,
+                마법 같은, 압도적인,
+                # 영어 과장어 (unslop 카피 패스, CC BY 4.0 heydamir/unslop)
+                supercharge, seamless, revolutionize, revolutionary, game-changing, game changer,
+                next-level, cutting-edge, effortless, unlock your, ai-powered]
+      source_markers: [출처, 기준, 조사, 자료, 통계청, '*', ※, source, according]
+      min_chars: 6              # 이보다 짧은 텍스트는 문장으로 세지 않음
+      full_strength_ratio: 0.2  # 해당 문장 비율이 이만큼이면 강도 1 (비율 그대로는 수백 문장 중 몇 개라 0에 가깝다)
+      use_llm: false            # LLM 판정은 LLM 클라이언트(#26)가 생긴 뒤. 지금은 사전 판정만
+
+# 후보 신호 (점수에 넣지 않음). unslop(heydamir/unslop, CC BY 4.0) 체크리스트 중 CSS로 판정할 수 있는 것.
+# eval/signal_eval.py가 출현율을 함께 재고, 라벨로 효과가 확인되면 #47에서 정식 신호로 올릴지 정한다.
+# 검사기: services/worker/worker/signals/candidates.py
+candidates:
+  C01:
+    name: 모든 곳이 완전 둥근 알약 모양
+    source: unslop
+    params:
+      control_max_h: 80     # 이보다 큰 요소(카드·섹션)는 보지 않는다
+      min_rounded: 5        # 둥근 요소가 이만큼은 있어야 판정
+  C02:
+    name: 강조색 여러 개
+    source: unslop
+    params:
+      chroma_min: 0.08
+      hue_gap: 30           # 색상각이 이만큼 떨어져야 다른 색으로 센다
+      allowed: 2            # 강조색 2개까지는 정상
+  C03:
+    name: 큰 글자에 800~900 굵기
+    source: unslop
+    params:
+      display_min_px: 20
+      weight_min: 800
+  C04:
+    name: 장식용 반복 모션 (pulse·ping·bounce, hover:scale, transition-all)
+    source: unslop
+    params:
+      class_patterns: [animate-pulse, animate-ping, animate-bounce, "hover:scale", transition-all]
+      animation_names: [pulse, ping, bounce]
+      full_count: 6         # 이만큼이면 강도 1
+  C05:
+    name: 장식용 빛 번짐·블롭
+    source: unslop
+    params:
+      blur_min_px: 24
+      min_size_px: 100
+      full_count: 2
+  C06:
+    name: 4px 격자에서 벗어난 간격
+    source: unslop
+    params:
+      grid_px: 4
+      hairline_max_px: 2    # 1~2px은 선 간격이라 제외

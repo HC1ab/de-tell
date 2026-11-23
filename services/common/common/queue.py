@@ -19,6 +19,7 @@ from common.settings import get_settings
 QUEUES = ("collect", "diagnose", "restyle")
 
 COLLECT_TIMEOUT_S = 120  # 수집 60초(FR-01) + 저장
+DIAGNOSE_TIMEOUT_S = 90  # 진단 60초 이내(#13) + 여유
 RESULT_TTL_S = 24 * 3600  # 작업 결과·실패 정보 보관 (원본 보관 기간과 같게)
 
 
