@@ -1,3 +1,59 @@
 # apps/web
 
-Next.js (App Router) + TypeScript 프론트. 앱 생성은 #18에서 한다.
+Next.js (App Router) + TypeScript 프론트 (#18~).
+
+## 실행
+
+```bash
+cd apps/web
+npm install
+npm run dev:mock     # API 없이 목업 데이터로 (http://localhost:3000)
+npm run dev          # 실제 API로. 루트에서 docker compose up -d --build 먼저
+```
+
+- Windows(cmd·PowerShell)에서는 `dev:mock` 대신 `apps/web/.env.local`에 `NEXT_PUBLIC_MOCK=1`을 넣고 `npm run dev`
+- 브라우저는 `/api/...`만 부르고 Next가 API 서버(`API_ORIGIN`, 기본 `http://localhost:8000`)로 넘깁니다. 서버가 주는 상대 주소(`job.url`, 스냅샷 파일)를 그대로 쓸 수 있습니다
+- 목업에서 URL에 `fail`을 넣으면 수집이 실패합니다 (오류·'HTML 업로드' 안내 확인용)
+
+검사 (CI와 같음):
+
+```bash
+npm run lint && npm test && npm run build && npx tsc --noEmit
+```
+
+## 구조
+
+```
+src/app/                        화면 (PRD 5절 흐름)
+  page.tsx                      입력 (#19)
+  projects/[id]/diagnosis       AI 티 진단 (#20)
+  projects/[id]/direction       방향 고르기 (#32·#33·#34)
+  projects/[id]/compare         3안 비교 (#45)
+  projects/[id]/export          내보내기 (#46)
+src/components/ui.tsx           Button·LinkButton·PageTitle·JobProgress·ErrorBox
+src/components/step-nav.tsx     단계 이동 (STEPS)
+src/lib/api.ts                  API 클라이언트·ApiError·pollJob
+src/lib/use-job.ts              작업 폴링 훅 useJob
+src/lib/mock.ts                 목업 서버 (NEXT_PUBLIC_MOCK=1)
+```
+
+작업을 기다리는 화면은 `useJob`을 씁니다:
+
+```tsx
+const { job, error, running, run, wait } = useJob();
+run(async () => {
+  const { project, job } = await api.createProject(url);
+  await wait(job.url);              // 진행률은 job, 실패는 error (code·message·hint)
+  router.push(`/projects/${project.id}/diagnosis`);
+});
+```
+
+## API 타입
+
+`src/lib/api-types.ts`는 `openapi.json`에서 생성합니다. 손으로 고치지 않습니다.
+API 스키마(`services/api/api/schemas.py`)가 바뀌면 다시 생성해 함께 커밋합니다. 새 API를 쓰면 `api.ts`와 `mock.ts`에 함께 추가합니다.
+
+```bash
+npm run api:schema   # 루트 .venv를 켠 상태에서. FastAPI 앱에서 openapi.json 덤프 (서버 실행 불필요)
+npm run api:types    # openapi.json → src/lib/api-types.ts
+```
