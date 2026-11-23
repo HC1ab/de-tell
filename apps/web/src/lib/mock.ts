@@ -1,0 +1,129 @@
+// API 없이 화면을 만들 때 쓰는 가짜 서버 (NEXT_PUBLIC_MOCK=1). 응답 모양은 생성 타입으로 묶어 API가 바뀌면 타입 오류가 난다.
+// 작업 id에 시작 시각을 넣어 상태를 저장하지 않는다 (새로고침해도 이어짐).
+// URL에 'fail'이 들어가면 수집이 실패한다 (FR-01 'HTML 업로드' 안내 확인용).
+import type { Diagnosis, Job, JobRef, Project, ProjectCreated, Signal } from "./api.ts";
+
+export const MOCK_JOB_MS = 2000;
+const PROJECT_ID = "00000000-0000-4000-8000-000000000001";
+
+const STEPS: Record<string, [string, number][]> = {
+  collect: [["페이지 수집 중", 10], ["저장 중", 85]],
+  fail: [["페이지 수집 중", 10]],
+  diagnose: [["스타일 트리 읽는 중", 10], ["신호 판정 중", 40], ["저장 중", 90]],
+};
+
+const reply = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const error = (status: number, code: string, message: string, hint: string | null = null) =>
+  reply({ error: { code, message, hint } }, status);
+
+const jobRef = (kind: keyof typeof STEPS): JobRef => {
+  const id = `mock-${kind}-${Date.now()}`;
+  return { id, status: "queued", url: `/api/jobs/${id}` };
+};
+
+function project(withSnapshots: boolean): Project {
+  const now = new Date();
+  const expires = new Date(now.getTime() + 24 * 3600_000).toISOString();
+  const snap = (viewport: string) => ({
+    id: `00000000-0000-4000-8000-00000000000${viewport === "desktop" ? 2 : 3}`,
+    viewport,
+    final_url: "https://example.com/",
+    http_status: 200,
+    created_at: now.toISOString(),
+    expires_at: expires,
+    files: { screenshot: `/mock/${viewport}.svg`, dom: "", styles: "" },
+  });
+  return {
+    id: PROJECT_ID,
+    source_type: "url",
+    source_url: "https://example.com/",
+    created_at: now.toISOString(),
+    snapshots: withSnapshots ? [snap("desktop"), snap("mobile")] : [],
+    originals_expired: false,
+  };
+}
+
+function job(id: string): Job | null {
+  const m = /^mock-(\w+)-(\d+)$/.exec(id);
+  const steps = m && STEPS[m[1]];
+  if (!m || !steps) return null;
+  const started = Number(m[2]);
+  const elapsed = Date.now() - started;
+  const base = { id, queue: m[1], enqueued_at: new Date(started).toISOString() };
+  if (elapsed < MOCK_JOB_MS) {
+    const [step, percent] = steps[Math.floor((elapsed / MOCK_JOB_MS) * steps.length)];
+    return { ...base, status: "started", progress: { step, percent } };
+  }
+  const ended_at = new Date(started + MOCK_JOB_MS).toISOString();
+  if (m[1] === "fail") {
+    const error = { code: "TIMEOUT", message: "제한 시간 안에 페이지를 수집하지 못했습니다.", hint: "URL로 수집하지 못했습니다. HTML·CSS 파일(zip)을 올려 주세요." };
+    return { ...base, status: "failed", error, ended_at };
+  }
+  return { ...base, status: "finished", progress: { step: "완료", percent: 100 }, result: { project_id: PROJECT_ID }, ended_at };
+}
+
+const signal = (s: Pick<Signal, "id" | "name" | "area" | "grade" | "weight" | "group" | "strength" | "selectors" | "note" | "fix">): Signal => ({
+  ...s,
+  score: Math.round(s.weight * s.strength * 10) / 10,
+  source: "",
+  implemented: true,
+  target_count: s.selectors?.length ?? 0,
+});
+
+const SIGNALS: Signal[] = [
+  signal({ id: "S01", name: "보라·인디고 주색", area: "color", grade: "P0", weight: 10, group: "removable", strength: 0.75,
+    selectors: ["header .cta", "#hero .btn-primary", "#pricing .btn"], note: "버튼 4개 중 3개가 보라색",
+    fix: "선택 색감·브랜드색으로 역할 팔레트를 만들어 교체 (잠근 색이면 면적·조합색으로 완화)" }),
+  signal({ id: "S02", name: "그라데이션 남용 (배경·버튼·제목 글자)", area: "color", grade: "P0", weight: 10, group: "removable", strength: 1,
+    selectors: ["#hero h1", "#hero"], note: "히어로 제목 글자와 배경에 그라데이션",
+    fix: "글자 그라데이션은 단색으로, 배경 그라데이션은 제거하거나 같은 색상 안의 명도 차만 남김" }),
+  signal({ id: "S05", name: "기본 글꼴만 사용", area: "type", grade: "P0", weight: 10, group: "removable", strength: 1,
+    selectors: ["body"], note: "제목·본문 모두 Inter", fix: "제목·본문 글꼴을 1~2종으로 뚜렷이 다르게 바꾸고 타입 스케일 설정" }),
+  signal({ id: "S03", name: "색 있는 글로우·글래스 카드", area: "color", grade: "P1", weight: 6, group: "removable", strength: 0,
+    selectors: [], note: "", fix: "글로우·글래스를 제거하고 깊이가 필요한 곳 하나만 중립색 그림자로 남김" }),
+];
+
+function diagnosis(): Diagnosis {
+  const hits = SIGNALS.filter((s) => s.strength > 0);
+  const total = hits.reduce((a, s) => a + s.score, 0);
+  return {
+    id: "00000000-0000-4000-8000-000000000010",
+    project_id: PROJECT_ID,
+    snapshot_id: "00000000-0000-4000-8000-000000000002",
+    created_at: new Date().toISOString(),
+    total_score: total,
+    removable_score: hits.filter((s) => s.group === "removable").reduce((a, s) => a + s.score, 0),
+    pattern_count: hits.length,
+    pattern_level: hits.length >= 4 ? "high" : hits.length >= 2 ? "medium" : "low",
+    signals: SIGNALS,
+  };
+}
+
+export async function mockFetch(path: string, init?: RequestInit): Promise<Response> {
+  init?.signal?.throwIfAborted();
+  const method = init?.method ?? "GET";
+  const p = path.replace(/^\/api/, "");
+  let m: RegExpExecArray | null;
+
+  if (method === "POST" && p === "/projects") {
+    const { url } = JSON.parse(String(init?.body ?? "{}"));
+    if (!/^https?:\/\/\S+\.\S+/.test(url ?? "")) return error(400, "INVALID_URL", "http 또는 https 주소를 입력해 주세요.");
+    const created: ProjectCreated = { project: project(false), job: jobRef(url.includes("fail") ? "fail" : "collect") };
+    return reply(created, 202);
+  }
+  if (method === "POST" && p === "/projects/upload") {
+    const created: ProjectCreated = { project: { ...project(false), source_type: "zip", source_url: null }, job: jobRef("collect"), entry: "index.html" };
+    return reply(created, 202);
+  }
+  if (method === "GET" && (m = /^\/jobs\/([^/]+)$/.exec(p))) {
+    const j = job(m[1]);
+    return j ? reply(j) : error(404, "NOT_FOUND", "작업을 찾을 수 없습니다.");
+  }
+  if ((m = /^\/projects\/([^/]+)(\/\w+)?$/.exec(p))) {
+    if (method === "GET" && !m[2]) return reply(project(true));
+    if (method === "POST" && m[2] === "/diagnose") return reply(jobRef("diagnose"), 202);
+    if (method === "GET" && m[2] === "/diagnosis") return reply(diagnosis());
+  }
+  return error(404, "NOT_FOUND", `목업에 없는 요청입니다: ${method} ${path}`);
+}
