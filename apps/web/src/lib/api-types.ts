@@ -289,6 +289,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/reference/screenshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Reference From Screenshots
+         * @description 스크린샷에서 스타일 DNA를 뽑는 작업을 시작한다. 이미지는 원본과 같이 24시간 뒤 지워진다.
+         */
+        post: operations["create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/style-dnas/{dna_id}": {
         parameters: {
             query?: never;
@@ -314,6 +334,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post */
+        Body_create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post: {
+            /**
+             * Files
+             * @description 참고 디자인 스크린샷 1~3장 (PNG·JPG)
+             */
+            files: string[];
+        };
         /** Body_upload_project_api_projects_upload_post */
         Body_upload_project_api_projects_upload_post: {
             /**
@@ -1424,6 +1452,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReferenceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post"];
             };
         };
         responses: {

@@ -3,10 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { api, type ProjectCreated } from "@/lib/api.ts";
-import { normalizeUrl } from "@/lib/input.ts";
+import { checkZip, normalizeUrl } from "@/lib/input.ts";
 import { useJob } from "@/lib/use-job.ts";
 import { Button, ErrorBox, JobProgress, PageTitle } from "@/components/ui";
-import { ZipDrop } from "@/components/zip-drop";
+import { FileDrop } from "@/components/file-drop";
 
 const PHASES = { collect: "1/2 페이지 수집", diagnose: "2/2 AI 티 진단" } as const;
 
@@ -91,7 +91,15 @@ export default function InputPage() {
         <h2 id="zip-title" className="mb-2 text-sm font-medium">
           HTML 파일 올리기
         </h2>
-        <ZipDrop disabled={running} onFile={submitZip} inputRef={zipInput} />
+        <FileDrop
+          title="zip 파일을 끌어다 놓거나 눌러서 고르세요"
+          help="HTML·CSS를 담은 zip, 20MB까지. index.html이 있으면 그 페이지를 씁니다."
+          accept=".zip,application/zip"
+          disabled={running}
+          check={([f]) => checkZip(f)}
+          onFiles={([f]) => submitZip(f)}
+          inputRef={zipInput}
+        />
         {fileName && <p className="mt-2 text-sm text-ink/70">올린 파일: {fileName}</p>}
       </section>
 

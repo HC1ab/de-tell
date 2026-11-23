@@ -3,6 +3,7 @@
 // NEXT_PUBLIC_MOCK=1이면 서버 대신 mock.ts가 응답한다.
 import type { components } from "./api-types";
 import type { StyleTree } from "./diagnosis.ts";
+import type { StyleDnaOut, StyleDnaPatch } from "./reference.ts";
 
 type S = components["schemas"];
 export type Project = S["ProjectOut"];
@@ -62,6 +63,17 @@ export const api = {
   getDiagnosis: (id: string) => request<Diagnosis>(`/api/projects/${id}/diagnosis`),
   /** url은 스냅샷의 files.styles. 24시간 뒤에는 410 EXPIRED */
   getStyles: (url: string) => request<StyleTree>(url),
+  /** 참고 디자인 DNA 추출 작업. 끝나면 job.result.style_dna_id */
+  startReferenceUrl: (id: string, url: string) => request<JobRef>(`/api/projects/${id}/reference`, json({ url })),
+  startReferenceShots: (id: string, files: File[]) => {
+    const form = new FormData();
+    for (const f of files) form.append("files", f);
+    return request<JobRef>(`/api/projects/${id}/reference/screenshots`, { method: "POST", body: form });
+  },
+  getStyleDna: (dnaId: string) => request<StyleDnaOut>(`/api/style-dnas/${dnaId}`),
+  /** 보낸 필드만 바뀐다. confirmed: true면 확정 */
+  patchStyleDna: (dnaId: string, patch: StyleDnaPatch) =>
+    request<StyleDnaOut>(`/api/style-dnas/${dnaId}`, { ...json(patch), method: "PATCH" }),
   /** url은 서버가 준 job.url (/api/jobs/{id}) */
   getJob: (url: string, signal?: AbortSignal) => request<Job>(url, { signal }),
 };

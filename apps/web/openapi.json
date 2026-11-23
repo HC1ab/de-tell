@@ -702,6 +702,60 @@
         }
       }
     },
+    "/api/projects/{project_id}/reference/screenshots": {
+      "post": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Create Reference From Screenshots",
+        "description": "스크린샷에서 스타일 DNA를 뽑는 작업을 시작한다. 이미지는 원본과 같이 24시간 뒤 지워진다.",
+        "operationId": "create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRef"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/style-dnas/{dna_id}": {
       "get": {
         "tags": [
@@ -800,6 +854,24 @@
   },
   "components": {
     "schemas": {
+      "Body_create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "참고 디자인 스크린샷 1~3장 (PNG·JPG)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post"
+      },
       "Body_upload_project_api_projects_upload_post": {
         "properties": {
           "file": {

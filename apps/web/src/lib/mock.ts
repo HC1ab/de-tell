@@ -2,6 +2,7 @@
 // 작업 id에 시작 시각을 넣어 상태를 저장하지 않는다 (새로고침해도 이어짐).
 // URL에 'fail'이 들어가면 수집이 실패한다 (FR-01 'HTML 업로드' 안내 확인용). zip 이름에 'nohtml'이 들어가면 업로드가 거부된다.
 import type { Diagnosis, Job, JobRef, Project, ProjectCreated, Signal } from "./api.ts";
+import type { StyleDnaOut, StyleDnaPatch } from "./reference.ts";
 
 export const MOCK_JOB_MS = 2000;
 const PROJECT_ID = "00000000-0000-4000-8000-000000000001";
@@ -10,6 +11,13 @@ const STEPS: Record<string, [string, number][]> = {
   collect: [["페이지 수집 중", 10], ["저장 중", 85]],
   fail: [["페이지 수집 중", 10]],
   diagnose: [["스타일 트리 읽는 중", 10], ["신호 판정 중", 40], ["저장 중", 90]],
+  reference: [["참고 페이지 수집 중", 10], ["스타일 추출 중", 70]],
+};
+const DNA_ID = "00000000-0000-4000-8000-000000000020";
+const RESULTS: Record<string, Record<string, unknown>> = {
+  collect: { project_id: PROJECT_ID },
+  diagnose: { project_id: PROJECT_ID },
+  reference: { style_dna_id: DNA_ID },
 };
 
 const reply = (body: unknown, status = 200) =>
@@ -60,7 +68,7 @@ function job(id: string): Job | null {
     const error = { code: "TIMEOUT", message: "제한 시간 안에 페이지를 수집하지 못했습니다.", hint: "URL로 수집하지 못했습니다. HTML·CSS 파일(zip)을 올려 주세요." };
     return { ...base, status: "failed", error, ended_at };
   }
-  return { ...base, status: "finished", progress: { step: "완료", percent: 100 }, result: { project_id: PROJECT_ID }, ended_at };
+  return { ...base, status: "finished", progress: { step: "완료", percent: 100 }, result: RESULTS[m[1]], ended_at };
 }
 
 const signal = (s: Pick<Signal, "id" | "name" | "area" | "grade" | "weight" | "group" | "strength" | "selectors" | "note" | "fix" | "source">): Signal => ({
@@ -109,6 +117,31 @@ function diagnosis(): Diagnosis {
   };
 }
 
+// 고친 내용은 새로고침 전까지 유지
+let dna: StyleDnaOut = {
+  id: DNA_ID,
+  project_id: PROJECT_ID,
+  source_type: "url",
+  source_url: "https://reference.example.com/",
+  confirmed_by_user: false,
+  dna: {
+    source: "url",
+    palette: [
+      { hex: "#f4efe6", role: "background", area: 0.52 },
+      { hex: "#1f2a24", role: "text", area: 0.18 },
+      { hex: "#2f5d50", role: "primary", area: 0.12 },
+      { hex: "#c8553d", role: "accent", area: 0.06 },
+      { hex: "#e6dccb", role: "surface", area: 0.12 },
+    ],
+    font_class: "serif",
+    font_candidates: ["Gowun Batang", "Nanum Myeongjo"],
+    radius: 0,
+    shadow: 0,
+    density: "loose",
+    confirmed_by_user: false,
+  },
+};
+
 export async function mockFetch(path: string, init?: RequestInit): Promise<Response> {
   init?.signal?.throwIfAborted();
   if (!path.startsWith("/api/")) return fetch(path, init); // public/mock/의 스크린샷·스타일 트리
@@ -133,6 +166,27 @@ export async function mockFetch(path: string, init?: RequestInit): Promise<Respo
     const j = job(m[1]);
     return j ? reply(j) : error(404, "NOT_FOUND", "작업을 찾을 수 없습니다.");
   }
+  if (method === "POST" && /^\/projects\/[^/]+\/reference$/.test(p)) {
+    const { url } = JSON.parse(String(init?.body ?? "{}"));
+    if (!/^https?:\/\/\S+\.\S+/.test(url ?? "")) return error(400, "INVALID_URL", "http 또는 https 주소를 입력해 주세요.");
+    return reply(jobRef(url.includes("fail") ? "fail" : "reference"), 202);
+  }
+  if (method === "POST" && /^\/projects\/[^/]+\/reference\/screenshots$/.test(p)) {
+    const n = init?.body instanceof FormData ? init.body.getAll("files").length : 0;
+    if (n < 1 || n > 3) return error(400, "TOO_MANY_FILES", "참고 스크린샷은 1~3장까지 올릴 수 있습니다.");
+    dna = { ...dna, source_type: "screenshot", source_url: null, dna: { ...dna.dna, source: "screenshot" } };
+    return reply(jobRef("reference"), 202);
+  }
+  if ((m = /^\/style-dnas\/([^/]+)$/.exec(p))) {
+    if (m[1] !== DNA_ID) return error(404, "NOT_FOUND", "스타일 DNA를 찾을 수 없습니다.");
+    if (method === "GET") return reply(dna);
+    if (method === "PATCH") {
+      const { confirmed, ...changes }: StyleDnaPatch = JSON.parse(String(init?.body ?? "{}"));
+      const confirmedBy = confirmed ?? dna.confirmed_by_user;
+      dna = { ...dna, confirmed_by_user: confirmedBy, dna: { ...dna.dna, ...stripNull(changes), confirmed_by_user: confirmedBy } };
+      return reply(dna);
+    }
+  }
   if ((m = /^\/projects\/([^/]+)(\/\w+)?$/.exec(p))) {
     if (method === "GET" && !m[2]) return reply(project(true));
     if (method === "POST" && m[2] === "/diagnose") return reply(jobRef("diagnose"), 202);
@@ -140,3 +194,5 @@ export async function mockFetch(path: string, init?: RequestInit): Promise<Respo
   }
   return error(404, "NOT_FOUND", `목업에 없는 요청입니다: ${method} ${path}`);
 }
+
+const stripNull = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined));
