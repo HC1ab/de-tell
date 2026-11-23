@@ -142,7 +142,7 @@ def stages(monkeypatch):
     monkeypatch.setattr(
         pipeline,
         "check_diversity",
-        lambda vectors, color_fixed: GuardResult(kind=GuardKind.DIVERSITY, passed=True),
+        lambda vectors, color_fixed, **kw: GuardResult(kind=GuardKind.DIVERSITY, passed=True),
     )
     monkeypatch.setattr(
         pipeline, "check_cliche", lambda tokens, selection: GuardResult(kind=GuardKind.CLICHE, passed=True)
@@ -209,7 +209,7 @@ def test_diversity_failure_redraws_failed_axes(stages, monkeypatch):
     monkeypatch.setattr(
         pipeline,
         "check_diversity",
-        lambda vectors, color_fixed: (
+        lambda vectors, color_fixed, **kw: (
             ok := next(verdicts),
             GuardResult(kind=GuardKind.DIVERSITY, passed=ok, retry_axes=[] if ok else ["font_class"]),
         )[1],
@@ -249,7 +249,7 @@ def test_progress_never_goes_backwards_on_redraw(stages, monkeypatch):
     monkeypatch.setattr(
         pipeline,
         "check_diversity",
-        lambda vectors, color_fixed: (
+        lambda vectors, color_fixed, **kw: (
             ok := next(verdicts),
             GuardResult(kind=GuardKind.DIVERSITY, passed=ok, retry_axes=[] if ok else ["radius"]),
         )[1],
@@ -258,3 +258,46 @@ def test_progress_never_goes_backwards_on_redraw(stages, monkeypatch):
     r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer(), progress=lambda s, p: pcts.append(p))
     assert r.plan_rounds == 3
     assert pcts == sorted(pcts), pcts
+
+
+def test_diversity_gets_accent_colors_and_fixed_axes(stages, monkeypatch):
+    from worker.contracts.selection import RefAttr
+
+    seen = {}
+
+    def check(vectors, color_fixed, **kw):
+        seen.update(kw, color_fixed=color_fixed)
+        return GuardResult(kind=GuardKind.DIVERSITY, passed=True)
+
+    monkeypatch.setattr(pipeline, "check_diversity", check)
+    pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
+    assert seen["accent_colors"] == ["#1f6f5c", "#b4532a", "#2b4c7e"]  # 안별 주색 (강조 토큰이 없을 때)
+    assert seen["fixed_axes"] == [] and seen["color_fixed"] is False
+
+    sel = Selection(
+        locks=Locks(colors=["#6366f1"]), reference_attrs=[RefAttr.FONT, RefAttr.SHAPE], reference_strength=60
+    )
+    pipeline.restyle(SNAP, sel, renderer=FakeRenderer())
+    assert seen["color_fixed"] is True
+    assert seen["fixed_axes"] == ["accent_hue", "temperature", "font_class", "radius", "shadow"]
+
+
+def test_real_diversity_guard_redraws_similar_accents(stages, monkeypatch):
+    """HC1ab의 실제 style_vector·check_diversity(#42)와 연결: 강조색이 거의 같으면 다시 뽑는다."""
+    from worker.guards import diversity
+
+    monkeypatch.setattr(pipeline, "style_vector", diversity.style_vector)
+    monkeypatch.setattr(pipeline, "check_diversity", diversity.check_diversity)
+    plans = iter([_plan(("#1f6f5c", "#1f6f5d", "#1f6f5e")), _plan(("#1f6f5c", "#c2410c", "#1d4ed8"))])
+    calls = []
+
+    def plan_tokens(diagnosis, selection, original, dna=None, retry_axes=None):
+        calls.append(retry_axes)
+        return next(plans)
+
+    monkeypatch.setattr(pipeline, "plan_tokens", plan_tokens)
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
+    assert calls[0] is None and calls[1]  # 1회차는 거의 같은 초록 3개 → 걸린 축으로 다시 뽑음
+    first = r.variants[0].guard(GuardKind.DIVERSITY)
+    assert r.plan_rounds == 2 and first.details["rule"] == "basic"
+    assert all(p["accent_delta_e"] is not None for p in first.details["pairs"])  # 색차 검사가 실제로 돌았다

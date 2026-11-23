@@ -1,0 +1,10 @@
+# 튜닝 실행 조건 (PRD 9절 '같은 사이트·같은 선택 조건에서 비교'). restyle_eval.py run이 사이트마다 모두 돌린다.
+# selection은 worker.contracts.selection.Selection 형식. 프롬프트 버전을 바꿔도 이 파일은 바꾸지 않는다.
+
+conditions:
+  default:          # 아무것도 고르지 않음 → 기존 브랜드색 유지, 추천 1순위 프리셋
+    selection: {}
+  mood_preset:      # 색감 + 프리셋
+    selection: {mood: calm, preset: editorial}
+  color_locked:     # 색 고정 시 다양성 규칙 확인용
+    selection: {main_color: "#1f6f5c"}
