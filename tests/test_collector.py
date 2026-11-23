@@ -46,13 +46,8 @@ def test_upload_hint_only_for_recoverable_errors():
 
 
 @pytest.fixture(scope="module")
-def snap():
-    try:
-        return capture_url(FIXTURE, allow_private=True, timeout_s=60)
-    except Exception as exc:  # 브라우저가 설치되지 않은 환경
-        if "Executable doesn't exist" in str(exc):
-            pytest.skip("Chromium 미설치: python -m playwright install chromium")
-        raise
+def snap(_browser):
+    return capture_url(FIXTURE, allow_private=True, timeout_s=60, browser=_browser)
 
 
 def _one(tree: StyleTree, tag: str, cls: str | None = None):
@@ -139,8 +134,8 @@ def test_save(snap, tmp_path):
     assert (out / "meta.json").exists()
 
 
-def test_timeout():
+def test_timeout(_browser):
     with pytest.raises(CollectError) as e:
-        capture_url(FIXTURE, allow_private=True, timeout_s=0.001)
+        capture_url(FIXTURE, allow_private=True, timeout_s=0.001, browser=_browser)
     assert e.value.code == "TIMEOUT"
     assert e.value.hint

@@ -3,13 +3,59 @@
 판정 (14.5절 초기값, 임계값은 ctx.params = config/signals.yaml): ol이 아닌 곳의 '01', '02', '03' 패턴, 또는 큰 숫자 + 라벨 3개 이상의 가로 행
 강도: 0 또는 1
 
-양성·음성 HTML 픽스처 테스트를 tests/signals/에 함께 둔다.
+- 번호: 자기 텍스트가 '01'·'02.' 같은 요소가 ol 밖에 01·02·03 모두 있을 때
+- 통계: 한 줄에 놓인 형제 stat_row_min개 이상이 모두 '큰 숫자(stat_font_min_px 이상) + 라벨'일 때
 """
 
+import re
+
+from worker.collector.schema import StyleNode
 from worker.contracts.diagnosis import SignalResult
 from worker.signals.base import CheckContext, register
+from worker.utils.css import px
+
+_STEP = re.compile(r"^0([1-9])\.?$")
+_STAT = re.compile(r"^[+~]?[\d][\d,.]*\s*(%|\+|x|배|만|억|천|명|개|건|곳|년|시간|분|K|M|B)*\s*\+?$", re.I)
+
+
+def _steps(ctx: CheckContext) -> list[StyleNode]:
+    found: dict[int, StyleNode] = {}
+    for n in ctx.nodes():
+        m = _STEP.match(n.text.strip())
+        if m and not any(a.tag == "ol" for a in ctx.ancestors(n)):
+            found.setdefault(int(m.group(1)), n)
+    return [found[i] for i in (1, 2, 3)] if {1, 2, 3} <= found.keys() else []
+
+
+def _is_stat(ctx: CheckContext, item: StyleNode, min_font: float) -> bool:
+    nodes = [item, *ctx.descendants(item)]
+    num = next(
+        (
+            n
+            for n in nodes
+            if _STAT.match(n.text.strip()) and (px(n.styles.get("font-size", "0px")) or 0) >= min_font
+        ),
+        None,
+    )
+    return num is not None and any(n.text and n.id != num.id for n in nodes)
+
+
+def _stat_row(ctx: CheckContext, p: dict) -> list[StyleNode]:
+    for parent in ctx.nodes():
+        for row in ctx.rows(parent):
+            if len(row) >= p["stat_row_min"] and all(_is_stat(ctx, c, p["stat_font_min_px"]) for c in row):
+                return row
+    return []
 
 
 @register("S14")
 def check(ctx: CheckContext) -> SignalResult:
-    raise NotImplementedError  # TODO(#12)
+    if steps := _steps(ctx):
+        return SignalResult(
+            strength=1, selectors=[n.selector for n in steps], note="ol이 아닌 곳에 01·02·03 번호"
+        )
+    if row := _stat_row(ctx, ctx.params):
+        return SignalResult(
+            strength=1, selectors=[n.selector for n in row], note=f"큰 숫자 + 라벨 {len(row)}개짜리 통계 배너"
+        )
+    return SignalResult(strength=0)
