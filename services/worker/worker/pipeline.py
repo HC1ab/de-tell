@@ -21,9 +21,9 @@ from worker.collector.snapshot import Snapshot, ViewportCapture
 from worker.contracts.diagnosis import Diagnosis
 from worker.contracts.dna import StyleDna
 from worker.contracts.guards import GuardKind, GuardResult
-from worker.contracts.selection import Selection
+from worker.contracts.selection import RefAttr, Selection
 from worker.contracts.style import StyleVector
-from worker.contracts.tokens import CssPatch, TokenPlan, TokenSet, Variant
+from worker.contracts.tokens import CssPatch, TokenPlan, TokenRole, TokenSet, Variant
 from worker.guards.cliche import check_cliche
 from worker.guards.diversity import check_diversity, style_vector
 from worker.guards.preserve import check_preservation
@@ -96,6 +96,29 @@ class _Clock:
 
     def lap(self, name: str, since: float) -> None:
         self.timings[name] = round(self.timings.get(name, 0.0) + time.monotonic() - since, 2)
+
+
+def _fixed_axes(selection: Selection) -> list[str]:
+    """사용자가 정해서 바꿀 수 없는 스타일 벡터 축 (다양성 재추첨에서 뺀다)."""
+    axes: list[str] = []
+    if selection.color_fixed:  # 색 잠금·메인 색 입력·참고 색 반영
+        axes += ["accent_hue", "temperature"]
+    if RefAttr.FONT in selection.reference_attrs:
+        axes.append("font_class")
+    if RefAttr.SHAPE in selection.reference_attrs:
+        axes += ["radius", "shadow"]
+    return axes
+
+
+def _accent_colors(results: list[VariantResult]) -> list[str] | None:
+    """안별 강조색 (강조 토큰, 없으면 주색). 하나라도 없으면 None → 다양성 검사가 색차 검사를 건너뛴다."""
+    colors = []
+    for r in results:
+        tok = r.tokens.tokens.get(TokenRole.ACCENT) or r.tokens.tokens.get(TokenRole.PRIMARY)
+        if tok is None:
+            return None
+        colors.append(tok.value)
+    return colors
 
 
 def _apply_variant(original: TokenSet, variant: Variant) -> TokenSet:
@@ -174,6 +197,7 @@ def restyle(
     clock.lap("render", t)
 
     retry_axes: list[str] | None = None
+    fixed_axes = _fixed_axes(selection)
     results: list[VariantResult] = []
     plan: TokenPlan | None = None
     rounds = 0
@@ -200,7 +224,13 @@ def restyle(
         t = time.monotonic()
         for r in results:
             r.vector = style_vector(r.tokens)
-        diversity = check_diversity([r.vector for r in results], selection.color_fixed)
+        diversity = check_diversity(
+            [r.vector for r in results],
+            selection.color_fixed,
+            accent_colors=_accent_colors(results),  # 기본 규칙의 강조색 CIEDE2000 ≥ 20 검사 (11절)
+            fixed_axes=fixed_axes,  # 사용자가 정한 축은 다시 뽑지 않는다
+            # TODO(#41): 세 속성을 모두 고르면 blend_variants의 안별 쌓기 수를 stack_counts로
+        )
         failed_axes = list(diversity.retry_axes)
         for r in results:
             cliche = check_cliche(r.tokens, selection)
