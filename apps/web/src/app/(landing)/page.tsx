@@ -1,28 +1,18 @@
-import { Gaegu, Gowun_Batang, Inter, Montserrat } from "next/font/google";
 import Link from "next/link";
-import { LANDING_FONT } from "@/lib/landing.ts";
 import { Cases } from "@/components/landing/cases";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { MorphStage } from "@/components/landing/morph-stage";
+import { Pricing } from "@/components/landing/pricing";
 import { Silk } from "@/components/landing/silk";
-import { SmoothScroll } from "@/components/landing/smooth-scroll";
-
-// 랜딩에서만 쓰는 글꼴. Inter는 '고치기 전' AI 사이트의 기본 글꼴(S05)을 보여 주려고,
-// Gowun Batang·Gaegu는 사례 카드의 프리셋 예시용 (config/fonts.yaml 무료 풀)
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-// 랜딩 본문 글꼴 (레퍼런스: apekon.com). 한글은 IBM Plex Sans KR로 이어진다
-const mont = Montserrat({ weight: ["300", "400", "500", "600"], subsets: ["latin"], variable: "--font-mont" });
-const batang = Gowun_Batang({ weight: ["400"], subsets: ["latin"], variable: "--font-batang", preload: false });
-const gaegu = Gaegu({ weight: ["400"], subsets: ["latin"], variable: "--font-gaegu", preload: false });
 
 export default function Landing() {
   return (
-    <main id="main" className={`${inter.variable} ${mont.variable} ${batang.variable} ${gaegu.variable} bg-black text-[#fafafa]`} style={{ fontFamily: LANDING_FONT }}>
-      <SmoothScroll />
+    <main id="main">
       <h1 className="sr-only">de-tell: AI로 만든 티, 스타일만 덜어냅니다</h1>
       <MorphStage />
       <HowItWorks />
       <Cases />
+      <Pricing id="pricing" />
 
       <section className="relative overflow-hidden px-[max(0.6vw,16px)] pb-[3vh] pt-[18vh]">
         <Silk className="opacity-70" />

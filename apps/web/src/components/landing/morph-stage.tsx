@@ -44,7 +44,7 @@ function BeforeSite({ found }: { found: Set<SignalTarget> }) {
           className="pointer-events-none absolute -inset-2 rounded-md outline-2 outline-coral transition-opacity duration-300"
           style={{ opacity: found.has(target) ? "var(--box, 1)" : 0 }}
         >
-          <span className="absolute -top-6 left-0 whitespace-nowrap rounded-sm bg-coral px-1.5 py-0.5 text-[11px] font-medium text-ink">
+          <span className="absolute -top-6 left-0 whitespace-nowrap rounded-sm bg-coral px-1.5 py-0.5 text-[11px] font-medium text-[#14213d]">
             {s.id} {s.name}
           </span>
         </span>
@@ -174,20 +174,10 @@ function AfterSite({ bright, tone }: { bright: () => number; tone: "light" | "da
     >
       <Silk bright={bright} invert={light} />
       <div className="relative flex h-full flex-col px-[max(0.6vw,16px)] pb-[2.4vh] pt-[2vh]">
-        <nav className="flex items-start justify-between">
-          <span className="flex items-center gap-2 text-[clamp(16px,1.25vw,30px)] font-semibold tracking-[-0.03em]">
-            <span className="text-[0.8em]">✦</span>
-            Synthra
-          </span>
-          <span className="flex flex-col items-end gap-[0.55em] text-[clamp(11px,0.62vw,15px)] tracking-[0.08em]">
-            {NAV.map((n) => (
-              <span key={n}>{n}</span>
-            ))}
-            <span className="rounded-full border border-[var(--rule)] px-[0.9em] py-[0.35em]">로그인</span>
-          </span>
-        </nav>
+        {/* 메뉴 자리: 진짜 메뉴(LandingNav)가 이 위치에 겹쳐 보인다 */}
+        <div aria-hidden className="h-[clamp(84px,7.5vw,150px)]" />
 
-        <div className="mt-[3vh] flex items-start justify-between gap-8">
+        <div className="flex items-start justify-between gap-8">
           <div>
             <h2 className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
               {TITLE.map((line) => (
@@ -318,7 +308,7 @@ export function MorphStage() {
   const found = new Set(SIGNALS.slice(0, count).map((s) => s.target));
 
   return (
-    <section ref={ref} aria-label="AI 티가 나는 사이트가 스타일만 바뀌는 예시" className="relative h-[460vh]">
+    <section ref={ref} id="morph" aria-label="AI 티가 나는 사이트가 스타일만 바뀌는 예시" className="relative h-[460vh]">
       <div ref={stage} className="sticky top-0 h-svh overflow-hidden" style={{ background: C.night }}>
         {/* 원본: 확대된다 (위치·크기만 바꿔 GPU 합성으로 처리) */}
         <div ref={before} aria-hidden className="absolute inset-0 origin-center will-change-transform">

@@ -5,7 +5,8 @@ import { useRef, useState } from "react";
 import { api, type ProjectCreated } from "@/lib/api.ts";
 import { checkZip, normalizeUrl } from "@/lib/input.ts";
 import { useJob } from "@/lib/use-job.ts";
-import { Button, ErrorBox, inputClass, JobProgress, PageTitle } from "@/components/ui";
+import { Button, ErrorBox, inputClass, JobProgress } from "@/components/ui";
+import { Silk } from "@/components/landing/silk";
 import { FileDrop } from "@/components/file-drop";
 
 const PHASES = { collect: "1/2 페이지 수집", diagnose: "2/2 AI 티 진단" } as const;
@@ -51,20 +52,26 @@ export default function InputPage() {
   };
 
   return (
-    <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-16">
-      <div>
-        <PageTitle lead="배치와 문구는 그대로 두고, AI 도구의 기본값처럼 보이는 색·글꼴·모양만 골라 고칩니다. 먼저 지금 사이트에 그런 흔적이 얼마나 있는지 진단합니다.">
-          AI로 만든 티,
-          <br />
-          스타일만 덜어냅니다
-        </PageTitle>
-        <ul className="max-w-md space-y-2 text-sm text-ink/70">
-          <li>로그인이 필요한 페이지는 수집하지 않습니다. 이럴 땐 HTML 파일을 zip으로 올려 주세요.</li>
-          <li>수집한 원본(스크린샷·HTML)은 24시간 뒤 자동으로 삭제됩니다.</li>
-        </ul>
-      </div>
+    <main id="main" className="relative min-h-svh overflow-hidden">
+      <Silk className="opacity-60" />
+      <div className="relative grid min-h-svh gap-12 px-[max(0.6vw,16px)] pb-[6vh] pt-[clamp(110px,10vw,190px)] lg:grid-cols-[minmax(0,1fr)_clamp(26rem,30vw,46rem)] lg:gap-[4vw]">
+        <div className="flex flex-col">
+          <h1 className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
+            AI로 만든 티,
+            <br />
+            스타일만 덜어냅니다
+          </h1>
+          <p className="mt-[2.2vh] max-w-[52ch] text-[clamp(13px,0.73vw,19px)] leading-relaxed text-[#fafafa]/55">
+            배치와 문구는 그대로 두고, AI 도구의 기본값처럼 보이는 색·글꼴·모양만 골라 고칩니다. 먼저 지금 사이트에 그런 흔적이 얼마나
+            있는지 진단합니다.
+          </p>
+          <ul className="mt-auto space-y-2 pt-[6vh] text-[clamp(11px,0.62vw,15px)] tracking-[0.04em] text-[#fafafa]/55">
+            <li>로그인이 필요한 페이지는 수집하지 않습니다. 이럴 땐 HTML 파일을 zip으로 올려 주세요.</li>
+            <li>수집한 원본(스크린샷·HTML)은 24시간 뒤 자동으로 삭제됩니다.</li>
+          </ul>
+        </div>
 
-      <div className="space-y-6 self-start rounded-3xl border border-line bg-surface p-6 sm:p-8">
+        <div className="space-y-7 self-center border-l border-white/20 pl-[2.4vw] text-[clamp(14px,0.8vw,19px)]">
         <form onSubmit={submitUrl} noValidate className="space-y-2">
           <label htmlFor="url" className="block text-sm font-medium">
             사이트 주소
@@ -85,7 +92,7 @@ export default function InputPage() {
           <p id="url-error" role="alert" className="text-sm text-danger empty:hidden">
             {urlError}
           </p>
-          <Button type="submit" variant="accent" disabled={running} className="w-full">
+          <Button type="submit" disabled={running} className="w-full">
             {running && source === "url" ? "진행 중…" : "진단 시작"}
           </Button>
         </form>
@@ -128,7 +135,8 @@ export default function InputPage() {
             )}
           </ErrorBox>
         )}
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

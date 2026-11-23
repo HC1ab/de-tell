@@ -73,7 +73,7 @@ export function HowItWorks() {
   };
 
   return (
-    <section ref={ref} aria-label="de-tell이 하는 일" className="relative h-[330vh] bg-black text-[#fafafa]">
+    <section ref={ref} id="features" aria-label="de-tell이 하는 일" className="relative h-[330vh] bg-black text-[#fafafa]">
       <div className="sticky top-0 h-svh overflow-hidden">
         <canvas ref={canvas} aria-hidden className="absolute inset-0 size-full" />
 

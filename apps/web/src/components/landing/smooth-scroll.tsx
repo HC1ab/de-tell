@@ -14,6 +14,15 @@ export function scrollToY(y: number) {
   else window.scrollTo({ top: y, behavior: "smooth" });
 }
 
+/** 랜딩의 구간(id)으로 부드럽게 이동 */
+export function scrollToSection(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (instance) instance.scrollTo(el, { duration: 1.4 });
+  else el.scrollIntoView({ behavior: "smooth" });
+  history.replaceState(null, "", `#${id}`);
+}
+
 export function SmoothScroll() {
   useEffect(() => {
     instance = new Lenis({ lerp: 0.1, duration: 1.2, smoothWheel: true, autoRaf: true });
