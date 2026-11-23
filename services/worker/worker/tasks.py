@@ -17,6 +17,7 @@ from common.queue import report_error, report_progress
 from worker.collector.schema import StyleTree
 from worker.collector.snapshot import CollectError, Snapshot, capture_url
 from worker.collector.upload import read_zip
+from worker.reference.from_screenshot import extract_from_screenshots
 from worker.reference.from_url import extract_from_tree
 from worker.signals.base import diagnose
 
@@ -313,5 +314,24 @@ def extract_reference_url(project_id: str, url: str) -> dict:
         s.flush()
         dna_id = str(row.id)
 
+    report_progress("완료", 100)
+    return {"style_dna_id": dna_id, "dna": dna.model_dump(mode="json")}
+
+
+def extract_reference_screenshots(project_id: str, keys: list[str]) -> dict:
+    """업로드된 참고 스크린샷 1~3장(저장소 키)에서 스타일 DNA를 뽑는다 (FR-10, #30).
+
+    스크린샷은 originals/ 아래에 있어 원본과 같이 24시간 뒤 지워진다.
+    """
+    pid = uuid.UUID(project_id)
+    report_progress("스크린샷 읽는 중", 10)
+    images = [storage.get_object(k) for k in keys]
+    report_progress("색·스타일 추출 중", 40)
+    dna = extract_from_screenshots(images)
+    with session_scope() as s:
+        row = m.StyleDnaRow(project_id=pid, source_type="screenshot", dna=dna)
+        s.add(row)
+        s.flush()
+        dna_id = str(row.id)
     report_progress("완료", 100)
     return {"style_dna_id": dna_id, "dna": dna.model_dump(mode="json")}

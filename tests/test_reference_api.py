@@ -115,3 +115,30 @@ def test_unknown_project(client):
         "/api/projects/00000000-0000-0000-0000-000000000000/reference", json={"url": "https://example.com"}
     )
     assert r.status_code == 404
+
+
+def test_reference_screenshots(client, project, monkeypatch):
+    from common import storage
+
+    store: dict[str, bytes] = {}
+    monkeypatch.setattr(storage, "put_object", lambda key, data, ctype: store.setdefault(key, data) and key)
+    monkeypatch.setattr(storage, "get_object", lambda key: store[key])
+    monkeypatch.setattr(
+        tasks,
+        "extract_from_screenshots",
+        lambda images: DNA.model_copy(update={"source": DnaSource.SCREENSHOT}),
+    )
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 10
+    files = [("files", ("a.png", png, "image/png")), ("files", ("b.png", png, "image/png"))]
+    r = client.post(f"/api/projects/{project.id}/reference/screenshots", files=files)
+    assert r.status_code == 202, r.text
+    assert all(k.startswith(f"originals/{project.id}/reference-") for k in store)  # 24시간 수명 규칙 대상
+    job = client.get(r.json()["url"]).json()
+    assert job["status"] == "finished"
+    got = client.get(f"/api/style-dnas/{job['result']['style_dna_id']}").json()
+    assert got["source_type"] == "screenshot"
+
+    bad = [("files", ("a.gif", b"GIF89a", "image/gif"))]
+    assert client.post(f"/api/projects/{project.id}/reference/screenshots", files=bad).status_code == 400
+    too_many = [("files", (f"{i}.png", png, "image/png")) for i in range(4)]
+    assert client.post(f"/api/projects/{project.id}/reference/screenshots", files=too_many).status_code == 400
