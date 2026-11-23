@@ -23,7 +23,7 @@ def _area(b: BBox) -> float:
     return max(0.0, b.w) * max(0.0, b.h)
 
 
-def _iou(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:
+def box_iou(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:
     ax, ay, aw, ah = a
     bx, by, bw, bh = b
     iw = max(0.0, min(ax + aw, bx + bw) - max(ax, bx))
@@ -84,7 +84,7 @@ def _section_iou(orig: StyleTree, patched: StyleTree, section: StyleNode) -> flo
         total += a
         if not p.visible or _area(p.bbox) <= 0:
             continue
-        weighted += a * _iou(
+        weighted += a * box_iou(
             (o.bbox.x - ox, o.bbox.y - oy, o.bbox.w, o.bbox.h),
             (p.bbox.x - px_, p.bbox.y - py, p.bbox.w, p.bbox.h),
         )
