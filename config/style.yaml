@@ -60,3 +60,23 @@ dna:
   card_width_max_ratio: 0.9   # 화면 폭의 이 비율 이상인 블록은 카드가 아니라 섹션 띠
   shadow_share_min: 0.3       # 카드형 요소 중 그림자가 있는 비율이 이보다 낮으면 '그림자 없음'
   font_candidates: 3          # 무료 대체 글꼴 후보 수
+
+screenshot:
+  # 스크린샷 대표색 (#30). 장마다 이 픽셀 수로 줄여 합친다
+  pixels_per_image: 150000
+  k: 8                         # k-means 군집 수 (합친 뒤 palette.max_colors개까지)
+  seed: 0                      # 같은 입력이면 같은 결과
+  max_upload_mb: 10            # 업로드 한 장 크기 상한 (PNG·JPG)
+  mix_tolerance: 0.03          # 두 색 사이 선분에 이만큼(OKLab) 붙은 군집은 경계·글자 섞임으로 보고 합친다
+  density:                     # 배경색에 가까운 픽셀 비율로 여백 밀도 추정 (MVP는 표시만)
+    tight_max_ratio: 0.35
+    loose_min_ratio: 0.6
+
+blend:
+  # 참고 반영 보간 (#41, 10.2절). 등급만 있는 DNA 값을 보간하려고 등급마다 대표 수치를 둔다
+  radius_px: [0, 6, 16]                   # 모서리 등급 0·1·2의 대표값
+  shadow:                                 # 그림자 등급 0·1·2의 대표값 (blur·y·alpha를 수치 보간)
+    - {y: 0, blur: 0, alpha: 0}
+    - {y: 2, blur: 8, alpha: 0.08}
+    - {y: 12, blur: 32, alpha: 0.16}
+  body_contrast_min: 4.5                  # 보간한 글자색·배경색 대비가 이보다 낮으면 글자 밝기만 고친다 (13절)

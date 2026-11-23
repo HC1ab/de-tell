@@ -53,6 +53,6 @@ class SignalScore(BaseModel):
 class Diagnosis(BaseModel):
     total_score: float = Field(description="0~100, Σ(배점 × 강도)")
     removable_score: float = Field(description="'없앨 수 있음' 묶음 점수 합")
-    pattern_count: int = Field(description="strength > 0인 신호 수")
+    pattern_count: int = Field(description="강도가 pattern_levels.min_strength(기본 0.1)를 넘는 신호 수")
     pattern_level: PatternLevel
     signals: list[SignalScore]

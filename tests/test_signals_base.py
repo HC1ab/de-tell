@@ -80,3 +80,16 @@ def test_strength_is_clamped(monkeypatch):
 def test_signal_result_validates_range():
     with pytest.raises(ValueError):
         SignalResult(strength=1.5)
+
+
+def test_weak_traces_do_not_count_as_patterns(monkeypatch):
+    """강도 0.1 이하 흔적은 점수에는 들어가도 패턴 개수에는 세지 않는다 (#23)."""
+    strengths = {"S02": 0.01, "S03": 0.05, "S16": 0.1, "S17": 0.04, "S09": 1.0}
+    fakes = {
+        sid: (lambda s: lambda ctx: SignalResult(strength=s))(strengths.get(sid, 0))
+        for sid in load_config()["signals"]
+    }
+    monkeypatch.setattr(base, "registry", lambda: fakes)
+    d = diagnose(_tree([("html", None)]))
+    assert d.pattern_count == 1 and d.pattern_level == PatternLevel.LOW
+    assert d.total_score > 8  # 점수에는 그대로 들어간다
