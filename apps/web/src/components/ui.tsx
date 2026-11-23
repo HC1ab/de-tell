@@ -46,11 +46,13 @@ export function JobProgress({ job }: { job: Job | null }) {
   );
 }
 
-export function ErrorBox({ error }: { error: ApiError }) {
+/** children: 오류 아래에 붙일 다음 행동 (예: 'zip 파일 올리기' 버튼) */
+export function ErrorBox({ error, children }: { error: ApiError; children?: React.ReactNode }) {
   return (
     <div role="alert" className="rounded-md border border-danger/40 bg-danger/5 p-4 text-sm">
       <p className="font-medium text-danger">{error.message}</p>
       {error.hint && <p className="mt-1 text-ink/80">{error.hint}</p>}
+      {children && <div className="mt-3">{children}</div>}
     </div>
   );
 }

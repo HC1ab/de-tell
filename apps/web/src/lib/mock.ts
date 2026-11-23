@@ -1,6 +1,6 @@
 // API 없이 화면을 만들 때 쓰는 가짜 서버 (NEXT_PUBLIC_MOCK=1). 응답 모양은 생성 타입으로 묶어 API가 바뀌면 타입 오류가 난다.
 // 작업 id에 시작 시각을 넣어 상태를 저장하지 않는다 (새로고침해도 이어짐).
-// URL에 'fail'이 들어가면 수집이 실패한다 (FR-01 'HTML 업로드' 안내 확인용).
+// URL에 'fail'이 들어가면 수집이 실패한다 (FR-01 'HTML 업로드' 안내 확인용). zip 이름에 'nohtml'이 들어가면 업로드가 거부된다.
 import type { Diagnosis, Job, JobRef, Project, ProjectCreated, Signal } from "./api.ts";
 
 export const MOCK_JOB_MS = 2000;
@@ -113,6 +113,9 @@ export async function mockFetch(path: string, init?: RequestInit): Promise<Respo
     return reply(created, 202);
   }
   if (method === "POST" && p === "/projects/upload") {
+    const file = init?.body instanceof FormData ? init.body.get("file") : null;
+    if (!(file instanceof File) || file.name.includes("nohtml"))
+      return error(400, "NO_HTML", "zip 안에 HTML 파일이 없습니다. index.html을 넣어 주세요.");
     const created: ProjectCreated = { project: { ...project(false), source_type: "zip", source_url: null }, job: jobRef("collect"), entry: "index.html" };
     return reply(created, 202);
   }
