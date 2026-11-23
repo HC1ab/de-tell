@@ -1,0 +1,182 @@
+{
+ "schema_version": 1,
+ "page": {
+  "url": "https://example.com/",
+  "final_url": "https://example.com/",
+  "title": "목업",
+  "lang": "ko",
+  "viewport": {
+   "name": "desktop",
+   "width": 1440,
+   "height": 900,
+   "is_mobile": false
+  },
+  "doc_width": 1440,
+  "doc_height": 2000,
+  "root_vars": {},
+  "fonts": [
+   {
+    "family": "Inter",
+    "weight": "400",
+    "style": "normal"
+   }
+  ],
+  "stylesheets": []
+ },
+ "nodes": [
+  {
+   "id": 0,
+   "selector": "html",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1440,
+    "h": 2000
+   },
+   "visible": true
+  },
+  {
+   "id": 1,
+   "selector": "html > body",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1440,
+    "h": 2000
+   },
+   "visible": true
+  },
+  {
+   "id": 2,
+   "selector": "html > body > header",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1440,
+    "h": 80
+   },
+   "visible": true
+  },
+  {
+   "id": 3,
+   "selector": "html > body > header > a",
+   "bbox": {
+    "x": 1200,
+    "y": 20,
+    "w": 160,
+    "h": 40
+   },
+   "visible": true
+  },
+  {
+   "id": 4,
+   "selector": "html > body > section:nth-of-type(1)",
+   "bbox": {
+    "x": 0,
+    "y": 80,
+    "w": 1440,
+    "h": 720
+   },
+   "visible": true
+  },
+  {
+   "id": 5,
+   "selector": "html > body > section:nth-of-type(1) > h1",
+   "bbox": {
+    "x": 320,
+    "y": 300,
+    "w": 800,
+    "h": 72
+   },
+   "visible": true
+  },
+  {
+   "id": 6,
+   "selector": "html > body > section:nth-of-type(1) > p",
+   "bbox": {
+    "x": 420,
+    "y": 400,
+    "w": 600,
+    "h": 24
+   },
+   "visible": true
+  },
+  {
+   "id": 7,
+   "selector": "html > body > section:nth-of-type(1) > a",
+   "bbox": {
+    "x": 600,
+    "y": 480,
+    "w": 240,
+    "h": 56
+   },
+   "visible": true
+  },
+  {
+   "id": 8,
+   "selector": "html > body > section:nth-of-type(2)",
+   "bbox": {
+    "x": 0,
+    "y": 880,
+    "w": 1440,
+    "h": 360
+   },
+   "visible": true
+  },
+  {
+   "id": 9,
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(1)",
+   "bbox": {
+    "x": 120,
+    "y": 920,
+    "w": 360,
+    "h": 280
+   },
+   "visible": true
+  },
+  {
+   "id": 10,
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2)",
+   "bbox": {
+    "x": 540,
+    "y": 920,
+    "w": 360,
+    "h": 280
+   },
+   "visible": true
+  },
+  {
+   "id": 11,
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(3)",
+   "bbox": {
+    "x": 960,
+    "y": 920,
+    "w": 360,
+    "h": 280
+   },
+   "visible": true
+  },
+  {
+   "id": 12,
+   "selector": "html > body > section:nth-of-type(3)",
+   "bbox": {
+    "x": 0,
+    "y": 1360,
+    "w": 1440,
+    "h": 520
+   },
+   "visible": true
+  },
+  {
+   "id": 13,
+   "selector": "html > body > section:nth-of-type(3) > a",
+   "bbox": {
+    "x": 320,
+    "y": 1700,
+    "w": 200,
+    "h": 48
+   },
+   "visible": true
+  }
+ ]
+}

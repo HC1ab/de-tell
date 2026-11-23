@@ -1,49 +1,204 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { api, ApiError, type Diagnosis } from "@/lib/api.ts";
+import { useEffect, useMemo, useState } from "react";
+import { api, ApiError, type Diagnosis, type Project, type Signal } from "@/lib/api.ts";
+import { boxesFor, fmt, GRADE, GROUP, LEVEL, splitSignals, type StyleTree } from "@/lib/diagnosis.ts";
+import { ScreenshotView } from "@/components/screenshot-view";
 import { ErrorBox, LinkButton, PageTitle } from "@/components/ui";
 
-// 진단 결과를 받아 오는 것까지만. 점수·하이라이트·수정 계획 화면은 #20에서.
+type Viewport = "desktop" | "mobile";
+const VIEWPORTS: { id: Viewport; label: string }[] = [
+  { id: "desktop", label: "데스크톱" },
+  { id: "mobile", label: "모바일" },
+];
+
+const toApiError = (e: unknown) => (e instanceof ApiError ? e : new ApiError("UNKNOWN", String(e)));
+
+// 진단 리포트 (#20, FR-04·FR-05, PRD 6.1·6.4절)
 export default function DiagnosisPage() {
   const { id } = useParams<{ id: string }>();
-  const [data, setData] = useState<Diagnosis | null>(null);
+  const [data, setData] = useState<{ diagnosis: Diagnosis; project: Project } | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  const [viewport, setViewport] = useState<Viewport>("desktop");
+  const [trees, setTrees] = useState<Partial<Record<Viewport, StyleTree | "error">>>({});
+  const [picked, setPicked] = useState<string | null>(null);
 
   useEffect(() => {
-    api.getDiagnosis(id).then(setData, (e) => setError(e instanceof ApiError ? e : new ApiError("UNKNOWN", String(e))));
+    Promise.all([api.getDiagnosis(id), api.getProject(id)]).then(
+      ([diagnosis, project]) => setData({ diagnosis, project }),
+      (e) => setError(toApiError(e)),
+    );
   }, [id]);
+
+  const snapshot = data?.project.snapshots?.find((s) => s.viewport === viewport);
+  const expired = data?.project.originals_expired ?? false;
+
+  useEffect(() => {
+    if (!snapshot || expired || trees[viewport]) return;
+    api.getStyles(snapshot.files.styles).then(
+      (t) => setTrees((p) => ({ ...p, [viewport]: t })),
+      () => setTrees((p) => ({ ...p, [viewport]: "error" })),
+    );
+  }, [snapshot, expired, trees, viewport]);
+
+  const { hits, rest } = useMemo(() => splitSignals(data?.diagnosis.signals ?? []), [data]);
+  const current = hits.find((s) => s.id === picked) ?? hits[0];
+  const tree = trees[viewport];
+  const located = useMemo(
+    () => (current && tree && tree !== "error" ? boxesFor(tree, current.selectors ?? []) : null),
+    [current, tree],
+  );
+  const boxes = useMemo(() => located?.boxes.map((b) => b.box) ?? [], [located]);
+
+  if (error) return <ErrorBox error={error} />;
+  if (!data) return <p className="text-sm text-ink/60">진단 결과를 불러오는 중…</p>;
+  const d = data.diagnosis;
 
   return (
     <>
-      <PageTitle lead="점수는 AI 티 신호의 양이며 디자인 품질 점수가 아닙니다.">AI 티 진단</PageTitle>
-      {error && <ErrorBox error={error} />}
-      {!data && !error && <p className="text-sm text-ink/60">진단 결과를 불러오는 중…</p>}
-      {data && (
-        <div className="space-y-6">
-          <p className="text-4xl font-semibold tabular-nums">
-            {Math.round(data.total_score)}
-            <span className="ml-2 text-base font-normal text-ink/60">/ 100 · 없앨 수 있는 점수 {Math.round(data.removable_score)}</span>
-          </p>
-          <ul className="divide-y divide-line border-y border-line">
-            {data.signals
-              .filter((s) => s.strength > 0)
-              .map((s) => (
-                <li key={s.id} className="py-3 text-sm">
-                  <span className="font-medium">
-                    {s.id} {s.name}
-                  </span>
-                  <span className="ml-2 text-ink/60">
-                    {s.grade} · {s.score}점 · 요소 {s.target_count}개
-                  </span>
-                  <p className="mt-1 text-ink/70">{s.fix}</p>
+      <PageTitle>AI 티 진단</PageTitle>
+
+      <section aria-label="진단 요약" className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3">
+        <Stat label="신호 점수" value={`${fmt(d.total_score)}`} unit="/ 100" />
+        <Stat label="패턴 개수" value={`${d.pattern_count}개`} unit={`${LEVEL[d.pattern_level]}`} />
+        <Stat label="없앨 수 있는 점수" value={fmt(d.removable_score)} unit="스타일 수정으로" />
+      </section>
+      <p className="mt-3 text-xs text-ink/60">
+        점수는 AI 도구의 기본값에 얼마나 가까운지를 잰 것이며 디자인 품질 점수가 아닙니다. 신호는 고르지 않은 기본값의 흔적일 뿐
+        AI가 만들었다는 증명이 아닙니다.
+      </p>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+        <section aria-label="스크린샷과 근거 요소" className="space-y-3 lg:sticky lg:top-6 lg:self-start">
+          <div className="flex items-center justify-between gap-4">
+            <div role="group" aria-label="화면 크기" className="inline-flex rounded-md border border-line p-0.5 text-sm">
+              {VIEWPORTS.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  aria-pressed={viewport === v.id}
+                  onClick={() => setViewport(v.id)}
+                  className={`rounded px-3 py-1 ${viewport === v.id ? "bg-ink text-paper" : "hover:bg-muted"}`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-right text-xs text-ink/60" aria-live="polite">
+              {current && located && (
+                <>
+                  {current.id} 근거 요소 {located.boxes.length}개
+                  {located.hidden > 0 && ` · ${located.hidden}개는 이 화면에서 보이지 않음`}
+                </>
+              )}
+            </p>
+          </div>
+          {expired ? (
+            <p className="rounded-md border border-line p-6 text-sm text-ink/70">원본은 24시간 뒤 삭제됩니다. 다시 수집해 주세요.</p>
+          ) : snapshot ? (
+            <div className={viewport === "mobile" ? "mx-auto max-w-sm" : undefined}>
+              <ScreenshotView
+                key={snapshot.files.screenshot}
+                src={snapshot.files.screenshot}
+                alt={`수집한 페이지 전체 스크린샷 (${viewport === "desktop" ? "데스크톱" : "모바일"})`}
+                boxes={boxes}
+                label={current ? `${current.id} ${current.name}` : ""}
+              />
+            </div>
+          ) : (
+            <p className="rounded-md border border-line p-6 text-sm text-ink/70">이 화면 크기의 스크린샷이 없습니다.</p>
+          )}
+          {tree === "error" && <p className="text-xs text-danger">근거 요소 위치를 불러오지 못했습니다.</p>}
+        </section>
+
+        <section aria-labelledby="signals-title">
+          <h2 id="signals-title" className="mb-3 text-sm font-medium">
+            검출된 신호 {hits.length}개 <span className="font-normal text-ink/60">· 누르면 근거 요소를 스크린샷에서 보여 줍니다</span>
+          </h2>
+          {hits.length === 0 ? (
+            <p className="rounded-md border border-line p-4 text-sm text-ink/70">검출된 AI 티 신호가 없습니다.</p>
+          ) : (
+            <ul className="space-y-2">
+              {hits.map((s) => (
+                <li key={s.id}>
+                  <SignalCard signal={s} active={s.id === current?.id} onSelect={() => setPicked(s.id)} />
                 </li>
               ))}
-          </ul>
-          <LinkButton href={`/projects/${id}/direction`}>방향 고르기 →</LinkButton>
-        </div>
-      )}
+            </ul>
+          )}
+
+          {rest.length > 0 && (
+            <details className="mt-4 text-sm">
+              <summary className="cursor-pointer text-ink/70">검출되지 않은 신호 {rest.length}개</summary>
+              <ul className="mt-2 space-y-1 text-ink/60">
+                {rest.map((s) => (
+                  <li key={s.id}>
+                    {s.id} {s.name}
+                    {!s.implemented && <span className="ml-1 text-xs">(검사기 준비 중)</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
+          <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-line pt-4 text-xs text-ink/60">
+            {Object.entries(GRADE).map(([g, text]) => (
+              <div key={g} className="contents">
+                <dt className="font-medium">{g}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <LinkButton href={`/projects/${id}/direction`} className="mt-8">
+            방향 고르기 →
+          </LinkButton>
+        </section>
+      </div>
     </>
+  );
+}
+
+function Stat({ label, value, unit }: { label: string; value: string; unit: string }) {
+  return (
+    <div className="bg-paper p-5">
+      <p className="text-xs text-ink/60">{label}</p>
+      <p className="mt-1 text-3xl font-semibold tabular-nums">
+        {value}
+        <span className="ml-1.5 text-sm font-normal text-ink/60">{unit}</span>
+      </p>
+    </div>
+  );
+}
+
+function SignalCard({ signal: s, active, onSelect }: { signal: Signal; active: boolean; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onSelect}
+      className={`w-full rounded-lg border p-4 text-left text-sm transition-colors ${active ? "border-mark bg-mark/5" : "border-line hover:bg-muted"}`}
+    >
+      <span className="flex items-start justify-between gap-3">
+        <span className="font-medium">
+          <span className="mr-1.5 text-ink/50">{s.id}</span>
+          {s.name}
+        </span>
+        <span className="shrink-0 tabular-nums">
+          <span className="font-semibold">{fmt(s.score)}</span>
+          <span className="text-ink/60"> / {s.weight}점</span>
+        </span>
+      </span>
+      <span className="mt-1 block text-xs text-ink/60">
+        {s.grade} · 강도 {Math.round(s.strength * 100)}% · {GROUP[s.group]}
+      </span>
+      {s.note && <span className="mt-2 block text-ink/80">{s.note}</span>}
+      <span className="mt-2 block">
+        <span className="font-medium">수정 계획</span> {s.fix}{" "}
+        <span className="text-ink/60">(대상 요소 {s.target_count}개)</span>
+      </span>
+      {s.source && <span className="mt-1 block text-xs text-ink/50">근거: {s.source}</span>}
+    </button>
   );
 }

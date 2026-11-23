@@ -6,6 +6,7 @@
   --color-muted: #efede7;
   --color-line: #d9d6cd;
   --color-danger: #b42318;
+  --color-mark: #e8590c; /* 스크린샷 위 근거 하이라이트 */
   --font-sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 

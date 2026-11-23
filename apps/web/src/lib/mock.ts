@@ -32,7 +32,7 @@ function project(withSnapshots: boolean): Project {
     http_status: 200,
     created_at: now.toISOString(),
     expires_at: expires,
-    files: { screenshot: `/mock/${viewport}.svg`, dom: "", styles: "" },
+    files: { screenshot: `/mock/${viewport}.svg`, dom: "", styles: `/mock/${viewport}-styles.json` },
   });
   return {
     id: PROJECT_ID,
@@ -63,25 +63,34 @@ function job(id: string): Job | null {
   return { ...base, status: "finished", progress: { step: "완료", percent: 100 }, result: { project_id: PROJECT_ID }, ended_at };
 }
 
-const signal = (s: Pick<Signal, "id" | "name" | "area" | "grade" | "weight" | "group" | "strength" | "selectors" | "note" | "fix">): Signal => ({
+const signal = (s: Pick<Signal, "id" | "name" | "area" | "grade" | "weight" | "group" | "strength" | "selectors" | "note" | "fix" | "source">): Signal => ({
   ...s,
   score: Math.round(s.weight * s.strength * 10) / 10,
-  source: "",
   implemented: true,
   target_count: s.selectors?.length ?? 0,
 });
 
+// 선택자는 public/mock/*-styles.json과 같다 (상자 위치는 *.svg 그림과 맞춤)
+const HERO = "html > body > section:nth-of-type(1)";
 const SIGNALS: Signal[] = [
   signal({ id: "S01", name: "보라·인디고 주색", area: "color", grade: "P0", weight: 10, group: "removable", strength: 0.75,
-    selectors: ["header .cta", "#hero .btn-primary", "#pricing .btn"], note: "버튼 4개 중 3개가 보라색",
+    selectors: ["html > body > header > a", `${HERO} > a`, "html > body > section:nth-of-type(3) > a"], note: "버튼·링크 4개 중 3개가 보라·인디고",
+    source: "Anthropic 블로그, Krebs, Tailwind indigo-500",
     fix: "선택 색감·브랜드색으로 역할 팔레트를 만들어 교체 (잠근 색이면 면적·조합색으로 완화)" }),
   signal({ id: "S02", name: "그라데이션 남용 (배경·버튼·제목 글자)", area: "color", grade: "P0", weight: 10, group: "removable", strength: 1,
-    selectors: ["#hero h1", "#hero"], note: "히어로 제목 글자와 배경에 그라데이션",
+    selectors: [`${HERO} > h1`, HERO], note: "버튼·섹션·장식 2개 중 배경 그라데이션 1개, 글자 그라데이션 1개",
+    source: "Krebs, avoid-ai-design, Anthropic SKILL.md",
     fix: "글자 그라데이션은 단색으로, 배경 그라데이션은 제거하거나 같은 색상 안의 명도 차만 남김" }),
   signal({ id: "S05", name: "기본 글꼴만 사용", area: "type", grade: "P0", weight: 10, group: "removable", strength: 1,
-    selectors: ["body"], note: "제목·본문 모두 Inter", fix: "제목·본문 글꼴을 1~2종으로 뚜렷이 다르게 바꾸고 타입 스케일 설정" }),
+    selectors: ["html > body"], note: "제목·본문 모두 Inter", source: "Anthropic 블로그, Krebs, 120개 분석 60%",
+    fix: "제목·본문 글꼴을 1~2종으로 뚜렷이 다르게 바꾸고 타입 스케일 설정" }),
+  signal({ id: "S10", name: "아이콘 얹은 같은 카드 3~4열", area: "layout", grade: "P0", weight: 8, group: "mitigate", strength: 0.5,
+    selectors: [1, 2, 3].map((i) => `html > body > section:nth-of-type(2) > div:nth-of-type(${i})`), note: "같은 모양 카드 3열 한 줄",
+    source: "Krebs, 120개 분석 63%, Boussioux", fix: "배치는 두고 카드마다 모서리·그림자·배경 위계를 달리해 완화" }),
   signal({ id: "S03", name: "색 있는 글로우·글래스 카드", area: "color", grade: "P1", weight: 6, group: "removable", strength: 0,
-    selectors: [], note: "", fix: "글로우·글래스를 제거하고 깊이가 필요한 곳 하나만 중립색 그림자로 남김" }),
+    selectors: [], note: "", source: "Krebs, Impeccable", fix: "글로우·글래스를 제거하고 깊이가 필요한 곳 하나만 중립색 그림자로 남김" }),
+  { ...signal({ id: "S06", name: "템플릿화된 제목 글꼴", area: "type", grade: "P1", weight: 4, group: "removable", strength: 0,
+    selectors: [], note: "", source: "Krebs, Anthropic 블로그", fix: "템플릿 제목 글꼴을 다른 후보로 교체" }), implemented: false },
 ];
 
 function diagnosis(): Diagnosis {
@@ -102,6 +111,7 @@ function diagnosis(): Diagnosis {
 
 export async function mockFetch(path: string, init?: RequestInit): Promise<Response> {
   init?.signal?.throwIfAborted();
+  if (!path.startsWith("/api/")) return fetch(path, init); // public/mock/의 스크린샷·스타일 트리
   const method = init?.method ?? "GET";
   const p = path.replace(/^\/api/, "");
   let m: RegExpExecArray | null;
