@@ -2,7 +2,7 @@ import io
 
 import numpy as np
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from worker.contracts.dna import DnaSource
 from worker.contracts.style import Density, FontClass, RadiusGrade, ShadowGrade
@@ -110,6 +110,25 @@ def test_image_count_limits():
         extract_from_screenshots([])
     with pytest.raises(ValueError):
         extract_from_screenshots([SHOT] * 4)
+
+
+@pytest.mark.parametrize("size", [11, 13, 16, 20])
+def test_thin_antialiased_text_color_survives_downsampling(size):
+    """큰 스크린샷을 줄일 때 보간하면 얇은 글자 획의 순수한 색이 사라진다 (CI Linux에서 실패한 원인).
+
+    플랫폼 글꼴과 상관없이 재현하려고 Pillow로 안티에일리어싱 글자를 직접 그린다. 이미지가 표본 픽셀 수보다 커서
+    축소가 일어난다.
+    """
+    img = Image.new("RGB", (900, 700), CREAM)
+    d = ImageDraw.Draw(img)
+    font = ImageFont.load_default(size=size)
+    for y in range(20, 460, size + 6):
+        d.text((20, y), "Slow coffee roastery since 1998 small batch beans", fill=INK, font=font)
+    d.rectangle((0, 500, 900, 700), fill=TEAL)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    palette, _ = extract_palette([buf.getvalue()])
+    assert min(delta_e(c.hex, INK) for c in palette) < 8, [c.hex for c in palette]
 
 
 def test_matches_url_palette_on_rendered_page(_browser):
