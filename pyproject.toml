@@ -21,7 +21,6 @@ dependencies = [
   "coloraide>=4.0",
   "sqlalchemy>=2.0",
   "alembic>=1.13",
-  "python-multipart>=0.0.9",  # 파일 업로드 (참고 스크린샷 #30, zip #9)
 ]
 
 [project.optional-dependencies]
