@@ -17,6 +17,7 @@ from common.queue import report_error, report_progress
 from worker.collector.schema import StyleTree
 from worker.collector.snapshot import CollectError, Snapshot, capture_url
 from worker.collector.upload import read_zip
+from worker.reference.from_url import extract_from_tree
 from worker.signals.base import diagnose
 
 _FILES = (
@@ -286,3 +287,31 @@ def diagnose_project(project_id: str, locked: list[str] | None = None) -> dict:
 
     report_progress("완료", 100)
     return {"project_id": project_id, "diagnosis_id": diagnosis_id, "total_score": result.total_score}
+
+
+# ───────────────────────── 참고 디자인 (#29) ─────────────────────────
+
+
+def extract_reference_url(project_id: str, url: str) -> dict:
+    """참고 디자인 URL을 수집해 스타일 DNA를 뽑고 style_dnas에 남긴다 (FR-10, #29).
+
+    참고 페이지 원본(HTML·스크린샷)은 저장하지 않는다. DNA에는 색·글꼴·모양·여백 밀도만 있다.
+    """
+    pid = uuid.UUID(project_id)
+    report_progress("참고 페이지 수집 중", 10)
+    try:
+        snap = capture_url(url)
+    except CollectError as e:
+        report_error(e.code, e.message, e.hint)
+        raise
+
+    report_progress("스타일 추출 중", 70)
+    dna = extract_from_tree(snap.captures["desktop"].tree)
+    with session_scope() as s:
+        row = m.StyleDnaRow(project_id=pid, source_type="url", source_url=snap.final_url, dna=dna)
+        s.add(row)
+        s.flush()
+        dna_id = str(row.id)
+
+    report_progress("완료", 100)
+    return {"style_dna_id": dna_id, "dna": dna.model_dump(mode="json")}

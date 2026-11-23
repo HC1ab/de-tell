@@ -5,9 +5,11 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from worker.contracts.diagnosis import PatternLevel, SignalScore
+from worker.contracts.dna import PaletteColor, StyleDna
+from worker.contracts.style import Density, FontClass, RadiusGrade, ShadowGrade
 
 
 class ErrorOut(BaseModel):
@@ -128,3 +130,32 @@ class PresetOut(BaseModel):
 class PresetsOut(BaseModel):
     presets: list[PresetOut]
     recommended: str | None = Field(None, description="프리셋을 고르지 않았을 때 쓸 1순위 (FR-09)")
+
+
+class ReferenceCreate(BaseModel):
+    url: str = Field(
+        description="참고 디자인 공개 URL (로그인이 필요한 페이지는 거부)", examples=["https://example.com"]
+    )
+
+
+class StyleDnaOut(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    source_type: str = Field(description="url · screenshot")
+    source_url: str | None
+    dna: StyleDna
+    confirmed_by_user: bool
+
+
+class StyleDnaPatch(BaseModel):
+    """보낸 필드만 바뀐다. 배치·로고·이미지·문구 같은 필드는 받지 않는다 (FR-10)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    palette: list[PaletteColor] | None = None
+    font_class: FontClass | None = None
+    font_candidates: list[str] | None = Field(None, description="config/fonts.yaml 무료 글꼴 풀 안에서만")
+    radius: RadiusGrade | None = None
+    shadow: ShadowGrade | None = None
+    density: Density | None = None
+    confirmed: bool | None = Field(None, description="true면 사용자가 확인·확정한 것으로 기록")
