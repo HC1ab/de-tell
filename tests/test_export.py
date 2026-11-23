@@ -85,7 +85,7 @@ def test_url_project_export_has_preview():
 
 def test_expired_originals_still_give_patch_and_tokens():
     files = _open(build_export(ExportInput(kind="url", label="bold", css=CSS, tokens=TOKENS)))
-    assert set(files) == {"detell-patch.css", "tokens.json", "README.md"}
+    assert set(files) == {"detell-patch.css", "tokens.json", "README.md", "SKILL.md", "DESIGN.md"}
     assert "24시간" in files["README.md"].decode()
 
 

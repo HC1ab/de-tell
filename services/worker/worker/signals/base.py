@@ -182,7 +182,8 @@ def diagnose(
         )
     total_weight = sum(s.weight for s in scores) or 1
     scale = 100 / total_weight
-    count = sum(1 for s in scores if s.strength > 0)
+    min_strength = cfg["pattern_levels"].get("min_strength", 0)  # 아주 약한 흔적은 패턴으로 세지 않는다 (#23)
+    count = sum(1 for s in scores if s.strength > min_strength)
     return Diagnosis(
         total_score=round(sum(s.score for s in scores) * scale, 1),
         removable_score=round(sum(s.score for s in scores if s.group == FixGroup.REMOVABLE) * scale, 1),
