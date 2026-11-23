@@ -41,7 +41,11 @@ src/lib/reference.ts            참고 디자인 반영 규칙·라벨 (#34)
 src/components/file-drop.tsx    파일 끌어다 놓기 (zip·참고 스크린샷)
 src/components/reference-panel.tsx  참고 디자인 입력·추출 결과 확인·반영 속성/강도 (#34)
 src/components/landing/         랜딩(/) 스크롤 연출: 변신 무대·3단계 설명·사례 캐러셀
-src/lib/landing.ts              랜딩 계산 (진행도 구간, 삼각형 조각, 선 리본, 캐러셀 자리)
+src/lib/landing.ts              랜딩 계산 (진행도 구간, 선 리본, 캐러셀 자리·멈춤)
+src/lib/gl-quad.ts              화면 한 장짜리 WebGL 셰이더 실행기
+src/lib/burst-gl.ts             변신 구간 셰이더 (삼각형 철망 구 → 삼각형이 떠나는 고리)
+src/lib/silk-gl.ts              비단 주름 배경 셰이더 (검정, 흰 음화)
+src/lib/use-section-frame.ts    구간 진행도를 매 프레임 관성 있게 넘기는 훅 (React 다시 그리기 없음)
 src/lib/diagnosis.ts            근거 선택자 → 스타일 트리 bbox, 등급·묶음 라벨 (#20)
 src/components/screenshot-view.tsx  스크린샷 위 근거 하이라이트
 ```

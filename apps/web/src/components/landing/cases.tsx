@@ -1,10 +1,11 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { curve, ease, seg, snap } from "@/lib/landing.ts";
-import { useScrollProgress } from "@/lib/use-scroll-progress.ts";
+import { useSectionFrame } from "@/lib/use-section-frame.ts";
 
-// 세 번째 구간: 사례 캐러셀. 카드가 가운데로 오면 AI 티 나는 원본이 프리셋으로 고친 모습으로 바뀐다.
+// 세 번째 구간: 사례 캐러셀 (레퍼런스: pivenilya.com). 위치는 스크롤을 관성 있게 따라가고 카드마다 가운데에서 멈춘다.
+// 카드가 가운데로 오면 AI 티 나는 원본이 프리셋으로 고친 모습으로 바뀐다.
 // 가게와 점수는 모두 가상의 예시다. 실제 결과(#35)가 나오면 사이트 주인의 동의를 받은 사례로 바꾼다.
 
 type Look = {
@@ -192,51 +193,76 @@ function MiniSite({ name, title, look }: { name: string; title: string; look: Lo
 }
 
 export function Cases() {
-  const [ref, p] = useScrollProgress<HTMLElement>();
-  const pos = snap(p * (CASES.length - 1) * 0.999);
-  const at = Math.round(pos);
+  const cards = useRef<(HTMLLIElement | null)[]>([]);
+  const fixes = useRef<(HTMLDivElement | null)[]>([]);
+  const pos = useRef(0);
+  const [at, setAt] = useState(0);
+
+  const ref = useSectionFrame<HTMLElement>((p) => {
+    const target = snap(p * (CASES.length - 1) * 0.999);
+    pos.current += (target - pos.current) * 0.09;
+    if (Math.abs(target - pos.current) < 1e-4) pos.current = target;
+    const i = Math.round(pos.current);
+    if (i !== at) setAt(i);
+    CASES.forEach((_, k) => {
+      const off = k - pos.current;
+      const { x, rotate, z, opacity } = curve(off);
+      const el = cards.current[k];
+      if (el) {
+        el.style.transform = `translate(-50%, -50%) translateX(${x}%) translateZ(${z}px) rotateY(${rotate}deg)`;
+        el.style.opacity = String(opacity);
+        el.style.zIndex = String(10 - Math.round(Math.abs(off)));
+      }
+      const fix = fixes.current[k];
+      if (fix) {
+        const focus = ease(seg(1 - Math.abs(off), 0.35, 1));
+        fix.style.clipPath = `inset(0 ${100 - focus * 100}% 0 0)`;
+      }
+    });
+  });
+
   const now = CASES[at];
 
   return (
-    <section ref={ref} aria-labelledby="cases-title" className="relative h-[520vh] bg-paper text-ink">
+    <section ref={ref} aria-labelledby="cases-title" className="relative h-[520vh] bg-black text-[#fafafa]">
       <div className="sticky top-0 flex h-svh flex-col overflow-hidden">
-        <header className="mx-auto w-full max-w-6xl px-6 pt-16">
-          <h2 id="cases-title" className="text-4xl font-light tracking-tight sm:text-5xl">
+        <header className="w-full px-[max(0.6vw,16px)] pt-[9vh]">
+          <h2 id="cases-title" className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
             AI 티를 벗은 사이트들
           </h2>
-          <p className="mt-3 text-sm text-ink/70">가상의 가게로 만든 예시입니다. 카드가 가운데로 오면 프리셋을 적용한 모습으로 바뀝니다.</p>
+          <p className="mt-[2.2vh] text-[clamp(13px,0.73vw,19px)] text-[#fafafa]/55">가상의 가게로 만든 예시입니다. 카드가 가운데로 오면 프리셋을 적용한 모습으로 바뀝니다.</p>
         </header>
 
         <ul className="relative flex-1 [perspective:1400px]">
-          {CASES.map((c, i) => {
-            const off = i - pos;
-            const { x, rotate, z, opacity } = curve(off);
-            const focus = ease(seg(1 - Math.abs(off), 0.35, 1));
-            return (
-              <li
-                key={c.name}
-                aria-label={`${c.name}, ${c.preset} 프리셋, AI 티 점수 ${c.score[0]}점에서 ${c.score[1]}점으로 (예시)`}
-                aria-current={i === at ? "true" : undefined}
-                className="absolute left-1/2 top-1/2 aspect-[16/10] w-[clamp(17rem,40vw,58rem)] text-[clamp(10px,1.15vw,24px)]"
-                style={{
-                  transform: `translate(-50%, -50%) translateX(${x}%) translateZ(${z}px) rotateY(${rotate}deg)`,
-                  opacity,
-                  zIndex: 10 - Math.round(Math.abs(off)),
-                }}
-              >
-                <div aria-hidden className="absolute inset-0 overflow-hidden rounded-md shadow-[0_1px_0_rgba(20,33,61,.08)]">
-                  <MiniSite name={c.name} title={c.title} look={BEFORE} />
-                  <div className="absolute inset-0" style={{ opacity: focus, clipPath: `inset(0 ${100 - focus * 100}% 0 0)` }}>
-                    <MiniSite name={c.name} title={c.title} look={c.look} />
-                  </div>
+          {CASES.map((c, i) => (
+            <li
+              key={c.name}
+              ref={(el) => {
+                cards.current[i] = el;
+              }}
+              aria-label={`${c.name}, ${c.preset} 프리셋, AI 티 점수 ${c.score[0]}점에서 ${c.score[1]}점으로 (예시)`}
+              aria-current={i === at ? "true" : undefined}
+              className="absolute left-1/2 top-1/2 aspect-[16/10] w-[clamp(17rem,40vw,58rem)] text-[clamp(10px,1.15vw,24px)] will-change-transform"
+              style={{ transform: `translate(-50%, -50%) translateX(${i * 112}%)` }}
+            >
+              <div aria-hidden className="absolute inset-0 overflow-hidden rounded-md ">
+                <MiniSite name={c.name} title={c.title} look={BEFORE} />
+                <div
+                  ref={(el) => {
+                    fixes.current[i] = el;
+                  }}
+                  className="absolute inset-0"
+                  style={{ clipPath: i === 0 ? "inset(0 0 0 0)" : "inset(0 100% 0 0)" }}
+                >
+                  <MiniSite name={c.name} title={c.title} look={c.look} />
                 </div>
-              </li>
-            );
-          })}
+              </div>
+            </li>
+          ))}
           {/* 가운데 카드 틀과 십자 표시 */}
-          <li aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-20 aspect-[16/10] w-[clamp(18.5rem,43.5vw,63rem)] -translate-x-1/2 -translate-y-1/2 border border-ink/20">
+          <li aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-20 aspect-[16/10] w-[clamp(18.5rem,43.5vw,63rem)] -translate-x-1/2 -translate-y-1/2 border border-white/20">
             {["-left-2 -top-2", "-right-2 -top-2", "-left-2 -bottom-2", "-right-2 -bottom-2"].map((pos) => (
-              <span key={pos} className={`absolute ${pos} text-sm leading-none text-ink/60`}>
+              <span key={pos} className={`absolute ${pos} text-sm leading-none text-white/60`}>
                 +
               </span>
             ))}
@@ -245,11 +271,11 @@ export function Cases() {
 
         <div key={at} className="mx-auto mb-14 w-full max-w-6xl px-6 text-center animate-[fade_.5s_ease-out]">
           <p className="text-lg font-medium">{now.name}</p>
-          <p className="mt-1 text-sm text-ink/70">
+          <p className="mt-1 text-sm text-[#fafafa]/55">
             {now.kind}, {now.preset} 프리셋
           </p>
           <p className="mt-2 text-sm tabular-nums">
-            AI 티 점수 <span className="text-ink/70 line-through">{now.score[0]}</span> <span className="font-medium">{now.score[1]}</span>
+            AI 티 점수 <span className="text-[#fafafa]/55 line-through">{now.score[0]}</span> <span className="font-medium">{now.score[1]}</span>
           </p>
         </div>
       </div>

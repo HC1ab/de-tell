@@ -1,5 +1,8 @@
 // 랜딩(/)의 스크롤 연출 계산. 화면 코드는 진행도 p(0~1)만 받아 이 함수들로 값을 얻는다.
 
+/** 랜딩 글꼴: 영문은 Montserrat, 한글은 IBM Plex Sans KR (레퍼런스: apekon.com) */
+export const LANDING_FONT = "var(--font-mont), var(--font-plex), sans-serif";
+
 export const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
@@ -9,25 +12,17 @@ export const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a))
 /** 끝이 부드러운 진행 (ease-in-out) */
 export const ease = (k: number) => k * k * (3 - 2 * k);
 
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-
-/** 두 #rrggbb 색을 k만큼 섞는다. alpha를 주면 rgba로 */
-export function mix(a: string, b: string, k: number, alpha = 1): string {
-  const [r, g, bl] = rgb(a).map((v, i) => Math.round(lerp(v, rgb(b)[i], clamp(k))));
-  return alpha >= 1 ? `rgb(${r}, ${g}, ${bl})` : `rgba(${r}, ${g}, ${bl}, ${alpha})`;
-}
-
 /**
- * 첫 구간 타임라인 (p 기준). 신호를 하나씩 찾고(scan) → 확대되며 물결치다(zoom) →
- * 가운데서 삼각형 조각이 퍼지며 밝아지고(burst) → 같은 배치의 고친 화면이 드러난다(reveal).
+ * 첫 구간 타임라인 (p 기준). 신호를 하나씩 찾고(scan) → 삼각형 철망 구가 일렁이며 커지고(zoom) →
+ * 삼각형이 가운데서부터 떠나며 흰 화면이 드러나고(burst) → 검은 화면으로 넘어간다(reveal).
  * morph는 점수가 내려가는 구간
  */
 export const TIMELINE = {
-  scan: [0.06, 0.36],
-  zoom: [0.4, 0.62],
-  burst: [0.54, 0.74],
-  reveal: [0.7, 0.82],
-  morph: [0.6, 0.82],
+  scan: [0.05, 0.3],
+  zoom: [0.33, 0.56],
+  burst: [0.56, 0.84],
+  reveal: [0.87, 0.96],
+  morph: [0.56, 0.9],
 } as const;
 
 export const SIGNALS = [
@@ -73,47 +68,6 @@ export function ribbon(t: number, width: number, height: number, n = 56, steps =
   return lines;
 }
 
-/** 0→1→0 종 모양. 섬광 세기에 쓴다 */
-export const bell = (k: number) => Math.sin(clamp(k) * Math.PI);
-
-/** 결정적 의사난수 0~1 (같은 i면 같은 값) */
-const hash = (i: number) => {
-  const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
-  return x - Math.floor(x);
-};
-
-export type Shard = { points: string; t: number };
-
-/**
- * 화면(width×height)을 덮는 삼각형 조각. t는 가운데서 먼 정도(0~1)에 흔들림을 더한 값으로,
- * 퍼지는 반지름 r이 t를 넘은 조각부터 보인다 (가장자리가 삐죽빼죽하게 열림).
- */
-export function shards(width: number, height: number, cols = 44, rows = 26): Shard[] {
-  const w = width / cols;
-  const h = height / rows;
-  const cx = width / 2;
-  const cy = height / 2;
-  const far = Math.hypot(cx, cy);
-  const out: Shard[] = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const x = c * w;
-      const y = r * h;
-      const tris = [
-        [x, y, x + w, y, x, y + h],
-        [x + w, y, x + w, y + h, x, y + h],
-      ];
-      tris.forEach((tri, k) => {
-        const mx = (tri[0] + tri[2] + tri[4]) / 3;
-        const my = (tri[1] + tri[3] + tri[5]) / 3;
-        const d = Math.hypot(mx - cx, my - cy) / far;
-        const t = clamp(d * 0.9 + (hash(r * cols * 2 + c * 2 + k) - 0.5) * 0.22, 0, 1);
-        out.push({ points: tri.map((v) => v.toFixed(1)).join(" "), t });
-      });
-    }
-  }
-  return out;
-}
 
 /**
  * 원통형 캐러셀에서 가운데로부터 offset(카드 칸 수)만큼 떨어진 카드의 자리.
