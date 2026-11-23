@@ -33,6 +33,7 @@ from worker.contracts.diagnosis import (
     SignalResult,
     SignalScore,
 )
+from worker.utils.css import is_card_like
 
 CheckFn = Callable[["CheckContext"], SignalResult]
 _REGISTRY: dict[str, CheckFn] = {}
@@ -83,6 +84,47 @@ class CheckContext:
 
     def is_locked(self, node: StyleNode) -> bool:
         return node.id in self._locked_ids
+
+    # ── 검사기들이 같이 쓰는 탐색 도우미 ──
+
+    @property
+    def viewport(self):
+        return self.tree.page.viewport
+
+    def children(self, node: StyleNode) -> list[StyleNode]:
+        """잠기지 않은, 보이는 자식."""
+        return [c for c in self.tree.children(node.id) if c.visible and c.id not in self._locked_ids]
+
+    def descendants(self, node: StyleNode) -> Iterator[StyleNode]:
+        """보이는 하위 요소 (자기 자신 제외, 문서 순서)."""
+        for c in self.children(node):
+            yield c
+            yield from self.descendants(c)
+
+    def ancestors(self, node: StyleNode) -> Iterator[StyleNode]:
+        while node.parent is not None:
+            node = self.tree.nodes[node.parent]
+            yield node
+
+    def text(self, node: StyleNode) -> str:
+        """자기와 하위 요소의 텍스트를 이어 붙인 것."""
+        parts = [node.text] + [d.text for d in self.descendants(node)]
+        return " ".join(p for p in parts if p)
+
+    def rows(self, node: StyleNode, tolerance: float = 4) -> list[list[StyleNode]]:
+        """자식을 같은 가로줄(top 좌표 차이 ≤ tolerance px)끼리 묶는다. 위쪽 줄부터."""
+        out: list[list[StyleNode]] = []
+        for c in sorted(self.children(node), key=lambda n: (n.bbox.y, n.bbox.x)):
+            if out and abs(out[-1][0].bbox.y - c.bbox.y) <= tolerance:
+                out[-1].append(c)
+            else:
+                out.append([c])
+        return out
+
+    def cards(self) -> list[StyleNode]:
+        """14.5절 '카드형 요소'. 화면 폭 90% 이상인 띠(섹션 배경)는 카드로 보지 않는다."""
+        max_w = self.viewport.width * 0.9
+        return [n for n in self.nodes() if n.bbox.w < max_w and is_card_like(n, len(self.children(n)))]
 
 
 def _locked_ids(tree: StyleTree, selectors: list[str]) -> set[int]:

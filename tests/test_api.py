@@ -1,5 +1,6 @@
 """프로젝트·작업 API. 큐는 fakeredis 동기 실행, DB는 테스트 전용 DB, 저장소는 메모리로 바꿔 끼운다."""
 
+import uuid
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
@@ -7,6 +8,7 @@ import pytest
 from fakeredis import FakeStrictRedis
 from fastapi.testclient import TestClient
 from rq import Queue
+from sqlalchemy import select
 
 from api import deps
 from api.main import app
@@ -15,6 +17,8 @@ from common.db import models as m
 from worker import tasks
 from worker.collector.schema import DESKTOP, MOBILE, BBox, PageInfo, StyleNode, StyleTree
 from worker.collector.snapshot import CollectError, Snapshot, ViewportCapture
+from worker.contracts.diagnosis import SignalResult
+from worker.signals import base as signals_base
 
 PNG = b"\x89PNG\r\n\x1a\nfake"
 
@@ -141,7 +145,13 @@ def test_expired_original_returns_410(client, db):
 
 def test_openapi_published(client):
     paths = client.get("/openapi.json").json()["paths"]
-    assert {"/api/projects", "/api/projects/{project_id}", "/api/jobs/{job_id}"} <= set(paths)
+    assert {
+        "/api/projects",
+        "/api/projects/{project_id}",
+        "/api/jobs/{job_id}",
+        "/api/projects/{project_id}/diagnose",
+        "/api/projects/{project_id}/diagnosis",
+    } <= set(paths)
 
 
 def test_cors_allows_frontend(client):
@@ -150,3 +160,345 @@ def test_cors_allows_frontend(client):
         headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "POST"},
     )
     assert r.headers.get("access-control-allow-origin") == "http://localhost:3000"
+
+
+# ───────────────────────── zip 업로드 (#9) ─────────────────────────
+
+
+def _zip(files: dict[str, str]) -> bytes:
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, data in files.items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+def test_upload_zip_runs_collect_job(client):
+    data = _zip({"site/index.html": "<h1>업로드</h1>", "site/a.css": "h1{}"})
+    r = client.post("/api/projects/upload", files={"file": ("site.zip", data, "application/zip")})
+    assert r.status_code == 202, r.text
+    body = r.json()
+    pid = body["project"]["id"]
+    assert body["project"]["source_type"] == "zip" and body["entry"] == "site/index.html"
+    assert client.store[f"originals/{pid}/upload.zip"] == data
+
+    j = client.get(body["job"]["url"]).json()
+    assert j["status"] == "finished"
+    assert j["result"]["entry"] == "site/index.html"
+    p = client.get(f"/api/projects/{pid}").json()
+    assert [s["viewport"] for s in p["snapshots"]] == ["desktop", "mobile"]
+
+
+@pytest.mark.parametrize(
+    ("data", "code"),
+    [(b"not a zip", "INVALID_ZIP"), (None, "UNSAFE_PATH"), (None, "NO_HTML")],
+)
+def test_upload_rejects_bad_zip_before_queue(client, data, code):
+    if code == "UNSAFE_PATH":
+        data = _zip({"../evil.html": "<p>"})
+    elif code == "NO_HTML":
+        data = _zip({"a.css": "a{}"})
+    r = client.post("/api/projects/upload", files={"file": ("x.zip", data, "application/zip")})
+    assert r.status_code == 400 and r.json()["error"]["code"] == code
+    assert client.store == {}
+
+
+# ───────────────────────── 3안 생성 (#35) ─────────────────────────
+
+
+def _fake_pipeline_result(snapshot):
+    from worker.contracts.diagnosis import Diagnosis, PatternLevel
+    from worker.contracts.guards import GuardKind, GuardResult
+    from worker.contracts.tokens import Cause, CauseType, Change, CssPatch, TokenPlan, TokenSet, Variant
+    from worker.pipeline import PipelineResult, VariantResult
+
+    variants = []
+    for i, label in enumerate(("conservative", "balanced", "bold")):
+        v = Variant(label=label, probability=0.3, tokens={}, causes={})
+        patch = CssPatch(
+            css=f"h1{{color:#00000{i}}}",
+            changes=[
+                Change(
+                    cause=Cause(type=CauseType.SIGNAL, id="S01"),
+                    selector="h1",
+                    property="color",
+                    before="#6366f1",
+                    after=f"#00000{i}",
+                )
+            ],
+        )
+        preserved = label != "bold"  # 과감 안은 보존 검증 실패 → 숨김
+        variants.append(
+            VariantResult(
+                variant=v,
+                patch=patch,
+                tokens=TokenSet(tokens={}),
+                guards=[
+                    GuardResult(
+                        kind=GuardKind.PRESERVATION,
+                        passed=preserved,
+                        reasons=[] if preserved else ["섹션 2 IoU 0.7"],
+                    ),
+                    GuardResult(kind=GuardKind.REGATE, passed=True),
+                ],
+                captures={
+                    n: ViewportCapture(viewport=c.viewport, html=c.html, tree=c.tree, screenshot=PNG)
+                    for n, c in snapshot.captures.items()
+                },
+                fix_rounds=1,
+            )  # fmt: skip
+        )
+    diag = Diagnosis(
+        total_score=40, removable_score=30, pattern_count=3, pattern_level=PatternLevel.MEDIUM, signals=[]
+    )
+    plan = TokenPlan(
+        variants=[v.variant for v in variants], prompt_version="token_plan.v1", model_version="fake-model"
+    )
+    return PipelineResult(
+        variants=variants, diagnosis=diag, plan=plan, plan_rounds=1, timed_out=False, timings={"total": 1.0}
+    )
+
+
+@pytest.fixture
+def restyle_fakes(monkeypatch):
+    from worker import pipeline
+    from worker.collector import render
+
+    class NoBrowser:
+        def __init__(self, **kw):
+            self.site = kw.get("site")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+    seen = {}
+
+    def fake_restyle(snapshot, selection, *, renderer, dna=None, progress=None, **kw):
+        seen["selection"], seen["snapshot"] = selection, snapshot
+        return _fake_pipeline_result(snapshot)
+
+    monkeypatch.setattr(render, "Renderer", NoBrowser)
+    monkeypatch.setattr(pipeline, "restyle", fake_restyle)
+    return seen
+
+
+def test_restyle_flow(client, restyle_fakes):
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+
+    body = {"locks": {"colors": ["#ff0000"]}, "mood": "warm", "preset": "local_shop"}
+    r = client.post(f"/api/projects/{pid}/restyles", json=body)
+    assert r.status_code == 202, r.text
+    sel_id, job = r.json()["selection_id"], r.json()["job"]
+
+    j = client.get(job["url"]).json()
+    assert j["status"] == "finished" and j["queue"] == "restyle", j
+    assert j["result"]["visible"] == 2 and len(j["result"]["restyle_ids"]) == 3
+    # 저장한 원본을 다시 불러와 파이프라인에 넘겼다
+    assert restyle_fakes["selection"].locks.colors == ["#ff0000"]
+    assert set(restyle_fakes["snapshot"].captures) == {"desktop", "mobile"}
+
+    listed = client.get(f"/api/selections/{sel_id}/restyles").json()["restyles"]
+    assert [x["label"] for x in listed] == ["conservative", "balanced"]  # 보존 검증 실패 안은 숨김
+    everything = client.get(f"/api/selections/{sel_id}/restyles?include_hidden=true").json()["restyles"]
+    bold = everything[2]
+    assert bold["visible"] is False and bold["guards"][0]["reasons"] == ["섹션 2 IoU 0.7"]
+
+    first = listed[0]
+    assert first["changes"] == [
+        {
+            "cause_type": "signal",
+            "cause_id": "S01",
+            "selector": "h1",
+            "property": "color",
+            "before": "#6366f1",
+            "after": "#000000",
+        }
+    ]
+    assert first["model_version"] == "fake-model"
+    css = client.get(first["files"]["patch"])
+    assert (
+        css.status_code == 200
+        and css.text == "h1{color:#000000}"
+        and css.headers["content-type"].startswith("text/css")
+    )
+    assert client.get(first["files"]["desktop"]).content == PNG
+    assert client.get(f"/api/restyles/{first['id']}").json()["variant"] == 1
+
+
+def test_restyle_rejects_bad_requests(client, restyle_fakes, db):
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    # 10.2절 규칙: 세 속성 모두면 강도 상한 60%
+    r = client.post(
+        f"/api/projects/{pid}/restyles",
+        json={"reference_attrs": ["color", "font", "shape"], "reference_strength": 90},
+    )
+    assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert (
+        client.post("/api/projects/00000000-0000-0000-0000-000000000000/restyles", json={}).status_code == 404
+    )
+
+    # 수집이 안 끝난 프로젝트
+    p = m.Project(source_type="url", source_url="https://example.com")
+    db.add(p)
+    db.flush()
+    r = client.post(f"/api/projects/{p.id}/restyles", json={})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "NOT_COLLECTED"
+
+    # 원본이 지워진 프로젝트
+    p.originals_purged_at = datetime.now(UTC)
+    db.flush()
+    assert client.post(f"/api/projects/{p.id}/restyles", json={}).json()["error"]["code"] == "EXPIRED"
+
+
+def test_export_bundle(client, restyle_fakes, db):
+    import io
+    import zipfile
+
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    sel = client.post(f"/api/projects/{pid}/restyles", json={}).json()["selection_id"]
+    rid = client.get(f"/api/selections/{sel}/restyles").json()["restyles"][0]["id"]
+
+    r = client.get(f"/api/restyles/{rid}/export")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert 'filename="detell-1-conservative.zip"' in r.headers["content-disposition"]
+    names = set(zipfile.ZipFile(io.BytesIO(r.content)).namelist())
+    assert names == {"detell-patch.css", "tokens.json", "preview.html", "README.md"}
+    assert len(db.scalars(select(m.Export)).all()) == 1
+
+    again = client.get(f"/api/restyles/{rid}/export")  # 두 번째는 저장해 둔 묶음을 그대로
+    assert again.content == r.content and len(db.scalars(select(m.Export)).all()) == 1
+
+
+def test_restyle_reference_dna_must_belong_to_project(client, restyle_fakes, db):
+    from worker.contracts.dna import DnaSource, StyleDna
+
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    other = m.Project(source_type="url", source_url="https://other.example")
+    db.add(other)
+    db.flush()
+    foreign = m.StyleDnaRow(
+        project_id=other.id, source_type="url", dna=StyleDna(source=DnaSource.URL, palette=[])
+    )
+    db.add(foreign)
+    db.flush()
+    for dna_id in ("not-a-uuid", str(foreign.id)):
+        r = client.post(f"/api/projects/{pid}/restyles", json={"reference_dna_id": dna_id})
+        assert r.status_code == 404 and r.json()["error"]["code"] == "NOT_FOUND", r.text
+
+
+def test_restyle_not_ready_is_reported(client, monkeypatch):
+    from worker import pipeline
+    from worker.collector import render
+
+    class NoBrowser:
+        def __init__(self, **kw): ...
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a): ...
+
+    def not_yet(*a, **k):
+        raise NotImplementedError
+
+    monkeypatch.setattr(render, "Renderer", NoBrowser)
+    monkeypatch.setattr(pipeline, "restyle", not_yet)
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    job = client.post(f"/api/projects/{pid}/restyles", json={}).json()["job"]
+    j = client.get(job["url"]).json()
+    assert j["status"] == "failed" and j["error"]["code"] == "NOT_READY"
+
+
+def test_result_files_gone_after_purge(client, restyle_fakes, db):
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    sel = client.post(f"/api/projects/{pid}/restyles", json={}).json()["selection_id"]
+    first = client.get(f"/api/selections/{sel}/restyles").json()["restyles"][0]
+    db.get(m.Project, uuid.UUID(pid)).originals_purged_at = datetime.now(UTC)
+    db.flush()
+    r = client.get(first["files"]["desktop"])
+    assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"
+
+
+def test_export_gone_after_purge(client, restyle_fakes, db):
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    sel = client.post(f"/api/projects/{pid}/restyles", json={}).json()["selection_id"]
+    rid = client.get(f"/api/selections/{sel}/restyles").json()["restyles"][0]["id"]
+    assert client.get(f"/api/restyles/{rid}/export").status_code == 200
+    db.get(m.Project, uuid.UUID(pid)).originals_purged_at = datetime.now(UTC)
+    db.flush()
+    r = client.get(f"/api/restyles/{rid}/export")
+    assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"
+
+
+# ── 진단 (#13) ──
+
+
+def _collected(client, monkeypatch, text=""):
+    """텍스트 있는 html 노드 하나짜리 페이지를 수집하고, S17만 '텍스트 있는 노드'를 잡는 가짜 검사기로 바꾼다.
+    실제 검사기 구현과 무관하게 API·작업·저장 흐름만 본다."""
+
+    def capture(url, **_):
+        snap = _fake_capture(url)
+        for cap in snap.captures.values():
+            cap.tree.nodes[0].text = text
+        return snap
+
+    def fake_s17(ctx):
+        hits = [n.selector for n in ctx.nodes() if n.text]
+        return SignalResult(strength=1 if hits else 0, selectors=hits)
+
+    monkeypatch.setattr(tasks, "capture_url", capture)
+    monkeypatch.setattr(signals_base, "registry", lambda: {"S17": fake_s17})
+    return client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+
+
+def test_diagnose_then_get_diagnosis(client, monkeypatch):
+    pid = _collected(client, monkeypatch, text="혁신적인 서비스로 업무를 손쉽게 바꾸세요.")
+    r = client.post(f"/api/projects/{pid}/diagnose")
+    assert r.status_code == 202, r.text
+    j = client.get(r.json()["url"]).json()
+    assert j["status"] == "finished" and j["queue"] == "diagnose"
+    assert j["progress"]["percent"] == 100
+
+    d = client.get(f"/api/projects/{pid}/diagnosis").json()
+    assert d["id"] == j["result"]["diagnosis_id"]
+    assert [s["id"] for s in d["signals"]] == [f"S{i:02d}" for i in range(1, 18)]
+    assert all(s["fix"] for s in d["signals"])  # FR-05: 신호마다 수정 계획 한 줄
+    s17 = next(s for s in d["signals"] if s["id"] == "S17")
+    assert s17["strength"] == 1 and s17["target_count"] == 1 and s17["selectors"] == ["html"]
+    assert d["total_score"] == 5 and d["removable_score"] == 0  # S17은 '제안만' 묶음
+    assert d["pattern_count"] == 1 and d["pattern_level"] == "low"
+
+
+def test_diagnose_excludes_locked(client, monkeypatch):
+    pid = _collected(client, monkeypatch, text="혁신적인 서비스입니다.")
+    client.post(f"/api/projects/{pid}/diagnose", json={"locked": ["html"]})
+    assert client.get(f"/api/projects/{pid}/diagnosis").json()["total_score"] == 0
+
+
+def test_diagnose_requires_snapshot(client, db):
+    p = m.Project(source_type="url", source_url="https://example.com")
+    db.add(p)
+    db.flush()
+    r = client.post(f"/api/projects/{p.id}/diagnose")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "NOT_COLLECTED"
+    r = client.get(f"/api/projects/{p.id}/diagnosis")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_diagnose_unknown_project(client):
+    r = client.post("/api/projects/00000000-0000-0000-0000-000000000000/diagnose")
+    assert r.status_code == 404
+
+
+def test_diagnose_after_originals_purged(client, monkeypatch, db):
+    pid = _collected(client, monkeypatch)
+    db.get(m.Project, uuid.UUID(pid)).originals_purged_at = datetime.now(UTC)
+    db.flush()
+    r = client.post(f"/api/projects/{pid}/diagnose")
+    assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"
