@@ -87,6 +87,8 @@ class Project(_Id, _Created, Base):
 
     source_type: Mapped[str] = mapped_column(String(16))
     source_url: Mapped[str | None] = mapped_column(Text)
+    # 원본(스냅샷 파일·업로드 zip)을 24시간 정리로 지운 시각 (#21). 지워졌으면 다시 수집해야 한다
+    originals_purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     snapshots: Mapped[list[Snapshot]] = relationship(
         back_populates="project", cascade="all, delete-orphan", passive_deletes=True

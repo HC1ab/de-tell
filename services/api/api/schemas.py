@@ -7,6 +7,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from worker.contracts.diagnosis import PatternLevel, SignalScore
 from worker.contracts.dna import PaletteColor, StyleDna
 from worker.contracts.style import Density, FontClass, RadiusGrade, ShadowGrade
 
@@ -43,6 +44,9 @@ class ProjectOut(BaseModel):
     source_url: str | None
     created_at: datetime
     snapshots: list[SnapshotOut] = Field(default_factory=list)
+    originals_expired: bool = Field(
+        False, description="24시간이 지나 원본이 지워졌으면 True. 다시 수집해야 한다"
+    )
 
 
 class JobRef(BaseModel):
@@ -54,6 +58,30 @@ class JobRef(BaseModel):
 class ProjectCreated(BaseModel):
     project: ProjectOut
     job: JobRef
+    entry: str | None = Field(None, description="zip 업로드일 때 진입 HTML 경로")
+
+
+class DiagnoseRequest(BaseModel):
+    locked: list[str] = Field(
+        default_factory=list, description="잠근 요소 선택자. 이 요소와 하위는 판정에서 뺀다"
+    )
+
+
+class SignalOut(SignalScore):
+    fix: str = Field(description="고칠 방법 한 줄 (FR-05)")
+    target_count: int = Field(description="대상 요소 수 = 근거 선택자 수")
+
+
+class DiagnosisOut(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    snapshot_id: uuid.UUID
+    created_at: datetime
+    total_score: float = Field(description="0~100")
+    removable_score: float = Field(description="스타일 수정으로 없앨 수 있는 점수")
+    pattern_count: int
+    pattern_level: PatternLevel
+    signals: list[SignalOut]
 
 
 class Progress(BaseModel):
