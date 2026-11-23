@@ -249,6 +249,15 @@ def _fake_pipeline_result(snapshot):
                     for n, c in snapshot.captures.items()
                 },
                 fix_rounds=1,
+                diagnosis_after=Diagnosis(
+                    total_score=12.5 - i,
+                    removable_score=0,
+                    pattern_count=1,
+                    pattern_level=PatternLevel.LOW,
+                    signals=[],
+                )
+                if preserved
+                else None,
             )  # fmt: skip
         )
     diag = Diagnosis(
@@ -308,6 +317,7 @@ def test_restyle_flow(client, restyle_fakes):
     everything = client.get(f"/api/selections/{sel_id}/restyles?include_hidden=true").json()["restyles"]
     bold = everything[2]
     assert bold["visible"] is False and bold["guards"][0]["reasons"] == ["섹션 2 IoU 0.7"]
+    assert [x["score_after"] for x in everything] == [12.5, 11.5, None]  # 수정 후 점수 (#92-5)
 
     first = listed[0]
     assert first["changes"] == [
