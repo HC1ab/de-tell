@@ -71,3 +71,12 @@ screenshot:
   density:                     # 배경색에 가까운 픽셀 비율로 여백 밀도 추정 (MVP는 표시만)
     tight_max_ratio: 0.35
     loose_min_ratio: 0.6
+
+blend:
+  # 참고 반영 보간 (#41, 10.2절). 등급만 있는 DNA 값을 보간하려고 등급마다 대표 수치를 둔다
+  radius_px: [0, 6, 16]                   # 모서리 등급 0·1·2의 대표값
+  shadow:                                 # 그림자 등급 0·1·2의 대표값 (blur·y·alpha를 수치 보간)
+    - {y: 0, blur: 0, alpha: 0}
+    - {y: 2, blur: 8, alpha: 0.08}
+    - {y: 12, blur: 32, alpha: 0.16}
+  body_contrast_min: 4.5                  # 보간한 글자색·배경색 대비가 이보다 낮으면 글자 밝기만 고친다 (13절)
