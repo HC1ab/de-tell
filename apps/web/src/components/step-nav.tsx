@@ -12,7 +12,7 @@ export const STEPS = [
   { slug: "export", label: "내보내기" },
 ] as const;
 
-export const stepHref = (projectId: string, slug: string) => (slug ? `/projects/${projectId}/${slug}` : "/");
+export const stepHref = (projectId: string, slug: string) => (slug ? `/projects/${projectId}/${slug}` : "/start");
 
 export function StepNav() {
   const { id } = useParams<{ id: string }>();

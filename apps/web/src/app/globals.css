@@ -24,11 +24,24 @@ body {
   outline-offset: 2px;
 }
 
+/* 랜딩의 글자 등장: 아래에서 올라오고(rise), 흐려졌다 나타난다(fade). 사용자가 넘긴 장에서만 쓴다 */
+@keyframes rise {
+  from {
+    transform: translateY(105%);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0s !important;
+    animation-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

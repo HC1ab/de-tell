@@ -25,11 +25,12 @@ npm run lint && npm test && npm run build && npx tsc --noEmit
 
 ```
 src/app/                        화면 (PRD 5절 흐름)
-  page.tsx                      입력 (#19)
-  projects/[id]/diagnosis       AI 티 진단 (#20)
-  projects/[id]/direction       방향 고르기 (#32·#33·#34)
-  projects/[id]/compare         3안 비교 (#45)
-  projects/[id]/export          내보내기 (#46)
+  page.tsx                      랜딩 (스크롤 연출)
+  (service)/start               입력 (#19)
+  (service)/projects/[id]/diagnosis       AI 티 진단 (#20)
+  (service)/projects/[id]/direction       방향 고르기 (#32·#33·#34)
+  (service)/projects/[id]/compare         3안 비교 (#45)
+  (service)/projects/[id]/export          내보내기 (#46)
 src/components/ui.tsx           Button·LinkButton·PageTitle·JobProgress·ErrorBox
 src/components/step-nav.tsx     단계 이동 (STEPS)
 src/lib/api.ts                  API 클라이언트·ApiError·pollJob
@@ -39,6 +40,8 @@ src/lib/input.ts                URL 정리·zip 검사 (#19)
 src/lib/reference.ts            참고 디자인 반영 규칙·라벨 (#34)
 src/components/file-drop.tsx    파일 끌어다 놓기 (zip·참고 스크린샷)
 src/components/reference-panel.tsx  참고 디자인 입력·추출 결과 확인·반영 속성/강도 (#34)
+src/components/landing/         랜딩(/) 스크롤 연출: 변신 무대·3단계 설명·사례 캐러셀
+src/lib/landing.ts              랜딩 계산 (진행도 구간, 삼각형 조각, 선 리본, 캐러셀 자리)
 src/lib/diagnosis.ts            근거 선택자 → 스타일 트리 bbox, 등급·묶음 라벨 (#20)
 src/components/screenshot-view.tsx  스크린샷 위 근거 하이라이트
 ```
