@@ -17,6 +17,8 @@ from worker.contracts.selection import Selection
 from worker.signals.base import diagnose, load_config
 from worker.utils.color import hue_in
 
+DIAGNOSIS_KEY = "diagnosis"
+
 
 def _locked_purple(selection: Selection, s01_params: dict) -> bool:
     lo, hi, c = s01_params["hue_min"], s01_params["hue_max"], s01_params["chroma_min"]
@@ -60,5 +62,7 @@ def regate(patched: dict[str, StyleTree], selection: Selection) -> GuardResult:
             "removable_score": d.removable_score,
             "pattern_level": d.pattern_level.value,
             "remaining": {s.id: round(s.strength, 3) for s in d.signals if s.strength > 0},
+            # 수정 후 진단 전체. 파이프라인이 꺼내 VariantResult.diagnosis_after로 옮기고 저장 전에 지운다 (#92-5)
+            DIAGNOSIS_KEY: d.model_dump(mode="json"),
         },
     )

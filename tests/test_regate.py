@@ -78,3 +78,13 @@ def test_locked_non_purple_color_does_not_skip_s01(fake):
     fake({"S01": 1.0})
     r = regate({"desktop": _tree()}, Selection(locks=Locks(colors=["#d97706"])))
     assert r.retry_signals == ["S01"]
+
+
+def test_regate_carries_full_diagnosis(fake):
+    from worker.contracts.diagnosis import Diagnosis
+    from worker.guards.regate import DIAGNOSIS_KEY
+
+    fake({"S01": 1.0, "S17": 1.0})
+    r = regate({"desktop": _tree()}, Selection())
+    d = Diagnosis.model_validate(r.details[DIAGNOSIS_KEY])
+    assert d.total_score == r.details["total_score"] and len(d.signals) == 17

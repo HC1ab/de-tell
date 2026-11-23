@@ -258,3 +258,35 @@ def test_progress_never_goes_backwards_on_redraw(stages, monkeypatch):
     r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer(), progress=lambda s, p: pcts.append(p))
     assert r.plan_rounds == 3
     assert pcts == sorted(pcts), pcts
+
+
+def test_diagnosis_after_comes_from_last_regate_round(stages, monkeypatch):
+    """수정 후 점수(#92-5): 마지막 보정 회차의 게이트 진단을 쓰고, 저장되는 게이트 결과에서는 뺀다."""
+    from worker.guards.regate import DIAGNOSIS_KEY
+
+    scores = iter([30.0, 12.0] + [8.0] * 10)
+
+    def regate(patched, selection):
+        s = next(scores)
+        after = Diagnosis(
+            total_score=s, removable_score=0, pattern_count=1, pattern_level=PatternLevel.LOW, signals=[]
+        )
+        ok = s < 20
+        return GuardResult(
+            kind=GuardKind.REGATE,
+            passed=ok,
+            retry_signals=[] if ok else ["S01"],
+            details={"total_score": s, DIAGNOSIS_KEY: after.model_dump(mode="json")},
+        )
+
+    monkeypatch.setattr(pipeline, "regate", regate)
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
+    first = r.variants[0]
+    assert first.fix_rounds == 2 and first.diagnosis_after.total_score == 12.0
+    assert DIAGNOSIS_KEY not in first.guard(GuardKind.REGATE).details  # guard_checks는 가볍게
+    assert first.guard(GuardKind.REGATE).details["total_score"] == 12.0
+
+
+def test_diagnosis_after_empty_when_gate_gives_none(stages):
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
+    assert all(v.diagnosis_after is None for v in r.variants)

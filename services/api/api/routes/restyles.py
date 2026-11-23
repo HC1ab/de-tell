@@ -58,6 +58,9 @@ class RestyleOut(BaseModel):
     variant: int
     label: str = Field(description="conservative·balanced·bold (보수적·균형·과감)")
     visible: bool = Field(description="보존 검증을 통과했는가. False면 화면에 보여 주지 않는다")
+    score_after: float | None = Field(
+        description="수정 후 신호 점수 0~100 (재진단 게이트가 같은 검사기로 다시 판정). 수정 전 점수는 GET .../diagnosis"
+    )
     token_plan: Variant
     style_vector: StyleVector | None
     guards: list[GuardOut]
@@ -80,6 +83,7 @@ def _out(r: m.Restyle) -> RestyleOut:
         variant=r.variant,
         label=r.label,
         visible=r.visible,
+        score_after=r.score_after,
         token_plan=r.token_plan,
         style_vector=r.style_vector,
         guards=[

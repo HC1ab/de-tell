@@ -182,6 +182,7 @@ def restyle_project(selection_id: str) -> dict:
             row = m.Restyle(
                 project_id=uuid.UUID(project_id), selection_id=uuid.UUID(selection_id), variant=i,
                 label=v.variant.label, token_plan=v.variant, style_vector=v.vector, visible=v.visible,
+                score_after=v.diagnosis_after.total_score if v.diagnosis_after else None,
                 prompt_version=result.plan.prompt_version, model_version=result.plan.model_version,
             )  # fmt: skip
             s.add(row)

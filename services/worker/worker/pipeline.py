@@ -28,7 +28,7 @@ from worker.guards.cliche import check_cliche
 from worker.guards.diversity import check_diversity, style_vector
 from worker.guards.preserve import check_preservation
 from worker.guards.reference import check_reference
-from worker.guards.regate import regate
+from worker.guards.regate import DIAGNOSIS_KEY, regate
 from worker.planner.plan import plan_tokens
 from worker.reference.blend import blend
 from worker.rules.apply import apply_rules
@@ -132,6 +132,9 @@ def _build_variant(
         t = time.monotonic()
         preserve = check_preservation(baseline, res.patched)
         gate = regate(res.patched, selection)
+        # 수정 후 점수(#92-5): 게이트가 같은 검사기로 다시 판정한 결과. guard_checks에는 남기지 않는다
+        after = gate.details.pop(DIAGNOSIS_KEY, None)
+        res.diagnosis_after = Diagnosis.model_validate(after) if after else None
         clock.lap("guards", t)
         res.guards = [preserve, gate]
         res.fix_rounds = round_
