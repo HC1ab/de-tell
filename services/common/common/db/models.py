@@ -222,3 +222,27 @@ class Export(_Id, _Created, Base):
     html_path: Mapped[str] = mapped_column(Text)
     patch_path: Mapped[str] = mapped_column(Text)
     tokens_path: Mapped[str] = mapped_column(Text)
+
+
+SHARE_TTL = timedelta(days=30)  # PRD 13절·FR-22: 공유 링크를 만들면 전후 스크린샷만 30일 보관
+
+
+def _share_expires() -> datetime:
+    return datetime.now(UTC) + SHARE_TTL
+
+
+class Share(Base):
+    """전후 비교 공유 링크 (#52). 로그인 없이 열람하므로 ID는 추측할 수 없는 무작위 토큰이다.
+
+    스크린샷은 shared/{id}/에 복사해 두므로 원본·결과가 24시간 뒤 지워져도 30일 동안 남는다.
+    """
+
+    __tablename__ = "shares"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    restyle_id: Mapped[uuid.UUID] = _fk("restyles")
+    label: Mapped[str] = mapped_column(String(16))
+    viewports: Mapped[list[str]] = mapped_column(PydanticJSONB(list[str]))
+    consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # '스크린샷 30일 보관' 동의 시각
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_share_expires, index=True)

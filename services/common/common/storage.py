@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `originals/{project_id}/{viewport}/page.html·styles.json·screenshot.png` | 수집 원본 | 24시간 (PRD 13절) |
 | `originals/{project_id}/upload.zip` | 업로드한 zip (#9) | 24시간 |
-| `shared/{share_id}/…` | 공유 링크용 전후 스크린샷 (#52) | 30일 |
+| `shared/{share_id}/before-desktop.png·after-desktop.png·…` | 공유 링크용 전후 스크린샷 (#52, 동의받은 것만) | 30일 |
 | `results/{project_id}/{restyle_id}/patch.css·tokens.json·desktop.png·mobile.png·export.zip` | 생성한 안·내보내기 (#35, #36) | 24시간 (원본 복사본이 들어 있어 원본과 함께) |
 
 24시간 삭제는 worker.cleanup이 하고(정확한 시각), 버킷 수명 규칙은 놓친 파일을 잡는 안전망이다 (일 단위).
@@ -20,7 +20,7 @@ from botocore.config import Config
 from common.settings import Settings, get_settings
 
 ORIGINALS_PREFIX = "originals"
-SHARED_PREFIX = "shared"  # #52에서 사용. 30일 보관
+SHARED_PREFIX = "shared"  # 공유 링크 전후 스크린샷 (#52). 30일 보관
 RESULTS_PREFIX = "results"
 
 
@@ -50,6 +50,17 @@ def original_key(project_id: str, viewport: str, filename: str) -> str:
 def upload_key(project_id: str) -> str:
     """사용자가 올린 zip 원본 (#9). originals/ 아래라 24시간 뒤 같이 지워진다."""
     return f"{ORIGINALS_PREFIX}/{project_id}/upload.zip"
+
+
+def shared_key(share_id: str, filename: str) -> str:
+    """공유 링크용 전후 스크린샷 (#52): before-desktop.png, after-mobile.png 등. 30일 보관."""
+    return f"{SHARED_PREFIX}/{share_id}/{filename}"
+
+
+def copy_object(src: str, dst: str) -> str:
+    s = get_settings()
+    s3_client(s).copy_object(Bucket=s.s3_bucket, Key=dst, CopySource={"Bucket": s.s3_bucket, "Key": src})
+    return dst
 
 
 def result_key(project_id: str, restyle_id: str, filename: str) -> str:

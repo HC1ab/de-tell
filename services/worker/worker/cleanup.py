@@ -5,6 +5,8 @@
    모두 지우고 originals_purged_at을 남긴다
    (수집이 실패해 스냅샷이 없는 업로드 zip도 여기서 지워진다)
 
+3. 30일 지난 공유 링크(#52): `shared/{share_id}/` 스크린샷과 행을 지운다
+
 프로젝트 행은 남긴다. 화면이 "원본이 만료됐다"를 보여 주고 다시 수집하게 할 수 있게.
 
     python -m worker.cleanup             # 10분마다 반복 (docker-compose의 cleaner 서비스)
@@ -34,6 +36,7 @@ BATCH = 200
 class PurgeReport:
     snapshots: int = 0
     projects: int = 0
+    shares: int = 0
     objects: int = 0
 
 
@@ -72,6 +75,13 @@ def purge_expired(now: datetime | None = None, *, batch: int = BATCH) -> PurgeRe
             report.objects += storage.delete_prefix(f"{storage.RESULTS_PREFIX}/{p.id}/")
             p.originals_purged_at = now
             report.projects += 1
+    # 3. 30일 지난 공유 링크 (#52): shared/{id}/ 스크린샷과 행
+    with session_scope() as s:
+        shares = s.scalars(select(m.Share).where(m.Share.expires_at <= now).limit(batch)).all()
+        for sh in shares:
+            report.objects += storage.delete_prefix(f"{storage.SHARED_PREFIX}/{sh.id}/")
+            s.delete(sh)
+        report.shares = len(shares)
     return report
 
 
@@ -90,9 +100,15 @@ def main() -> None:
     while True:
         try:
             r = purge_expired()
-            if r.snapshots or r.projects:
+            if r.snapshots or r.projects or r.shares:
                 # 개인정보 보호: 주소·파일 내용은 남기지 않고 개수만 기록
-                log.info("정리: 스냅샷 %d개, 프로젝트 %d개, 파일 %d개", r.snapshots, r.projects, r.objects)
+                log.info(
+                    "정리: 스냅샷 %d개, 프로젝트 %d개, 공유 %d개, 파일 %d개",
+                    r.snapshots,
+                    r.projects,
+                    r.shares,
+                    r.objects,
+                )
         except Exception:
             log.exception("정리 작업 실패. 다음 회차에 다시 시도")
         if args.once:

@@ -141,3 +141,44 @@ def test_results_purged_with_originals(db, store):
         store[storage.result_key(str(p.id), "r1", f)] = b"x"
     cleanup.purge_expired(NOW)
     assert [k for k in store if k.startswith(f"results/{p.id}/")] == []
+
+
+def test_expired_share_is_purged(db, store):
+    from worker.contracts.tokens import Variant
+
+    p = _project(db, store, age=timedelta(hours=1))
+    sel = m.Selection(project_id=p.id)
+    db.add(sel)
+    db.flush()
+    r = m.Restyle(
+        project_id=p.id, selection_id=sel.id, variant=1, label="bold",
+        token_plan=Variant(label="bold", probability=0.3, tokens={}, causes={}), prompt_version="v", model_version="m",
+    )  # fmt: skip
+    db.add(r)
+    db.flush()
+    old = m.Share(
+        id="old-token",
+        restyle_id=r.id,
+        label="bold",
+        viewports=["desktop"],
+        consented_at=NOW,
+        expires_at=NOW - timedelta(minutes=1),
+    )
+    live = m.Share(
+        id="live-token",
+        restyle_id=r.id,
+        label="bold",
+        viewports=["desktop"],
+        consented_at=NOW,
+        expires_at=NOW + timedelta(days=29),
+    )
+    db.add_all([old, live])
+    db.flush()
+    for sid in ("old-token", "live-token"):
+        store[storage.shared_key(sid, "before-desktop.png")] = b"x"
+
+    rep = cleanup.purge_expired(NOW)
+    assert rep.shares == 1
+    assert db.get(m.Share, "old-token") is None and db.get(m.Share, "live-token") is not None
+    assert storage.shared_key("old-token", "before-desktop.png") not in store
+    assert storage.shared_key("live-token", "before-desktop.png") in store
