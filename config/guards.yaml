@@ -17,3 +17,11 @@ preservation:   # #28, FR-16 (7절)
   expand_ratio: 0.5
   # 비교할 원소 속성 (텍스트는 항상 비교)
   compare_attrs: [src, href, alt, srcset, poster]
+
+reference:   # #44, FR-18 (10.2절 양방향 가드)
+  style_diff_axes_min: 2       # 결과 스타일 벡터 6축 중 참고 DNA와 다른 축이 이만큼 이상
+  hue_diff_min: 30             # 강조색 색상각이 이만큼(°) 이상 차이 나면 '다른 축'
+  text_min_chars: 12           # 문구 해시 비교 대상 최소 길이 (짧은 '문의하기' 같은 우연 일치 제외)
+  layout_tolerance: 0.01       # 참고 페이지와의 배치 유사도가 수정 전보다 이만큼 넘게 늘면 실패
+  strength_steps: [90, 60, 30] # 미달 시 한 단계씩 낮춘다. 30%에서도 미달이면 그 안을 숨긴다
+  use_embedding: false         # 전체 인상(임베딩) 보조 판정. #24 파일럿 결과로 켠다 (지금은 구현 없음)
