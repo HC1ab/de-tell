@@ -16,9 +16,11 @@ export default function DirectionPage() {
       <ReferencePanel projectId={id} value={reference} onChange={setReference} />
       <div className="mt-10 flex gap-3">
         <LinkButton variant="secondary" href={`/projects/${id}/diagnosis`}>
-          ← AI 티 진단
+          이전: AI 티 진단
         </LinkButton>
-        <LinkButton href={`/projects/${id}/compare`}>3안 비교 →</LinkButton>
+        <LinkButton variant="accent" href={`/projects/${id}/compare`}>
+          다음: 3안 비교
+        </LinkButton>
       </div>
     </>
   );
