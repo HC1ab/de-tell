@@ -89,8 +89,10 @@ def _pixels(images: list[bytes], per_image: int) -> np.ndarray:
         img = Image.open(io.BytesIO(data)).convert("RGB")
         scale = (per_image / (img.width * img.height)) ** 0.5
         if scale < 1:
+            # 최근접 표본: 보간(BILINEAR 등)은 글자 획과 배경을 섞어 순수한 글자색 픽셀을 없앤다
             img = img.resize(
-                (max(1, int(img.width * scale)), max(1, int(img.height * scale))), Image.BILINEAR
+                (max(1, int(img.width * scale)), max(1, int(img.height * scale))),
+                Image.Resampling.NEAREST,
             )
         out.append(np.asarray(img, dtype=float).reshape(-1, 3))
     return np.concatenate(out)
