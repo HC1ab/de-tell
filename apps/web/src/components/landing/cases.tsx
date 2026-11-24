@@ -226,7 +226,7 @@ export function Cases() {
   return (
     <section ref={ref} id="cases" aria-labelledby="cases-title" className="relative h-[520vh] bg-black text-[#fafafa]">
       <div className="sticky top-0 flex h-svh flex-col overflow-hidden">
-        <header className="w-full px-[max(0.6vw,16px)] pt-[9vh]">
+        <header className="w-full px-[var(--gutter)] pt-[9vh]">
           <h2 id="cases-title" className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
             AI 티를 벗은 사이트들
           </h2>

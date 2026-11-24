@@ -41,7 +41,7 @@ export function LandingNav() {
   const link = "transition-opacity hover:opacity-60";
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 flex items-start justify-between px-[max(0.6vw,16px)] pt-[2vh] text-[#fafafa] mix-blend-difference transition-opacity duration-500 ${
+      className={`fixed inset-x-0 top-0 z-50 flex items-start justify-between px-[var(--gutter)] pt-[2vh] text-[#fafafa] mix-blend-difference transition-opacity duration-500 ${
         shown ? "opacity-100" : "pointer-events-none opacity-0"
       }`}
     >

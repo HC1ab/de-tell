@@ -1,4 +1,5 @@
 import { Gaegu, Gowun_Batang, Inter, Montserrat } from "next/font/google";
+import type { CSSProperties } from "react";
 import { LandingNav } from "@/components/landing/landing-nav";
 import { SmoothScroll } from "@/components/landing/smooth-scroll";
 import { LANDING_FONT } from "@/lib/landing.ts";
@@ -14,7 +15,14 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
   return (
     <div
       className={`${inter.variable} ${mont.variable} ${batang.variable} ${gaegu.variable} theme-dark min-h-full bg-black text-[#fafafa]`}
-      style={{ fontFamily: LANDING_FONT }}
+      style={
+        {
+          fontFamily: LANDING_FONT,
+          // 좌우 여백: 화면 가장자리(gutter)와 세로선으로 나눈 칸의 안쪽(cell). 폰 24px ~ 2560px 화면 104px
+          "--gutter": "clamp(24px, 4.5vw, 104px)",
+          "--cell": "clamp(20px, 2.6vw, 60px)",
+        } as CSSProperties
+      }
     >
       <SmoothScroll />
       <LandingNav />

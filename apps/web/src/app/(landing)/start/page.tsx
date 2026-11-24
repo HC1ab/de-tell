@@ -54,7 +54,7 @@ export default function InputPage() {
   return (
     <main id="main" className="relative min-h-svh overflow-hidden">
       <Silk className="opacity-60" />
-      <div className="relative grid min-h-svh gap-12 px-[max(0.6vw,16px)] pb-[6vh] pt-[clamp(110px,10vw,190px)] lg:grid-cols-[minmax(0,1fr)_clamp(26rem,30vw,46rem)] lg:gap-[4vw]">
+      <div className="relative grid min-h-svh gap-12 px-[var(--gutter)] pb-[6vh] pt-[clamp(110px,10vw,190px)] lg:grid-cols-[minmax(0,1fr)_clamp(26rem,30vw,46rem)] lg:gap-[4vw]">
         <div className="flex flex-col">
           <h1 className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
             AI로 만든 티,
@@ -71,7 +71,7 @@ export default function InputPage() {
           </ul>
         </div>
 
-        <div className="space-y-7 self-center border-l border-white/20 pl-[2.4vw] text-[clamp(14px,0.8vw,19px)]">
+        <div className="space-y-7 self-center border-l border-white/20 pl-[var(--cell)] text-[clamp(14px,0.8vw,19px)]">
         <form onSubmit={submitUrl} noValidate className="space-y-2">
           <label htmlFor="url" className="block text-sm font-medium">
             사이트 주소

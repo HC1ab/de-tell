@@ -78,7 +78,7 @@ export function HowItWorks() {
         <canvas ref={canvas} aria-hidden className="absolute inset-0 size-full" />
 
         {/* 세로로 누운 외곽선 단어. 첫 글자만 코랄로 채운다 */}
-        <div ref={word} aria-hidden className="pointer-events-none absolute right-[8%] top-1/2 hidden -translate-y-1/2 select-none will-change-transform md:block">
+        <div ref={word} aria-hidden className="pointer-events-none absolute right-[calc(var(--gutter)+6vw)] top-1/2 hidden -translate-y-1/2 select-none will-change-transform md:block">
           <span
             key={step.word}
             className="block text-[min(26vh,15rem)] font-light leading-none tracking-tight [writing-mode:vertical-rl] rotate-180 animate-[rise_.7s_ease-out]"
@@ -89,7 +89,7 @@ export function HowItWorks() {
           </span>
         </div>
 
-        <div className="relative mx-auto flex h-full max-w-6xl flex-col justify-center px-6">
+        <div className="relative flex h-full flex-col justify-center px-[var(--gutter)]">
           <div key={at} className="max-w-[48vw]">
             <p className="overflow-hidden text-sm text-[#fafafa]/55">
               <span className="block animate-[rise_.6s_ease-out]">{String(at + 1).padStart(2, "0")}</span>
@@ -100,7 +100,7 @@ export function HowItWorks() {
             <p className="mt-6 max-w-md text-base leading-relaxed text-[#fafafa]/55 animate-[fade_.9s_ease-out]">{step.text}</p>
           </div>
 
-          <div className="absolute bottom-8 left-6 flex gap-3">
+          <div className="absolute bottom-[6vh] left-[var(--gutter)] flex gap-3">
             <button
               type="button"
               onClick={() => go(at - 1)}
@@ -126,12 +126,12 @@ export function HowItWorks() {
           </div>
         </div>
 
-        <p className="absolute right-6 top-8 text-xs tabular-nums text-[#fafafa]/55 md:top-1/2 md:-translate-y-1/2" aria-live="polite">
+        <p className="absolute right-[var(--gutter)] top-8 text-xs tabular-nums text-[#fafafa]/55 md:top-1/2 md:-translate-y-1/2" aria-live="polite">
           <span className="text-[#fafafa]">{String(at + 1).padStart(2, "0")}</span> / {String(STEPS.length).padStart(2, "0")}
         </p>
         <Link
           href="/start"
-          className="absolute bottom-8 right-6 text-xs tracking-widest text-[#fafafa]/70 [writing-mode:vertical-rl] hover:text-[#fafafa]"
+          className="absolute bottom-[6vh] right-[var(--gutter)] text-xs tracking-widest text-[#fafafa]/70 [writing-mode:vertical-rl] hover:text-[#fafafa]"
         >
           내 사이트 진단하기
         </Link>

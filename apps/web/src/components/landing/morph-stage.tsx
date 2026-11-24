@@ -173,7 +173,7 @@ function AfterSite({ bright, tone }: { bright: () => number; tone: "light" | "da
       }
     >
       <Silk bright={bright} invert={light} />
-      <div className="relative flex h-full flex-col px-[max(0.6vw,16px)] pb-[2.4vh] pt-[2vh]">
+      <div className="relative flex h-full flex-col px-[var(--gutter)] pb-[2.4vh] pt-[2vh]">
         {/* 메뉴 자리: 진짜 메뉴(LandingNav)가 이 위치에 겹쳐 보인다 */}
         <div aria-hidden className="h-[clamp(84px,7.5vw,150px)]" />
 
@@ -206,7 +206,7 @@ function AfterSite({ bright, tone }: { bright: () => number; tone: "light" | "da
             <span className="text-[clamp(12px,0.7vw,17px)] text-[var(--mute)]">{DEMO}</span>
           </div>
           {CARDS.map((c, i) => (
-            <div key={c.title} className={`flex-col border-l border-[var(--rule)] px-[2.4vw] pb-[2vh] pt-[2.5vh] ${i === 0 ? "flex" : "hidden sm:flex"}`}>
+            <div key={c.title} className={`flex-col border-l border-[var(--rule)] px-[var(--cell)] pb-[2vh] pt-[2.5vh] ${i === 0 ? "flex" : "hidden sm:flex"}`}>
               <span className="text-[clamp(14px,1vw,22px)] opacity-60 grayscale">{c.icon}</span>
               <p
                 className={`mt-[1.2vh] text-[clamp(1.6rem,2.64vw,4.4rem)] leading-none tracking-[-0.045em] ${i === 0 ? "" : "text-[var(--mute)]"}`}
