@@ -31,3 +31,11 @@ test("abort하면 폴링을 멈춘다", async () => {
   setTimeout(() => ctrl.abort(), 300);
   await assert.rejects(pollJob(job.url, { intervalMs: 200, signal: ctrl.signal }), { name: "AbortError" });
 });
+
+test("zip 업로드: 성공하면 수집 작업, 서버가 거부하면 ApiError", async () => {
+  const zip = (name: string) => new File([new Uint8Array([80, 75, 3, 4])], name, { type: "application/zip" });
+  const { project, job } = await api.uploadProject(zip("site.zip"));
+  assert.equal(project.source_type, "zip");
+  assert.match(job.url, /^\/api\/jobs\//);
+  await assert.rejects(api.uploadProject(zip("nohtml.zip")), (e) => e instanceof ApiError && e.code === "NO_HTML");
+});

@@ -13,7 +13,7 @@ npm run dev          # 실제 API로. 루트에서 docker compose up -d --build 
 
 - Windows(cmd·PowerShell)에서는 `dev:mock` 대신 `apps/web/.env.local`에 `NEXT_PUBLIC_MOCK=1`을 넣고 `npm run dev`
 - 브라우저는 `/api/...`만 부르고 Next가 API 서버(`API_ORIGIN`, 기본 `http://localhost:8000`)로 넘깁니다. 서버가 주는 상대 주소(`job.url`, 스냅샷 파일)를 그대로 쓸 수 있습니다
-- 목업에서 URL에 `fail`을 넣으면 수집이 실패합니다 (오류·'HTML 업로드' 안내 확인용)
+- 목업에서 URL에 `fail`을 넣으면 수집이 실패하고 (오류·'HTML 업로드' 안내 확인용), zip 이름에 `nohtml`을 넣으면 업로드가 거부됩니다
 
 검사 (CI와 같음):
 
