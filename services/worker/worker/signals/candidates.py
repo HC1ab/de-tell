@@ -1,6 +1,7 @@
-"""후보 신호 C01~C06 (점수에 넣지 않음).
+"""후보 신호 C01~C08 (점수에 넣지 않음).
 
-unslop(https://github.com/heydamir/unslop, CC BY 4.0, Damir Sokolovsky) 체크리스트 중 계산된 스타일로 판정할 수 있는 것.
+C01~C06: unslop(https://github.com/heydamir/unslop, CC BY 4.0, Damir Sokolovsky) 체크리스트 중 계산된 스타일로 판정할 수 있는 것.
+C07~C08: 11/24 빌더별 조사(Gamma·Replit 추가 후 Gamma 사이트를 거의 못 잡던 문제)에서 찾은 것.
 diagnose()의 점수·패턴 개수에는 들어가지 않고, eval/signal_eval.py가 AI·디자이너 출현율을 함께 잰다.
 라벨로 효과가 확인되면 #47에서 정식 신호(배점 포함)로 올릴지 정한다. 설정은 config/signals.yaml의 candidates 절.
 
@@ -16,7 +17,7 @@ from worker.collector.schema import StyleNode, StyleTree
 from worker.contracts.diagnosis import SignalResult
 from worker.signals.base import CheckContext, load_config
 from worker.utils.color import is_chromatic, is_visible, to_oklch
-from worker.utils.css import px, radius
+from worker.utils.css import font_families, px, radius
 
 CANDIDATES: dict[str, Callable[[CheckContext], SignalResult]] = {}
 _BLUR = re.compile(r"blur\((\d+(?:\.\d+)?)px\)")
@@ -183,4 +184,59 @@ def off_grid_spacing(ctx: CheckContext) -> SignalResult:
         strength=off / total,
         selectors=sel[:50],
         note=f"간격 값 {total}개 중 {off}개가 {p['grid_px']}px 격자 밖",
+    )
+
+
+_HANGUL = re.compile(r"[가-힣]")
+
+
+@candidate("C07")
+def no_korean_webfont(ctx: CheckContext) -> SignalResult:
+    """한글 문구의 글꼴 목록에 한글 글꼴이 하나도 없으면 OS 기본 글꼴(애플 SD 산돌고딕·맑은 고딕)로 보인다.
+
+    Gamma 테마 글꼴(PP Mori, Crimson Pro 등)처럼 라틴 전용 글꼴만 지정한 사이트에서 흔하다.
+    """
+    p = ctx.params
+    names = [k.lower() for k in p["korean_fonts"]]
+    texts = [n for n in ctx.nodes() if n.text and _HANGUL.search(n.text)]
+    if len(texts) < p["min_nodes"]:
+        return SignalResult(strength=0)
+    bare = [
+        n
+        for n in texts
+        if not any(k in f.lower() for f in font_families(n.styles.get("font-family", "")) for k in names)
+    ]
+    if not bare:
+        return SignalResult(strength=0)
+    return SignalResult(
+        strength=len(bare) / len(texts),
+        selectors=[n.selector for n in bare[:50]],
+        note=f"한글 문구 {len(texts)}개 중 {len(bare)}개가 한글 웹폰트 없이 기본 글꼴",
+    )
+
+
+@candidate("C08")
+def slide_stack(ctx: CheckContext) -> SignalResult:
+    """섹션마다 화면 가운데 같은 폭의 둥근 패널(배경색 있음)로 쌓인 슬라이드형 배치 (Gamma 카드 레이아웃)."""
+    p = ctx.params
+    vw = ctx.viewport.width
+    seen: set[tuple[int, int]] = set()
+    panels = []
+    for n in ctx.nodes():
+        if n.bbox.h < p["min_h"] or not (p["width_min"] * vw <= n.bbox.w <= p["width_max"] * vw):
+            continue
+        if abs(n.bbox.x + n.bbox.w / 2 - vw / 2) > p["center_tol"] * vw or (radius(n) or 0) < p["min_radius"]:
+            continue
+        if not is_visible(n.styles.get("background-color", "transparent")):
+            continue
+        key = (round(n.bbox.y), round(n.bbox.h))  # 같은 자리에 겹친 래퍼는 하나로
+        if key not in seen:
+            seen.add(key)
+            panels.append(n)
+    if len(panels) < p["min_panels"]:
+        return SignalResult(strength=0)
+    return SignalResult(
+        strength=1,
+        selectors=[n.selector for n in panels],
+        note=f"가운데 둥근 섹션 패널 {len(panels)}개가 쌓임",
     )

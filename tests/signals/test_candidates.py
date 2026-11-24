@@ -91,3 +91,40 @@ def test_c06_off_grid(run_c):
 
 def test_c06_on_grid(run_c):
     assert run_c("C06", '<div style="padding:16px 24px;margin:8px 0">a</div>').strength == 0
+
+
+def _ko(font, n=5):
+    return "".join(f'<p style="font-family:{font}">한글 문구 {i}번입니다</p>' for i in range(n))
+
+
+def test_c07_latin_only_font(run_c):
+    r = run_c("C07", _ko("'PP Mori', 'Crimson Pro', serif"))
+    assert r.strength == 1 and len(r.selectors) == 5
+
+
+def test_c07_korean_font_in_stack(run_c):
+    assert run_c("C07", _ko("Inter, Pretendard, sans-serif")).strength == 0
+    assert run_c("C07", _ko("'Noto Sans KR', sans-serif")).strength == 0
+
+
+def test_c07_too_little_korean(run_c):
+    assert run_c("C07", _ko("Inter", n=3)).strength == 0
+
+
+PANEL = (
+    '<div style="width:1160px;margin:24px auto;height:400px;border-radius:24px;background:#f6ebd4">섹션</div>'
+)
+
+
+def test_c08_slide_stack(run_c):
+    r = run_c("C08", PANEL * 3)
+    assert r.strength == 1 and len(r.selectors) == 3
+
+
+def test_c08_full_bleed_sections(run_c):
+    full = '<section style="height:400px;background:#f6ebd4">섹션</section>'
+    assert run_c("C08", full * 4).strength == 0
+
+
+def test_c08_two_panels_not_enough(run_c):
+    assert run_c("C08", PANEL * 2).strength == 0
