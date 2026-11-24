@@ -570,3 +570,37 @@ def test_clock_over_at_exact_deadline(monkeypatch):
     """Windows monotonic 해상도(15.6ms)에서 제한 0이면 같은 시각이 나온다 → 넘은 것으로 본다."""
     monkeypatch.setattr(pipeline.time, "monotonic", lambda: 100.0)
     assert pipeline._Clock(0).over
+
+
+def test_redrawn_variant_gets_its_own_diagnosis_after(stages, monkeypatch):
+    """#102 이후: 다시 뽑은 안은 새 진단, 다시 뽑지 않은 안은 직전 진단을 그대로 (수정 후 점수 #92-5)."""
+    from worker.guards.regate import DIAGNOSIS_KEY
+
+    calls = iter(range(1, 100))
+
+    def regate(patched, selection):
+        n = float(next(calls))  # 렌더·판정한 순서대로 1, 2, 3, ...
+        d = Diagnosis(
+            total_score=n, removable_score=0, pattern_count=0, pattern_level=PatternLevel.LOW, signals=[]
+        )
+        return GuardResult(
+            kind=GuardKind.REGATE, passed=True, details={DIAGNOSIS_KEY: d.model_dump(mode="json")}
+        )
+
+    verdicts = iter([False, True])
+    monkeypatch.setattr(pipeline, "regate", regate)
+    monkeypatch.setattr(
+        pipeline,
+        "check_diversity",
+        lambda vectors, color_fixed, **kw: (
+            ok := next(verdicts),
+            GuardResult(
+                kind=GuardKind.DIVERSITY,
+                passed=ok,
+                retry_axes=[] if ok else ["radius"],
+                details={} if ok else {"retry_variant": 2},
+            ),
+        )[1],
+    )
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
+    assert [v.diagnosis_after.total_score for v in r.variants] == [1, 2, 4]
