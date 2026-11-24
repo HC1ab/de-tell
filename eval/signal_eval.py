@@ -172,7 +172,8 @@ def _fmt(x: float | None) -> str:
 
 
 def score(min_strength: float) -> str:
-    preds = {r["site_id"]: r for r in _read(PRED) if not r["error"]}
+    current = {s["id"] for s in _sites()}  # 예비로 내린 사이트의 예전 예측은 뺀다
+    preds = {r["site_id"]: r for r in _read(PRED) if not r["error"] and r["site_id"] in current}
     labels, pairs = _labels()
     ids = sorted(preds)  # 집단(AI·디자이너)만 쓰는 지표는 라벨 없이도 낸다
     labeled = [i for i in ids if i in labels]

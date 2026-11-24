@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from signal_eval import PRED, ROOT, SIGNALS, _read, best_threshold, f1  # noqa: E402
+from signal_eval import PRED, ROOT, SIGNALS, _read, _sites, best_threshold, f1  # noqa: E402
 
 GRADE_RANGE = {"P0": (8, 10), "P1": (4, 6), "P2": (3, 3)}
 FULL_GAP = 0.5  # 출현율 차이 50%p면 범위 최댓값
@@ -154,7 +154,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--promote", nargs="*", default=[], help="승격해 볼 후보. 예: C04=P1 C05=P2")
     a = ap.parse_args()
-    rows = [r for r in _read(PRED) if not r["error"]]
+    current = {s["id"] for s in _sites()}
+    rows = [r for r in _read(PRED) if not r["error"] and r["site_id"] in current]
     cfg = load_cfg()
     print(report(rows, cfg))
     if a.promote:
