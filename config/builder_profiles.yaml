@@ -1,0 +1,59 @@
+_note: eval/builder_thresholds.py --write 로 생성. 손으로 고치지 않는다. 아직 diagnose()에 연결하지 않음
+method:
+  min_gap: 0.2
+  min_strength: 0.1
+  folds: 5
+builders:
+  gamma:
+    users: 1억+ (2026-10)
+    n: 9
+    threshold: 26.17
+    profile:
+    - S12
+    - S15
+    - C01
+    - C07
+    - C08
+    cv_f1: 0.8
+    designer_fpr: 0.11
+  replit:
+    users: 5천만+ (2026-03)
+    n: 8
+    threshold: 15.65
+    profile:
+    - S15
+    - S17
+    - C04
+    cv_f1: 0.76
+    designer_fpr: 0.18
+  lovable:
+    users: 약 800만 (2025-11)
+    n: 26
+    threshold: 13.77
+    profile:
+    - S01
+    - S02
+    - S03
+    - S09
+    - S15
+    - C01
+    - C04
+    - C05
+    - C07
+    cv_f1: 0.86
+    designer_fpr: 0.21
+unified:
+  config: 데이터로 고른 프로필
+  threshold: 10.69
+  profile:
+  - S01
+  - S02
+  - S03
+  - S09
+  - S15
+  - C01
+  - C04
+  - C05
+  - C07
+  cv_f1: 0.87
+  designer_fpr: 0.25

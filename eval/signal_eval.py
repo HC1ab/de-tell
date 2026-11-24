@@ -95,8 +95,8 @@ def _read(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def _sites() -> list[dict]:
-    return [r for r in _read(SITES) if r["reserve"] == "0"]
+def _sites(include_reserve: bool = False) -> list[dict]:
+    return [r for r in _read(SITES) if include_reserve or r["reserve"] == "0"]
 
 
 def _korean_default_font(tree) -> int:
@@ -107,7 +107,7 @@ def _korean_default_font(tree) -> int:
     return int(bool(fams) and fams <= KOREAN_DEFAULT_FONTS)
 
 
-def predict(only: list[str]) -> None:
+def predict(only: list[str], include_reserve: bool = False) -> None:
     from worker.collector.snapshot import CollectError, capture_url
     from worker.signals.base import diagnose
     from worker.signals.candidates import run_candidates
@@ -124,7 +124,7 @@ def predict(only: list[str]) -> None:
         *SIGNALS,
         *CANDS,
     ]
-    for site in _sites():
+    for site in _sites(include_reserve):
         if only and site["id"] not in only:
             continue
         row = {"site_id": site["id"], "group": site["group"], "error": ""}
@@ -280,11 +280,14 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("predict")
     p.add_argument("--only", nargs="*", default=[])
+    p.add_argument(
+        "--all", action="store_true", help="예비 사이트도 (빌더별 분석용, eval/builder_thresholds.py)"
+    )
     s = sub.add_parser("score")
     s.add_argument("--min-strength", type=float, default=0.0)
     a = ap.parse_args()
     if a.cmd == "predict":
-        predict(a.only)
+        predict(a.only, a.all)
     else:
         print(score(a.min_strength))
 
