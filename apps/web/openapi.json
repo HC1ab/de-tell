@@ -1,0 +1,2338 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "de-tell API",
+    "description": "오류 응답은 모두 `{\"error\": {\"code\", \"message\", \"hint\"}}` 형식입니다.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Health Api Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Create Project",
+        "description": "URL로 프로젝트를 만들고 수집 작업을 시작한다. 진행 상황은 job.url로 조회.",
+        "operationId": "create_project_api_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/upload": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Upload Project",
+        "description": "zip으로 프로젝트를 만들고 수집 작업을 시작한다 (FR-02). URL 수집이 막힐 때 쓴다.",
+        "operationId": "upload_project_api_projects_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_project_api_projects_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get Project",
+        "operationId": "get_project_api_projects__project_id__get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/snapshots/{snapshot_id}/{kind}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get Snapshot File",
+        "description": "원본 스크린샷·HTML·스타일 트리. 저장소 주소는 브라우저에서 닿지 않으므로 API가 대신 내려 준다.",
+        "operationId": "get_snapshot_file_api_snapshots__snapshot_id___kind__get",
+        "parameters": [
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Snapshot Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "image/png": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{job_id}": {
+      "get": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Get Job",
+        "operationId": "get_job_api_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/presets": {
+      "get": {
+        "tags": [
+          "presets"
+        ],
+        "summary": "List Presets",
+        "description": "프리셋 6종. project_id가 있으면 추천 순서(1순위가 맨 앞)와 이유를 함께 준다.",
+        "operationId": "list_presets_api_presets_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "주면 이 프로젝트 원본으로 추천 순위를 매긴다",
+              "title": "Project Id"
+            },
+            "description": "주면 이 프로젝트 원본으로 추천 순위를 매긴다"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/restyles": {
+      "post": {
+        "tags": [
+          "restyles"
+        ],
+        "summary": "Start Restyle",
+        "description": "잠금·색감·프리셋·참고 디자인 선택으로 3안 생성을 시작한다. 결과는 job 완료 뒤 GET /api/selections/{id}/restyles.",
+        "operationId": "start_restyle_api_projects__project_id__restyles_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Selection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestyleStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/selections/{selection_id}/restyles": {
+      "get": {
+        "tags": [
+          "restyles"
+        ],
+        "summary": "List Restyles",
+        "operationId": "list_restyles_api_selections__selection_id__restyles_get",
+        "parameters": [
+          {
+            "name": "selection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Selection Id"
+            }
+          },
+          {
+            "name": "include_hidden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "보존 검증을 통과하지 못한 안도 포함 (디버깅용)",
+              "default": false,
+              "title": "Include Hidden"
+            },
+            "description": "보존 검증을 통과하지 못한 안도 포함 (디버깅용)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestyleList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restyles/{restyle_id}": {
+      "get": {
+        "tags": [
+          "restyles"
+        ],
+        "summary": "Get Restyle",
+        "operationId": "get_restyle_api_restyles__restyle_id__get",
+        "parameters": [
+          {
+            "name": "restyle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Restyle Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestyleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restyles/{restyle_id}/files/{name}": {
+      "get": {
+        "tags": [
+          "restyles"
+        ],
+        "summary": "Get Restyle File",
+        "description": "CSS 패치와 패치를 적용한 미리보기 스크린샷 (전후 비교 화면용).",
+        "operationId": "get_restyle_file_api_restyles__restyle_id__files__name__get",
+        "parameters": [
+          {
+            "name": "restyle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Restyle Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "image/png": {},
+              "text/css": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restyles/{restyle_id}/export": {
+      "get": {
+        "tags": [
+          "restyles"
+        ],
+        "summary": "Export Restyle",
+        "description": "내보내기 (FR-20): 패치 CSS + 토큰 JSON + 수정 HTML. 결과 파일은 원본과 함께 24시간 뒤 지워진다 (410).",
+        "operationId": "export_restyle_api_restyles__restyle_id__export_get",
+        "parameters": [
+          {
+            "name": "restyle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Restyle Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "패치·토큰·수정 HTML 묶음",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/zip": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/diagnose": {
+      "post": {
+        "tags": [
+          "diagnosis"
+        ],
+        "summary": "Start Diagnosis",
+        "description": "진단 작업을 시작한다. 결과는 작업이 끝난 뒤 GET .../diagnosis로.",
+        "operationId": "start_diagnosis_api_projects__project_id__diagnose_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnoseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRef"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/diagnosis": {
+      "get": {
+        "tags": [
+          "diagnosis"
+        ],
+        "summary": "Get Diagnosis",
+        "description": "가장 최근 진단. 신호마다 점수·근거 선택자·출처·수정 계획 한 줄·대상 요소 수.",
+        "operationId": "get_diagnosis_api_projects__project_id__diagnosis_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosisOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/reference": {
+      "post": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Create Reference",
+        "description": "참고 디자인 URL에서 스타일 DNA를 뽑는 작업을 시작한다. 로그인이 필요한 페이지는 작업에서 거부된다.",
+        "operationId": "create_reference_api_projects__project_id__reference_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferenceCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRef"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/reference/screenshots": {
+      "post": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Create Reference From Screenshots",
+        "description": "스크린샷에서 스타일 DNA를 뽑는 작업을 시작한다. 이미지는 원본과 같이 24시간 뒤 지워진다.",
+        "operationId": "create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRef"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/style-dnas/{dna_id}": {
+      "get": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Get Style Dna",
+        "operationId": "get_style_dna_api_style_dnas__dna_id__get",
+        "parameters": [
+          {
+            "name": "dna_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dna Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleDnaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Update Style Dna",
+        "description": "추출 결과를 고치고(보낸 필드만 바뀜) confirmed=true로 확정한다. 글꼴 후보는 무료 글꼴 풀 안에서만.",
+        "operationId": "update_style_dna_api_style_dnas__dna_id__patch",
+        "parameters": [
+          {
+            "name": "dna_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Dna Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StyleDnaPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleDnaOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "참고 디자인 스크린샷 1~3장 (PNG·JPG)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_create_reference_from_screenshots_api_projects__project_id__reference_screenshots_post"
+      },
+      "Body_upload_project_api_projects_upload_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "HTML·CSS를 담은 zip (20MB까지, index.html 우선)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_project_api_projects_upload_post"
+      },
+      "Cause": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/CauseType"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "Cause"
+      },
+      "CauseType": {
+        "type": "string",
+        "enum": [
+          "signal",
+          "user_choice"
+        ],
+        "title": "CauseType"
+      },
+      "ChangeOut": {
+        "properties": {
+          "cause_type": {
+            "type": "string",
+            "title": "Cause Type",
+            "description": "signal·user_choice"
+          },
+          "cause_id": {
+            "type": "string",
+            "title": "Cause Id",
+            "description": "S01 같은 신호 ID 또는 mood·preset 같은 선택 ID"
+          },
+          "selector": {
+            "type": "string",
+            "title": "Selector"
+          },
+          "property": {
+            "type": "string",
+            "title": "Property"
+          },
+          "before": {
+            "type": "string",
+            "title": "Before"
+          },
+          "after": {
+            "type": "string",
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cause_type",
+          "cause_id",
+          "selector",
+          "property",
+          "before",
+          "after"
+        ],
+        "title": "ChangeOut"
+      },
+      "Density": {
+        "type": "string",
+        "enum": [
+          "tight",
+          "normal",
+          "loose"
+        ],
+        "title": "Density"
+      },
+      "DiagnoseRequest": {
+        "properties": {
+          "locked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Locked",
+            "description": "잠근 요소 선택자. 이 요소와 하위는 판정에서 뺀다"
+          }
+        },
+        "type": "object",
+        "title": "DiagnoseRequest"
+      },
+      "DiagnosisOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Snapshot Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "total_score": {
+            "type": "number",
+            "title": "Total Score",
+            "description": "0~100"
+          },
+          "removable_score": {
+            "type": "number",
+            "title": "Removable Score",
+            "description": "스타일 수정으로 없앨 수 있는 점수"
+          },
+          "pattern_count": {
+            "type": "integer",
+            "title": "Pattern Count"
+          },
+          "pattern_level": {
+            "$ref": "#/components/schemas/PatternLevel"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/SignalOut"
+            },
+            "type": "array",
+            "title": "Signals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "snapshot_id",
+          "created_at",
+          "total_score",
+          "removable_score",
+          "pattern_count",
+          "pattern_level",
+          "signals"
+        ],
+        "title": "DiagnosisOut"
+      },
+      "DnaSource": {
+        "type": "string",
+        "enum": [
+          "url",
+          "screenshot"
+        ],
+        "title": "DnaSource"
+      },
+      "ErrorOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorOut"
+      },
+      "FixGroup": {
+        "type": "string",
+        "enum": [
+          "removable",
+          "mitigate",
+          "suggest"
+        ],
+        "title": "FixGroup",
+        "description": "수정으로 줄일 수 있는 정도 (6.1절 '수정 묶음')."
+      },
+      "FontClass": {
+        "type": "string",
+        "enum": [
+          "serif",
+          "sans",
+          "display",
+          "handwriting"
+        ],
+        "title": "FontClass"
+      },
+      "Grade": {
+        "type": "string",
+        "enum": [
+          "P0",
+          "P1",
+          "P2"
+        ],
+        "title": "Grade"
+      },
+      "GuardOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "passed",
+          "attempts"
+        ],
+        "title": "GuardOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "JobOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "queue": {
+            "type": "string",
+            "title": "Queue"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "queued·started·finished·failed·deferred·scheduled·canceled·stopped"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Progress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result",
+            "description": "finished일 때 작업 결과"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "failed일 때 사용자에게 보여 줄 오류"
+          },
+          "enqueued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enqueued At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "queue",
+          "status"
+        ],
+        "title": "JobOut"
+      },
+      "JobRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "상태 조회 주소"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "url"
+        ],
+        "title": "JobRef"
+      },
+      "Locks": {
+        "properties": {
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Colors",
+            "description": "잠근 색 (#rrggbb). 3안 모두 값 고정"
+          },
+          "selectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Selectors",
+            "description": "잠근 요소·섹션 선택자. 패치·신호에서 제외"
+          }
+        },
+        "type": "object",
+        "title": "Locks"
+      },
+      "Mood": {
+        "type": "string",
+        "enum": [
+          "warm",
+          "calm",
+          "vivid",
+          "mono",
+          "pastel",
+          "natural"
+        ],
+        "title": "Mood"
+      },
+      "PaletteColor": {
+        "properties": {
+          "hex": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Hex"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "primary·accent·background·surface·text 등 추정 역할"
+          },
+          "area": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Area",
+            "description": "면적 비율"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "hex",
+          "role",
+          "area"
+        ],
+        "title": "PaletteColor"
+      },
+      "PatternLevel": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "title": "PatternLevel"
+      },
+      "Preset": {
+        "type": "string",
+        "enum": [
+          "editorial",
+          "local_shop",
+          "tech_minimal",
+          "retro_poster",
+          "brutalism",
+          "handmade"
+        ],
+        "title": "Preset"
+      },
+      "PresetOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "ranges": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Ranges",
+            "description": "스타일 벡터 축별 허용 범위 (accent_hue·temperature·font_class·radius·shadow·density)"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank",
+            "description": "추천 순위 (project_id를 줬을 때)"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "description": "추천 이유"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "ranges"
+        ],
+        "title": "PresetOut",
+        "description": "프리셋 하나. 범위 값의 뜻은 config/presets.yaml 머리말."
+      },
+      "PresetsOut": {
+        "properties": {
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/PresetOut"
+            },
+            "type": "array",
+            "title": "Presets"
+          },
+          "recommended": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended",
+            "description": "프리셋을 고르지 않았을 때 쓸 1순위 (FR-09)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "presets"
+        ],
+        "title": "PresetsOut"
+      },
+      "Progress": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "percent": {
+            "type": "integer",
+            "title": "Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "percent"
+        ],
+        "title": "Progress"
+      },
+      "ProjectCreate": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "수집할 공개 URL (http·https)",
+            "examples": [
+              "https://example.com"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "ProjectCreate"
+      },
+      "ProjectCreated": {
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/ProjectOut"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobRef"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry",
+            "description": "zip 업로드일 때 진입 HTML 경로"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "job"
+        ],
+        "title": "ProjectCreated"
+      },
+      "ProjectOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "source_type": {
+            "type": "string",
+            "title": "Source Type"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "snapshots": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotOut"
+            },
+            "type": "array",
+            "title": "Snapshots"
+          },
+          "originals_expired": {
+            "type": "boolean",
+            "title": "Originals Expired",
+            "description": "24시간이 지나 원본이 지워졌으면 True. 다시 수집해야 한다",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source_type",
+          "source_url",
+          "created_at"
+        ],
+        "title": "ProjectOut"
+      },
+      "RadiusGrade": {
+        "type": "integer",
+        "enum": [
+          0,
+          1,
+          2
+        ],
+        "title": "RadiusGrade"
+      },
+      "RefAttr": {
+        "type": "string",
+        "enum": [
+          "color",
+          "font",
+          "shape"
+        ],
+        "title": "RefAttr"
+      },
+      "ReferenceCreate": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "참고 디자인 공개 URL (로그인이 필요한 페이지는 거부)",
+            "examples": [
+              "https://example.com"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "ReferenceCreate"
+      },
+      "RestyleFiles": {
+        "properties": {
+          "patch": {
+            "type": "string",
+            "title": "Patch"
+          },
+          "desktop": {
+            "type": "string",
+            "title": "Desktop"
+          },
+          "mobile": {
+            "type": "string",
+            "title": "Mobile"
+          }
+        },
+        "type": "object",
+        "required": [
+          "patch",
+          "desktop",
+          "mobile"
+        ],
+        "title": "RestyleFiles"
+      },
+      "RestyleList": {
+        "properties": {
+          "selection_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Selection Id"
+          },
+          "restyles": {
+            "items": {
+              "$ref": "#/components/schemas/RestyleOut"
+            },
+            "type": "array",
+            "title": "Restyles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "selection_id",
+          "restyles"
+        ],
+        "title": "RestyleList"
+      },
+      "RestyleOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "selection_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Selection Id"
+          },
+          "variant": {
+            "type": "integer",
+            "title": "Variant"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "conservative·balanced·bold (보수적·균형·과감)"
+          },
+          "visible": {
+            "type": "boolean",
+            "title": "Visible",
+            "description": "보존 검증을 통과했는가. False면 화면에 보여 주지 않는다"
+          },
+          "token_plan": {
+            "$ref": "#/components/schemas/Variant"
+          },
+          "style_vector": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StyleVector"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guards": {
+            "items": {
+              "$ref": "#/components/schemas/GuardOut"
+            },
+            "type": "array",
+            "title": "Guards"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "files": {
+            "$ref": "#/components/schemas/RestyleFiles"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "selection_id",
+          "variant",
+          "label",
+          "visible",
+          "token_plan",
+          "style_vector",
+          "guards",
+          "changes",
+          "files",
+          "prompt_version",
+          "model_version"
+        ],
+        "title": "RestyleOut"
+      },
+      "RestyleStarted": {
+        "properties": {
+          "selection_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Selection Id"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobRef"
+          }
+        },
+        "type": "object",
+        "required": [
+          "selection_id",
+          "job"
+        ],
+        "title": "RestyleStarted"
+      },
+      "Selection": {
+        "properties": {
+          "locks": {
+            "$ref": "#/components/schemas/Locks"
+          },
+          "mood": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mood"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "main_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Main Color",
+            "description": "메인 색 직접 입력 (#rrggbb)"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Preset"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None이면 추천 1순위 프리셋 사용 (FR-09)"
+          },
+          "reference_dna_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Dna Id"
+          },
+          "reference_attrs": {
+            "items": {
+              "$ref": "#/components/schemas/RefAttr"
+            },
+            "type": "array",
+            "title": "Reference Attrs"
+          },
+          "reference_strength": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Strength",
+            "description": "30·60·90"
+          },
+          "strength": {
+            "$ref": "#/components/schemas/Strength",
+            "default": "medium"
+          }
+        },
+        "type": "object",
+        "title": "Selection"
+      },
+      "ShadowGrade": {
+        "type": "integer",
+        "enum": [
+          0,
+          1,
+          2
+        ],
+        "title": "ShadowGrade"
+      },
+      "SignalOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "area": {
+            "type": "string",
+            "title": "Area"
+          },
+          "grade": {
+            "$ref": "#/components/schemas/Grade"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight"
+          },
+          "group": {
+            "$ref": "#/components/schemas/FixGroup"
+          },
+          "strength": {
+            "type": "number",
+            "title": "Strength"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "description": "weight × strength"
+          },
+          "selectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Selectors"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "근거 출처 (6.1절 표의 '근거')",
+            "default": ""
+          },
+          "implemented": {
+            "type": "boolean",
+            "title": "Implemented",
+            "description": "검사기가 아직 없으면 False (점수 0으로 계산)",
+            "default": true
+          },
+          "fix": {
+            "type": "string",
+            "title": "Fix",
+            "description": "고칠 방법 한 줄 (FR-05)"
+          },
+          "target_count": {
+            "type": "integer",
+            "title": "Target Count",
+            "description": "대상 요소 수 = 근거 선택자 수"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "area",
+          "grade",
+          "weight",
+          "group",
+          "strength",
+          "score",
+          "fix",
+          "target_count"
+        ],
+        "title": "SignalOut"
+      },
+      "SnapshotFiles": {
+        "properties": {
+          "screenshot": {
+            "type": "string",
+            "title": "Screenshot"
+          },
+          "dom": {
+            "type": "string",
+            "title": "Dom"
+          },
+          "styles": {
+            "type": "string",
+            "title": "Styles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "screenshot",
+          "dom",
+          "styles"
+        ],
+        "title": "SnapshotFiles"
+      },
+      "SnapshotOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "viewport": {
+            "type": "string",
+            "title": "Viewport"
+          },
+          "final_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Url"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "files": {
+            "$ref": "#/components/schemas/SnapshotFiles",
+            "description": "원본 파일 주소 (24시간 뒤 410)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "viewport",
+          "final_url",
+          "http_status",
+          "created_at",
+          "expires_at",
+          "files"
+        ],
+        "title": "SnapshotOut"
+      },
+      "Strength": {
+        "type": "string",
+        "enum": [
+          "light",
+          "medium",
+          "strong"
+        ],
+        "title": "Strength",
+        "description": "수정 강도 (7절). MVP는 MEDIUM 고정."
+      },
+      "StyleDna": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/DnaSource"
+          },
+          "palette": {
+            "items": {
+              "$ref": "#/components/schemas/PaletteColor"
+            },
+            "type": "array",
+            "title": "Palette"
+          },
+          "font_class": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FontClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "font_candidates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Font Candidates",
+            "description": "비슷한 무료 글꼴 후보"
+          },
+          "radius": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RadiusGrade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shadow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShadowGrade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "density": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Density"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MVP는 표시만, 반영은 v1"
+          },
+          "confirmed_by_user": {
+            "type": "boolean",
+            "title": "Confirmed By User",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "palette"
+        ],
+        "title": "StyleDna"
+      },
+      "StyleDnaOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "source_type": {
+            "type": "string",
+            "title": "Source Type",
+            "description": "url · screenshot"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "dna": {
+            "$ref": "#/components/schemas/StyleDna"
+          },
+          "confirmed_by_user": {
+            "type": "boolean",
+            "title": "Confirmed By User"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "source_type",
+          "source_url",
+          "dna",
+          "confirmed_by_user"
+        ],
+        "title": "StyleDnaOut"
+      },
+      "StyleDnaPatch": {
+        "properties": {
+          "palette": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PaletteColor"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Palette"
+          },
+          "font_class": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FontClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "font_candidates": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Font Candidates",
+            "description": "config/fonts.yaml 무료 글꼴 풀 안에서만"
+          },
+          "radius": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RadiusGrade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shadow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShadowGrade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "density": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Density"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed",
+            "description": "true면 사용자가 확인·확정한 것으로 기록"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "StyleDnaPatch",
+        "description": "보낸 필드만 바뀐다. 배치·로고·이미지·문구 같은 필드는 받지 않는다 (FR-10)."
+      },
+      "StyleVector": {
+        "properties": {
+          "accent_hue": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Accent Hue",
+            "description": "강조색 OKLCH h"
+          },
+          "temperature": {
+            "$ref": "#/components/schemas/Temperature"
+          },
+          "font_class": {
+            "$ref": "#/components/schemas/FontClass"
+          },
+          "radius": {
+            "$ref": "#/components/schemas/RadiusGrade"
+          },
+          "shadow": {
+            "$ref": "#/components/schemas/ShadowGrade"
+          },
+          "density": {
+            "$ref": "#/components/schemas/Density"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accent_hue",
+          "temperature",
+          "font_class",
+          "radius",
+          "shadow",
+          "density"
+        ],
+        "title": "StyleVector"
+      },
+      "Temperature": {
+        "type": "string",
+        "enum": [
+          "warm",
+          "neutral",
+          "cool"
+        ],
+        "title": "Temperature"
+      },
+      "TokenRole": {
+        "type": "string",
+        "enum": [
+          "color.primary",
+          "color.accent",
+          "color.background",
+          "color.surface",
+          "color.text",
+          "color.text-muted",
+          "color.border",
+          "font.heading",
+          "font.body",
+          "radius.card",
+          "radius.button",
+          "shadow.card"
+        ],
+        "title": "TokenRole",
+        "description": "역할 토큰 이름. 필요하면 추가하되 planner 프롬프트 스키마와 함께 바꾼다."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Variant": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "conservative·balanced·bold (보수적·균형·과감)"
+          },
+          "probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "description": "Verbalized Sampling 확률"
+          },
+          "tokens": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/TokenRole"
+            },
+            "type": "object",
+            "title": "Tokens",
+            "description": "바꿀 토큰의 새 값만"
+          },
+          "causes": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Cause"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/TokenRole"
+            },
+            "type": "object",
+            "title": "Causes",
+            "description": "토큰마다 변경 원인. 원인 없는 변경은 버린다"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "probability",
+          "tokens",
+          "causes"
+        ],
+        "title": "Variant",
+        "description": "토큰 계획의 한 안. LLM은 이 모양의 JSON만 낸다 (CSS를 직접 쓰지 않음, 9절)."
+      }
+    }
+  }
+}

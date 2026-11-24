@@ -34,6 +34,24 @@ pip install -e ".[dev]"
 uvicorn api.main:app --reload
 ```
 
+### 프론트 화면 보기
+
+필요한 것: Node.js 20.9 이상
+
+```bash
+git switch main && git pull
+cd apps/web
+npm install        # git pull로 의존성이 바뀌었을 수 있으니 받을 때마다 한 번
+npm run dev:mock   # 백엔드 없이 목업 데이터로 → http://localhost:3000
+```
+
+- 주소: `/` 랜딩, `/start` 진단 시작, `/pricing` 요금제. 목업에서는 `/start`에 아무 공개 URL이나 넣으면 진단 결과 화면까지 이어집니다
+- 실제 백엔드로 보려면: 위의 `docker compose up -d --build`로 백엔드를 띄운 뒤 `npm run dev`. 랜딩과 요금제는 백엔드 없이도 똑같이 보입니다
+- Windows(cmd·PowerShell): `apps/web/.env.local` 파일에 `NEXT_PUBLIC_MOCK=1`을 넣고 `npm run dev`
+- 예전 화면이 보이면: 전에 띄운 결과가 캐시로 남은 경우입니다. 서버를 끄고 `apps/web/.next` 폴더를 지운 뒤 다시 켭니다
+
+자세한 내용은 [apps/web/README.md](apps/web/README.md).
+
 검사와 테스트 (CI와 같음):
 
 ```bash

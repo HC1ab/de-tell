@@ -548,3 +548,76 @@ def test_diagnose_after_originals_purged(client, monkeypatch, db):
     db.flush()
     r = client.post(f"/api/projects/{pid}/diagnose")
     assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"
+
+
+# ───────────────────────── 공유 링크 (#52) ─────────────────────────
+
+
+@pytest.fixture
+def shareable(client, restyle_fakes, monkeypatch):
+    """수집 → 3안 생성까지 끝난 상태. 저장소 복사도 메모리에서."""
+
+    def copy_object(src, dst):
+        client.store[dst] = client.store[src]
+        return dst
+
+    def delete_prefix(prefix):
+        for k in [k for k in client.store if k.startswith(prefix)]:
+            del client.store[k]
+        return 0
+
+    monkeypatch.setattr(storage, "copy_object", copy_object)
+    monkeypatch.setattr(storage, "delete_prefix", delete_prefix)
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    sel = client.post(f"/api/projects/{pid}/restyles", json={}).json()["selection_id"]
+    everything = client.get(f"/api/selections/{sel}/restyles?include_hidden=true").json()["restyles"]
+    return pid, everything
+
+
+def test_share_requires_consent_and_exposes_only_screenshots(client, shareable):
+    pid, restyles = shareable
+    rid = restyles[0]["id"]
+    r = client.post(f"/api/restyles/{rid}/shares", json={"consent": False})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "CONSENT_REQUIRED"
+
+    r = client.post(f"/api/restyles/{rid}/shares", json={"consent": True})
+    assert r.status_code == 201, r.text
+    share = r.json()
+    assert len(share["id"]) >= 22  # 추측할 수 없는 토큰
+    assert set(share["images"]) == {"desktop", "mobile"}
+
+    page = client.get(f"/api/shares/{share['id']}")
+    assert page.status_code == 200 and page.headers["x-robots-tag"].startswith("noindex")
+    body = page.json()
+    # 원본 HTML·주소·프로젝트 ID는 공유 응답에 없다
+    assert "example.com" not in page.text and pid not in page.text
+    assert body["label"] == "conservative"
+    img = client.get(body["images"]["desktop"]["after"])
+    assert img.status_code == 200 and img.headers["content-type"] == "image/png"
+    assert client.get(f"/api/shares/{share['id']}/page.html").status_code == 404  # 정해진 이미지 말고는 없음
+
+
+def test_share_survives_original_purge_but_expires_after_30_days(client, shareable, db):
+    pid, restyles = shareable
+    share = client.post(f"/api/restyles/{restyles[0]['id']}/shares", json={"consent": True}).json()
+
+    # 원본·결과가 24시간 뒤 지워져도 공유 스크린샷은 shared/에 남는다
+    db.get(m.Project, uuid.UUID(pid)).originals_purged_at = datetime.now(UTC)
+    for k in [k for k in client.store if k.startswith(("originals/", "results/"))]:
+        del client.store[k]
+    db.flush()
+    assert client.get(share["images"]["desktop"]["before"]).status_code == 200
+    # 원본이 지워진 뒤에는 새 공유를 만들 수 없다
+    assert client.post(f"/api/restyles/{restyles[1]['id']}/shares", json={"consent": True}).status_code == 410
+
+    db.get(m.Share, share["id"]).expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    db.flush()
+    r = client.get(f"/api/shares/{share['id']}")
+    assert r.status_code == 410 and r.json()["error"]["code"] == "EXPIRED"
+
+
+def test_hidden_variant_cannot_be_shared(client, shareable):
+    _, restyles = shareable
+    hidden = next(r for r in restyles if not r["visible"])  # 보존 검증 실패 안
+    assert client.post(f"/api/restyles/{hidden['id']}/shares", json={"consent": True}).status_code == 404
+    assert client.get("/api/shares/nope").status_code == 404

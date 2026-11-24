@@ -1,0 +1,160 @@
+{
+ "schema_version": 1,
+ "page": {
+  "url": "https://example.com/",
+  "final_url": "https://example.com/",
+  "title": "목업",
+  "lang": "ko",
+  "viewport": {
+   "name": "mobile",
+   "width": 390,
+   "height": 844,
+   "is_mobile": true
+  },
+  "doc_width": 390,
+  "doc_height": 1600,
+  "root_vars": {},
+  "fonts": [
+   {
+    "family": "Inter",
+    "weight": "400",
+    "style": "normal"
+   }
+  ],
+  "stylesheets": []
+ },
+ "nodes": [
+  {
+   "id": 0,
+   "selector": "html",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 1600
+   },
+   "visible": true
+  },
+  {
+   "id": 1,
+   "selector": "html > body",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 1600
+   },
+   "visible": true
+  },
+  {
+   "id": 2,
+   "selector": "html > body > header",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 64
+   },
+   "visible": true
+  },
+  {
+   "id": 3,
+   "selector": "html > body > header > a",
+   "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   },
+   "visible": false
+  },
+  {
+   "id": 4,
+   "selector": "html > body > section:nth-of-type(1)",
+   "bbox": {
+    "x": 0,
+    "y": 64,
+    "w": 390,
+    "h": 560
+   },
+   "visible": true
+  },
+  {
+   "id": 5,
+   "selector": "html > body > section:nth-of-type(1) > h1",
+   "bbox": {
+    "x": 32,
+    "y": 220,
+    "w": 326,
+    "h": 96
+   },
+   "visible": true
+  },
+  {
+   "id": 6,
+   "selector": "html > body > section:nth-of-type(1) > p",
+   "bbox": {
+    "x": 48,
+    "y": 340,
+    "w": 294,
+    "h": 20
+   },
+   "visible": true
+  },
+  {
+   "id": 7,
+   "selector": "html > body > section:nth-of-type(1) > a",
+   "bbox": {
+    "x": 95,
+    "y": 400,
+    "w": 200,
+    "h": 52
+   },
+   "visible": true
+  },
+  {
+   "id": 8,
+   "selector": "html > body > section:nth-of-type(2)",
+   "bbox": {
+    "x": 0,
+    "y": 650,
+    "w": 390,
+    "h": 830
+   },
+   "visible": true
+  },
+  {
+   "id": 9,
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(1)",
+   "bbox": {
+    "x": 24,
+    "y": 680,
+    "w": 342,
+    "h": 240
+   },
+   "visible": true
+  },
+  {
+   "id": 10,
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(2)",
+   "bbox": {
+    "x": 24,
+    "y": 950,
+    "w": 342,
+    "h": 240
+   },
+   "visible": true
+  },
+  {
+   "id": 11,
+   "selector": "html > body > section:nth-of-type(2) > div:nth-of-type(3)",
+   "bbox": {
+    "x": 24,
+    "y": 1220,
+    "w": 342,
+    "h": 240
+   },
+   "visible": true
+  }
+ ]
+}
