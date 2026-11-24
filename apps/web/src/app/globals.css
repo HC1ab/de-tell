@@ -13,6 +13,16 @@
   --font-sans: var(--font-plex), system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
+/* 랜딩 톤(검은 바탕) 아래에서는 서비스 부품(Button·FileDrop·ErrorBox·JobProgress)이 같은 이름의 색을 검정 톤으로 쓴다 */
+.theme-dark {
+  --color-ink: #fafafa;
+  --color-paper: #000000;
+  --color-surface: #0d0d0e;
+  --color-muted: #1c1c1e;
+  --color-line: rgba(255, 255, 255, 0.2);
+  --color-danger: #ff8a80;
+}
+
 body {
   background: var(--color-paper);
   color: var(--color-ink);
@@ -24,11 +34,24 @@ body {
   outline-offset: 2px;
 }
 
+/* 랜딩의 글자 등장: 아래에서 올라오고(rise), 흐려졌다 나타난다(fade). 사용자가 넘긴 장에서만 쓴다 */
+@keyframes rise {
+  from {
+    transform: translateY(105%);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0s !important;
+    animation-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }
