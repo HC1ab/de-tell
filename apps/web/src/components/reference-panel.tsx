@@ -19,7 +19,7 @@ import {
 } from "@/lib/reference.ts";
 import { useJob } from "@/lib/use-job.ts";
 import { FileDrop } from "./file-drop";
-import { Button, ErrorBox, JobProgress } from "./ui";
+import { Button, ErrorBox, inputClass, JobProgress, Tag } from "./ui";
 
 /** 3안 생성(#33)에 넘길 참고 디자인 선택. dnaId는 사용자가 추출 결과를 확정했을 때만 채운다 */
 export type ReferenceChoice = { dnaId: string | null; attrs: RefAttr[]; strength: Strength };
@@ -35,7 +35,7 @@ const draftOf = ({ palette, font_class, font_candidates, radius, shadow, density
   density,
 });
 
-const field = "rounded-md border border-line bg-white px-2 py-1.5 text-sm disabled:bg-muted disabled:text-ink/60";
+const field = inputClass;
 
 // 참고 디자인 입력·추출 결과 확인·반영 속성/강도 (#34, FR-10·FR-26, PRD 10.2절)
 export function ReferencePanel({
@@ -109,8 +109,8 @@ export function ReferencePanel({
   return (
     <section aria-labelledby="ref-title" className="space-y-6">
       <header>
-        <h2 id="ref-title" className="text-lg font-semibold">
-          참고 디자인 <span className="text-sm font-normal text-ink/60">(선택)</span>
+        <h2 id="ref-title" className="text-2xl font-light tracking-tight">
+          참고 디자인 <span className="text-sm font-normal text-ink/70">(선택)</span>
         </h2>
         <p className="mt-1 text-sm text-ink/70">
           마음에 드는 사이트의 색·글꼴·모양만 내 사이트에 섞습니다. 결과는 항상 &lsquo;내 사이트 + 고른 스타일 속성&rsquo;입니다.
@@ -119,7 +119,7 @@ export function ReferencePanel({
 
       {/* 1. 입력 */}
       <div className="space-y-3">
-        <div role="group" aria-label="참고 디자인 입력 방식" className="inline-flex rounded-md border border-line p-0.5 text-sm">
+        <div role="group" aria-label="참고 디자인 입력 방식" className="inline-flex rounded-full border border-line bg-surface p-1 text-sm">
           {(
             [
               ["url", "URL"],
@@ -132,7 +132,7 @@ export function ReferencePanel({
               aria-pressed={mode === m}
               disabled={running}
               onClick={() => setMode(m)}
-              className={`rounded px-3 py-1 ${mode === m ? "bg-ink text-paper" : "hover:bg-muted"}`}
+              className={`rounded-full px-4 py-1 ${mode === m ? "bg-ink text-paper" : "hover:bg-muted"}`}
             >
               {label}
             </button>
@@ -155,13 +155,13 @@ export function ReferencePanel({
                 aria-invalid={!!urlError}
                 aria-describedby="ref-url-error ref-url-help"
                 onChange={() => urlError && setUrlError(null)}
-                className="flex-1 rounded-md border border-line bg-white px-3 py-2 text-sm aria-invalid:border-danger"
+                className={`${inputClass} flex-1`}
               />
               <Button type="submit" disabled={running}>
                 {running ? "추출 중…" : "스타일 추출"}
               </Button>
             </div>
-            <p id="ref-url-help" className="text-xs text-ink/60">
+            <p id="ref-url-help" className="text-xs text-ink/70">
               공개 페이지만 됩니다. 로그인이 필요한 페이지는 받지 않습니다.
             </p>
             <p id="ref-url-error" role="alert" className="text-sm text-danger empty:hidden">
@@ -186,15 +186,15 @@ export function ReferencePanel({
 
       {/* 2. 추출 결과 확인·수정·확정 */}
       {dna && draft && (
-        <div className="space-y-5 rounded-lg border border-line p-5">
+        <div className="space-y-5 rounded-3xl border border-line bg-surface p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h3 className="font-medium">추출 결과</h3>
-              <p className="mt-0.5 text-xs text-ink/60">
+              <p className="mt-0.5 text-xs text-ink/70">
                 {dna.source_type === "url" ? dna.source_url : "올린 스크린샷"}에서 뽑았습니다. 틀린 곳은 고친 뒤 확정해 주세요.
               </p>
             </div>
-            {confirmed && <span className="shrink-0 rounded bg-ink px-2 py-1 text-xs text-paper">확정됨</span>}
+            {confirmed && <Tag tone="strong">확정됨</Tag>}
           </div>
 
           <fieldset disabled={confirmed} className="space-y-5">
@@ -202,7 +202,7 @@ export function ReferencePanel({
               <legend className="mb-2 text-sm font-medium">팔레트</legend>
               <ul className="flex flex-wrap gap-3">
                 {draft.palette.map((c, i) => (
-                  <li key={i} className="w-28 rounded-md border border-line bg-white p-2 text-xs">
+                  <li key={i} className="w-28 rounded-xl border border-line bg-paper p-2 text-xs">
                     <label className="block">
                       <span className="sr-only">{c.role} 색</span>
                       <input
@@ -212,15 +212,15 @@ export function ReferencePanel({
                         className="h-10 w-full cursor-pointer rounded border-0 bg-transparent p-0 disabled:cursor-not-allowed"
                       />
                     </label>
-                    <span className="mt-1 block font-mono">{c.hex.toUpperCase()}</span>
-                    <span className="block text-ink/60">
-                      {c.role} · {Math.round(c.area * 100)}%
+                    <span className="mt-1.5 block font-medium tabular-nums">{c.hex.toUpperCase()}</span>
+                    <span className="block text-ink/70">
+                      {c.role}, 면적 {Math.round(c.area * 100)}%
                     </span>
                     {draft.palette.length > 1 && !confirmed && (
                       <button
                         type="button"
                         onClick={() => set("palette", draft.palette.filter((_, j) => j !== i))}
-                        className="mt-1 text-ink/60 underline hover:text-ink"
+                        className="mt-1 text-ink/70 underline hover:text-ink"
                       >
                         빼기<span className="sr-only"> {c.role} 색</span>
                       </button>
@@ -251,14 +251,14 @@ export function ReferencePanel({
                 {draft.font_candidates?.length ? (
                   <ul className="flex flex-wrap gap-1.5">
                     {draft.font_candidates.map((f) => (
-                      <li key={f} className="inline-flex items-center gap-1 rounded bg-muted px-2 py-1 text-xs">
+                      <li key={f} className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-xs">
                         {f}
                         {!confirmed && (
                           <button
                             type="button"
                             aria-label={`${f} 빼기`}
                             onClick={() => set("font_candidates", draft.font_candidates?.filter((x) => x !== f))}
-                            className="text-ink/60 hover:text-ink"
+                            className="text-ink/70 hover:text-ink"
                           >
                             ×
                           </button>
@@ -267,7 +267,7 @@ export function ReferencePanel({
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-ink/60">후보 없음</p>
+                  <p className="text-xs text-ink/70">후보 없음</p>
                 )}
               </div>
               <label className="space-y-1 text-sm">
@@ -302,7 +302,7 @@ export function ReferencePanel({
               </label>
               <label className="space-y-1 text-sm">
                 <span className="block font-medium">
-                  여백 밀도 <span className="font-normal text-ink/60">(표시만, 반영은 다음 버전)</span>
+                  여백 밀도 <span className="font-normal text-ink/70">(표시만, 반영은 다음 버전)</span>
                 </span>
                 <select
                   className={`${field} w-full`}
@@ -347,24 +347,24 @@ export function ReferencePanel({
 
       {/* 3. 반영 속성·강도: 확정한 뒤에만 */}
       {confirmed && (
-        <div className="space-y-5 rounded-lg border border-line p-5">
+        <div className="space-y-5 rounded-3xl border border-line bg-surface p-6">
           <fieldset>
             <legend className="mb-2 text-sm font-medium">가져올 속성 (여러 개 고를 수 있음)</legend>
             <div className="grid gap-2 sm:grid-cols-3">
               {ATTRS.map((a) => (
                 <label
                   key={a.id}
-                  className="flex cursor-pointer gap-2 rounded-md border border-line p-3 text-sm has-checked:border-ink has-checked:bg-muted"
+                  className="flex cursor-pointer gap-2.5 rounded-2xl border border-line bg-paper p-3.5 text-sm has-checked:border-ink has-checked:ring-1 has-checked:ring-ink"
                 >
                   <input
                     type="checkbox"
                     checked={value.attrs.includes(a.id)}
                     onChange={(e) => toggleAttr(a.id, e.target.checked)}
-                    className="mt-0.5"
+                    className="mt-0.5 accent-ink"
                   />
                   <span>
                     <span className="block font-medium">{a.label}</span>
-                    <span className="block text-xs text-ink/60">{a.help}</span>
+                    <span className="block text-xs text-ink/70">{a.help}</span>
                   </span>
                 </label>
               ))}
@@ -379,8 +379,8 @@ export function ReferencePanel({
                 return (
                   <label
                     key={s}
-                    className={`rounded-md border px-4 py-2 text-sm has-checked:border-ink has-checked:bg-ink has-checked:text-paper ${
-                      ok ? "cursor-pointer border-line" : "cursor-not-allowed border-line text-ink/40"
+                    className={`rounded-full border px-5 py-2 text-sm tabular-nums has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink ${
+                      ok ? "cursor-pointer border-ink/25 hover:border-ink/60" : "cursor-not-allowed border-line text-ink/35 line-through"
                     }`}
                   >
                     <input
@@ -397,18 +397,18 @@ export function ReferencePanel({
                 );
               })}
             </div>
-            <p className="mt-2 text-xs text-ink/60">
+            <p className="mt-2 text-xs text-ink/70">
               글꼴은 섞을 수 없어 60% 이상에서만 바꿉니다. 세 속성을 모두 고르면 참고 사이트에 너무 붙지 않게 60%까지만 반영합니다.
             </p>
             <p aria-live="polite" className="mt-1 text-xs text-ink empty:hidden">
               {notice}
             </p>
           </fieldset>
-          {value.attrs.length === 0 && <p className="text-sm text-ink/60">속성을 고르지 않으면 참고 디자인은 쓰지 않습니다.</p>}
+          {value.attrs.length === 0 && <p className="text-sm text-ink/70">속성을 고르지 않으면 참고 디자인은 쓰지 않습니다.</p>}
         </div>
       )}
 
-      <aside className="space-y-1 border-t border-line pt-4 text-xs text-ink/60">
+      <aside className="space-y-1 border-t border-line pt-4 text-xs text-ink/70">
         <p>
           <span className="font-medium text-ink/80">가져오지 않는 것:</span> 배치, 섹션 구성, 로고, 이미지, 문구, 아이콘 원본, 유료 글꼴
           파일. 추출 결과에는 이런 항목이 아예 담기지 않습니다.

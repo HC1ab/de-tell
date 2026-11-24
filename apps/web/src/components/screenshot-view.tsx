@@ -25,14 +25,14 @@ export function ScreenshotView({ src, alt, boxes, label }: { src: string; alt: s
 
   if (failed)
     return (
-      <p className="rounded-md border border-line p-6 text-sm text-ink/70">
+      <p className="rounded-2xl border border-line bg-surface p-6 text-sm text-ink/70">
         스크린샷을 불러오지 못했습니다. 원본은 24시간 뒤 삭제되니, 시간이 지났다면 다시 수집해 주세요.
       </p>
     );
 
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
-    <div ref={scroller} className="max-h-[75vh] overflow-auto rounded-md border border-line bg-muted">
+    <div ref={scroller} className="max-h-[75vh] overflow-auto rounded-2xl border border-line bg-muted">
       <div className="relative">
         {/* eslint-disable-next-line @next/next/no-img-element -- API가 주는 원본 파일이라 최적화 대상이 아님 */}
         <img
@@ -48,11 +48,11 @@ export function ScreenshotView({ src, alt, boxes, label }: { src: string; alt: s
             <div
               key={i}
               aria-hidden
-              className="pointer-events-none absolute rounded-sm outline-2 outline-mark bg-mark/15"
+              className="pointer-events-none absolute rounded-sm outline-2 outline-coral bg-coral/20"
               style={{ left: pct(b.x, size.w), top: pct(b.y, size.h), width: pct(b.w, size.w), height: pct(b.h, size.h) }}
             >
               {i === 0 && (
-                <span className="absolute left-0 top-0 whitespace-nowrap rounded bg-mark px-1.5 py-0.5 text-[11px] font-medium text-white">
+                <span className="absolute left-0 top-0 whitespace-nowrap rounded-br-md bg-coral px-1.5 py-0.5 text-[11px] font-medium text-ink">
                   {label}
                 </span>
               )}

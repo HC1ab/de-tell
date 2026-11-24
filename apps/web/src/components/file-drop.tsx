@@ -52,8 +52,8 @@ export function FileDrop({
           pick(e.dataTransfer.files);
         }}
         className={`flex flex-col items-center gap-1 rounded-lg border-2 border-dashed px-6 py-8 text-center text-sm transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink ${
-          disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-muted"
-        } ${dragging ? "border-ink bg-muted" : "border-line"}`}
+          disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:border-ink/50"
+        } ${dragging ? "border-ink bg-muted" : "border-ink/25"}`}
       >
         <input
           ref={inputRef}
@@ -69,7 +69,7 @@ export function FileDrop({
           }}
         />
         <span className="font-medium">{title}</span>
-        <span id={`${id}-help`} className="text-ink/60">
+        <span id={`${id}-help`} className="text-ink/70">
           {help}
         </span>
       </label>

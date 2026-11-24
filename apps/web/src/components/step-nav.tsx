@@ -20,22 +20,26 @@ export function StepNav() {
   const at = STEPS.findIndex((s) => s.slug === current);
 
   return (
-    <nav aria-label="진행 단계" className="mb-10">
-      <ol className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        {STEPS.map((s, i) => (
-          <li key={s.slug} className="flex items-center gap-2">
-            <span aria-hidden className={`grid size-6 place-items-center rounded-full text-xs ${i <= at ? "bg-ink text-paper" : "bg-muted text-ink/60"}`}>
-              {i + 1}
-            </span>
-            <Link
-              href={stepHref(id, s.slug)}
-              aria-current={i === at ? "step" : undefined}
-              className={i === at ? "font-semibold" : "text-ink/60 hover:text-ink"}
-            >
-              {s.label}
-            </Link>
-          </li>
-        ))}
+    <nav aria-label="진행 단계" className="relative mb-12 overflow-x-auto">
+      <ol className="inline-flex gap-1 rounded-full border border-line bg-surface p-1 text-sm">
+        {STEPS.map((s, i) => {
+          const here = i === at;
+          return (
+            <li key={s.slug}>
+              <Link
+                href={stepHref(id, s.slug)}
+                aria-current={here ? "step" : undefined}
+                className={`flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 transition-colors sm:px-4 ${
+                  here ? "bg-ink text-paper" : i < at ? "text-ink hover:bg-muted" : "text-ink/70 hover:bg-muted hover:text-ink"
+                }`}
+              >
+                {here && <span aria-hidden className="size-1.5 rounded-full bg-coral" />}
+                <span className="sr-only">{i + 1}단계 </span>
+                {s.label}
+              </Link>
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );

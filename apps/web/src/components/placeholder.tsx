@@ -15,9 +15,13 @@ export function Placeholder({ slug, issue }: { slug: (typeof STEPS)[number]["slu
       <PageTitle lead={`이 화면은 #${issue}에서 만듭니다.`}>{STEPS[i].label}</PageTitle>
       <div className="flex gap-3">
         <LinkButton variant="secondary" href={stepHref(id, prev.slug)}>
-          ← {prev.label}
+          이전: {prev.label}
         </LinkButton>
-        {next && <LinkButton href={stepHref(id, next.slug)}>{next.label} →</LinkButton>}
+        {next && (
+          <LinkButton variant="accent" href={stepHref(id, next.slug)}>
+            다음: {next.label}
+          </LinkButton>
+        )}
       </div>
     </>
   );
