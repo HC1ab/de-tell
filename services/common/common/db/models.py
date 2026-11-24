@@ -181,7 +181,7 @@ class Restyle(_Id, _Created, Base):
     css_patch_path: Mapped[str | None] = mapped_column(Text)
     style_vector: Mapped[StyleVector | None] = mapped_column(PydanticJSONB(StyleVector))
     score_after: Mapped[float | None] = mapped_column(Float)
-    visible: Mapped[bool] = mapped_column(Boolean, default=True)  # 보존 검증 실패 시 False
+    visible: Mapped[bool] = mapped_column(Boolean, default=True)  # 보존 검증·참고 가드 실패 시 False
     prompt_version: Mapped[str] = mapped_column(String(64))
     model_version: Mapped[str] = mapped_column(String(128))
 

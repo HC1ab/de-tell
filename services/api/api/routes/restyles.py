@@ -46,6 +46,16 @@ class ChangeOut(BaseModel):
     after: str
 
 
+class ReferenceOut(BaseModel):
+    """참고 디자인 반영 표시값 (FR-18·26). 참고 디자인을 쓰지 않았으면 응답에서 null."""
+
+    strength: int | None = Field(description="이 안에 최종 적용한 반영 강도 (참고 가드가 낮췄으면 낮춘 값)")
+    stack: int = Field(description="반영한 속성 수")
+    retention: float = Field(description="원본 유지율 0~1")
+    reflection: float = Field(description="참고 반영률 0~1")
+    different_axes: int | None = Field(description="참고 디자인과 다른 스타일 축 수 (6축 중)")
+
+
 class RestyleFiles(BaseModel):
     patch: str
     desktop: str
@@ -57,7 +67,13 @@ class RestyleOut(BaseModel):
     selection_id: uuid.UUID
     variant: int
     label: str = Field(description="conservative·balanced·bold (보수적·균형·과감)")
-    visible: bool = Field(description="보존 검증을 통과했는가. False면 화면에 보여 주지 않는다")
+    visible: bool = Field(
+        description="보존 검증(과 참고 디자인을 썼다면 참고 가드)을 통과했는가. False면 화면에 보여 주지 않는다"
+    )
+    score_after: float | None = Field(
+        description="수정 후 신호 점수 0~100 (재진단 게이트가 같은 검사기로 다시 판정). 수정 전 점수는 GET .../diagnosis"
+    )
+    reference: ReferenceOut | None = Field(None, description="참고 디자인 반영 지표 (FR-18·26)")
     token_plan: Variant
     style_vector: StyleVector | None
     guards: list[GuardOut]
@@ -72,6 +88,13 @@ class RestyleList(BaseModel):
     restyles: list[RestyleOut]
 
 
+def _reference(r: m.Restyle) -> ReferenceOut | None:
+    """참고 가드 결과에 함께 저장한 지표 (worker.pipeline.ReferenceMetrics)."""
+    g = next((g for g in r.guard_checks if g.kind == "reference"), None)
+    metrics = g.result.details.get("metrics") if g else None
+    return ReferenceOut.model_validate(metrics) if metrics else None
+
+
 def _out(r: m.Restyle) -> RestyleOut:
     base = f"/api/restyles/{r.id}/files"
     return RestyleOut(
@@ -80,6 +103,8 @@ def _out(r: m.Restyle) -> RestyleOut:
         variant=r.variant,
         label=r.label,
         visible=r.visible,
+        score_after=r.score_after,
+        reference=_reference(r),
         token_plan=r.token_plan,
         style_vector=r.style_vector,
         guards=[

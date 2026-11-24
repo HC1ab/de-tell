@@ -8,8 +8,9 @@ from worker import pipeline
 from worker.collector.schema import DESKTOP, MOBILE, BBox, PageInfo, StyleNode, StyleTree
 from worker.collector.snapshot import Snapshot, ViewportCapture
 from worker.contracts.diagnosis import Diagnosis, PatternLevel
+from worker.contracts.dna import DnaSource, PaletteColor, StyleDna
 from worker.contracts.guards import GuardKind, GuardResult
-from worker.contracts.selection import Locks, Selection
+from worker.contracts.selection import Locks, RefAttr, Selection
 from worker.contracts.style import Density, FontClass, RadiusGrade, ShadowGrade, StyleVector, Temperature
 from worker.contracts.tokens import (
     Cause,
@@ -22,6 +23,7 @@ from worker.contracts.tokens import (
     TokenSet,
     Variant,
 )
+from worker.reference.blend import BlendVariant
 
 
 def _tree(vp) -> StyleTree:
@@ -99,7 +101,7 @@ def stages(monkeypatch):
         total_score=40, removable_score=30, pattern_count=3, pattern_level=PatternLevel.MEDIUM, signals=[]
     )
 
-    def plan_tokens(diagnosis, selection, original, dna=None, retry_axes=None):
+    def plan_tokens(diagnosis, selection, original, dna=None, retry_axes=None, **kw):
         calls["plan"].append(retry_axes)
         return _plan()
 
@@ -283,21 +285,288 @@ def test_diversity_gets_accent_colors_and_fixed_axes(stages, monkeypatch):
 
 
 def test_real_diversity_guard_redraws_similar_accents(stages, monkeypatch):
-    """HC1ab의 실제 style_vector·check_diversity(#42)와 연결: 강조색이 거의 같으면 다시 뽑는다."""
+    """HC1ab의 실제 style_vector·check_diversity(#42)와 연결: 강조색이 거의 같으면 걸린 안만 다시 뽑는다 (#92-2)."""
     from worker.guards import diversity
 
     monkeypatch.setattr(pipeline, "style_vector", diversity.style_vector)
     monkeypatch.setattr(pipeline, "check_diversity", diversity.check_diversity)
-    plans = iter([_plan(("#1f6f5c", "#1f6f5d", "#1f6f5e")), _plan(("#1f6f5c", "#c2410c", "#1d4ed8"))])
+    first_plan = _plan(("#1f6f5c", "#1f6f5d", "#1f6f5e"))
+    redraw = _plan(("#000000", "#c2410c", "#1d4ed8"))  # 다시 뽑을 때 planner가 3안을 모두 내도 고른 안만 쓴다
     calls = []
 
-    def plan_tokens(diagnosis, selection, original, dna=None, retry_axes=None):
-        calls.append(retry_axes)
-        return next(plans)
+    def plan_tokens(diagnosis, selection, original, dna=None, retry_axes=None, **kw):
+        calls.append((retry_axes, kw["retry_variants"]))
+        return first_plan if kw["previous"] is None else redraw
 
     monkeypatch.setattr(pipeline, "plan_tokens", plan_tokens)
-    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
-    assert calls[0] is None and calls[1]  # 1회차는 거의 같은 초록 3개 → 걸린 축으로 다시 뽑음
+    rend = FakeRenderer()
+    r = pipeline.restyle(SNAP, Selection(), renderer=rend)
+    # 1회차: 초록 3개 → 실패 쌍에 가장 많이 나온 뒤쪽 안(3안)만, 2회차: 남은 1·2안 쌍 → 2안만
+    assert [c[1] for c in calls] == [None, [2], [1]] and calls[1][0]
+    assert [v.variant.tokens[TokenRole.PRIMARY] for v in r.variants] == ["#1f6f5c", "#c2410c", "#1d4ed8"]
+    assert [v.plan_round for v in r.variants] == [1, 3, 2]
+    assert len(rend.calls) == 1 + 3 + 1 + 1  # 기준선 + 1회차 3안 + 다시 뽑은 안만 렌더
     first = r.variants[0].guard(GuardKind.DIVERSITY)
-    assert r.plan_rounds == 2 and first.details["rule"] == "basic"
+    assert r.plan_rounds == 3 and first.passed and first.details["rule"] == "basic"
     assert all(p["accent_delta_e"] is not None for p in first.details["pairs"])  # 색차 검사가 실제로 돌았다
+
+
+def test_diagnosis_after_comes_from_last_regate_round(stages, monkeypatch):
+    """수정 후 점수(#92-5): 마지막 보정 회차의 게이트 진단을 쓰고, 저장되는 게이트 결과에서는 뺀다."""
+    from worker.guards.regate import DIAGNOSIS_KEY
+
+    scores = iter([30.0, 12.0] + [8.0] * 10)
+
+    def regate(patched, selection):
+        s = next(scores)
+        after = Diagnosis(
+            total_score=s, removable_score=0, pattern_count=1, pattern_level=PatternLevel.LOW, signals=[]
+        )
+        ok = s < 20
+        return GuardResult(
+            kind=GuardKind.REGATE,
+            passed=ok,
+            retry_signals=[] if ok else ["S01"],
+            details={"total_score": s, DIAGNOSIS_KEY: after.model_dump(mode="json")},
+        )
+
+    monkeypatch.setattr(pipeline, "regate", regate)
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
+    first = r.variants[0]
+    assert first.fix_rounds == 2 and first.diagnosis_after.total_score == 12.0
+    assert DIAGNOSIS_KEY not in first.guard(GuardKind.REGATE).details  # guard_checks는 가볍게
+    assert first.guard(GuardKind.REGATE).details["total_score"] == 12.0
+
+
+def test_diagnosis_after_empty_when_gate_gives_none(stages):
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
+    assert all(v.diagnosis_after is None for v in r.variants)
+
+
+# ───────────── #92: 재생성·숨김·참고 가드·시간 예산 ─────────────
+
+DNA = StyleDna(source=DnaSource.URL, palette=[PaletteColor(hex="#0f766e", role="primary", area=0.2)])
+REF_SEL = Selection(reference_attrs=[RefAttr.COLOR], reference_strength=90)
+
+
+def _fake_blend(seen: list):
+    """강도를 기록하고, 강도에 따라 다른 주색을 고정한다."""
+
+    def blend_variants(original, dna, selection):
+        seen.append(selection.reference_strength)
+        s = selection.reference_strength
+        return [
+            BlendVariant(
+                attrs=list(selection.reference_attrs),
+                tokens={TokenRole.PRIMARY: f"#0f76{s:02d}"},
+                applied={TokenRole.PRIMARY: s / 100},
+                retention=round(1 - s / 100, 3),
+                reflection=s / 100,
+            )
+            for _ in range(3)
+        ]
+
+    return blend_variants
+
+
+def _ref_guard(verdicts: dict[int, list[dict]], seen: list):
+    """강도별 판정. verdicts[strength] = details 목록 (호출 순서대로 꺼냄, 비면 통과)."""
+
+    def check_reference(vector, dna, patched, reference_tree=None, **kw):
+        seen.append({"reference_tree": reference_tree} | kw)
+        queue = verdicts.get(kw["strength"], [])
+        details = queue.pop(0) if queue else {}
+        return GuardResult(
+            kind=GuardKind.REFERENCE, passed=not details, details={"different_axes_count": 3} | details
+        )
+
+    return check_reference
+
+
+def test_diversity_redraws_only_the_variant_the_guard_picks(stages, monkeypatch):
+    verdicts = iter([False, True])
+    monkeypatch.setattr(
+        pipeline,
+        "check_diversity",
+        lambda vectors, color_fixed, **kw: (
+            ok := next(verdicts),
+            GuardResult(
+                kind=GuardKind.DIVERSITY,
+                passed=ok,
+                retry_axes=[] if ok else ["radius"],
+                details={} if ok else {"retry_variant": 2},
+            ),
+        )[1],
+    )
+    seen = []
+
+    def plan_tokens(diagnosis, selection, original, dna=None, retry_axes=None, **kw):
+        seen.append((retry_axes, kw["retry_variants"], kw["previous"] is not None))
+        return _plan(
+            ("#111111", "#222222", "#333333") if kw["previous"] else ("#1f6f5c", "#b4532a", "#2b4c7e")
+        )
+
+    monkeypatch.setattr(pipeline, "plan_tokens", plan_tokens)
+    rend = FakeRenderer()
+    r = pipeline.restyle(SNAP, Selection(), renderer=rend)
+    assert seen == [(None, None, False), (["radius"], [2], True)]
+    # 1·2안은 직전 것 그대로 (planner가 다른 값을 내도), 3안만 새로
+    assert [v.variant.tokens[TokenRole.PRIMARY] for v in r.variants] == ["#1f6f5c", "#b4532a", "#333333"]
+    assert r.plan.variants[0].tokens[TokenRole.PRIMARY] == "#1f6f5c"
+    assert len(rend.calls) == 1 + 3 + 1  # 다시 뽑지 않은 안은 다시 렌더하지 않는다
+    assert all(len([g for g in v.guards if g.kind == GuardKind.DIVERSITY]) == 1 for v in r.variants)
+    assert all(v.guard(GuardKind.DIVERSITY).passed for v in r.variants)
+
+
+def test_cliche_failure_redraws_only_that_variant(stages, monkeypatch):
+    calls = iter([True, False, True] + [True] * 10)
+    monkeypatch.setattr(
+        pipeline,
+        "check_cliche",
+        lambda tokens, selection: (
+            ok := next(calls),
+            GuardResult(kind=GuardKind.CLICHE, passed=ok, retry_axes=[] if ok else ["font_class"]),
+        )[1],
+    )
+    seen = []
+    monkeypatch.setattr(
+        pipeline,
+        "plan_tokens",
+        lambda *a, retry_axes=None, **kw: (seen.append((retry_axes, kw["retry_variants"])), _plan())[1],
+    )
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
+    assert seen == [(None, None), (["font_class"], [1])]
+    assert [v.plan_round for v in r.variants] == [1, 2, 1]
+
+
+def test_fixed_reference_tokens_override_planner(stages, monkeypatch):
+    blended = []
+    monkeypatch.setattr(pipeline, "blend_variants", _fake_blend(blended))
+    monkeypatch.setattr(pipeline, "check_reference", _ref_guard({}, []))
+    got = {}
+    monkeypatch.setattr(
+        pipeline, "plan_tokens", lambda *a, **kw: (got.update(kw), _plan())[1]
+    )  # planner가 고정 값을 무시해도
+    r = pipeline.restyle(SNAP, REF_SEL, renderer=FakeRenderer(), dna=DNA)
+    assert got["fixed"] == [{TokenRole.PRIMARY: "#0f7690"}] * 3
+    for v in r.variants:
+        assert v.variant.tokens[TokenRole.PRIMARY] == "#0f7690"
+        assert v.variant.causes[TokenRole.PRIMARY] == [
+            Cause(type=CauseType.USER_CHOICE, id="reference.color")
+        ]
+
+
+def test_reference_guard_lowers_strength_then_passes(stages, monkeypatch):
+    blended, checked = [], []
+    monkeypatch.setattr(pipeline, "blend_variants", _fake_blend(blended))
+    # 90%: 2안만 실패 → 60%로 낮춰 2안만 다시. 60%는 통과
+    verdicts = {90: [{}, {"lower_strength_to": 60}, {}, {}, {}, {}]}
+    monkeypatch.setattr(pipeline, "check_reference", _ref_guard(verdicts, checked))
+    seen = []
+    monkeypatch.setattr(
+        pipeline, "plan_tokens", lambda *a, **kw: (seen.append(kw["retry_variants"]), _plan())[1]
+    )
+    ref_snap = Snapshot(
+        url="r", final_url="r", status=200, elapsed_s=0, captures={"desktop": SNAP.captures["desktop"]}
+    )
+    r = pipeline.restyle(SNAP, REF_SEL, renderer=FakeRenderer(), dna=DNA, reference_snapshot=ref_snap)
+
+    assert seen == [None, [1]] and r.plan_rounds == 2
+    assert 60 in blended  # 낮춘 강도로 blend를 다시 했다
+    assert [v.reference.strength for v in r.variants] == [90, 60, 90]
+    assert r.variants[1].variant.tokens[TokenRole.PRIMARY] == "#0f7660"
+    assert all(v.visible for v in r.variants)
+    m = r.variants[1].guard(GuardKind.REFERENCE).details["metrics"]
+    assert m == {"strength": 60, "stack": 1, "retention": 0.4, "reflection": 0.6, "different_axes": 3}
+    # 가드에 넘기는 값 (#92-3)
+    first = checked[0]
+    assert first["reference_tree"] is ref_snap.captures["desktop"].tree
+    assert set(first["original"]) == {"desktop", "mobile"} and first["strength"] == 90
+    assert first["preservation"].kind == GuardKind.PRESERVATION
+
+
+def test_reference_guard_hides_variant_at_lowest_strength(stages, monkeypatch):
+    monkeypatch.setattr(pipeline, "blend_variants", _fake_blend([]))
+    sel = Selection(reference_attrs=[RefAttr.COLOR], reference_strength=30)
+    verdicts = {30: [{"hide": True, "lower_strength_to": None}] + [{}] * 10}
+    monkeypatch.setattr(pipeline, "check_reference", _ref_guard(verdicts, []))
+    r = pipeline.restyle(SNAP, sel, renderer=FakeRenderer(), dna=DNA)
+    assert r.plan_rounds == 1  # 낮출 강도가 없으면 다시 뽑지 않고 숨긴다
+    assert [v.visible for v in r.variants] == [False, True, True]
+
+
+def test_reference_guard_still_failing_after_last_round_hides(stages, monkeypatch):
+    monkeypatch.setattr(pipeline, "blend_variants", _fake_blend([]))
+    monkeypatch.setattr(pipeline, "MAX_PLAN_ROUNDS", 2)
+    verdicts = {90: [{"lower_strength_to": 60}], 60: [{"lower_strength_to": 30}]}  # 1안: 90 실패 → 60도 실패
+    monkeypatch.setattr(pipeline, "check_reference", _ref_guard(verdicts, []))
+    r = pipeline.restyle(SNAP, REF_SEL, renderer=FakeRenderer(), dna=DNA)
+    assert r.plan_rounds == 2
+    assert [v.visible for v in r.variants] == [False, True, True]  # 회차가 떨어져도 미달이면 숨긴다
+
+
+def test_stack_counts_only_when_all_three_attrs(stages, monkeypatch):
+    seen = {}
+
+    def check(vectors, color_fixed, **kw):
+        seen.update(kw)
+        return GuardResult(kind=GuardKind.DIVERSITY, passed=True)
+
+    def blend_variants(original, dna, selection):
+        attrs = [
+            [RefAttr.COLOR],
+            [RefAttr.COLOR, RefAttr.SHAPE],
+            [RefAttr.COLOR, RefAttr.SHAPE, RefAttr.FONT],
+        ]
+        return [BlendVariant(attrs=a) for a in attrs]
+
+    monkeypatch.setattr(pipeline, "check_diversity", check)
+    monkeypatch.setattr(pipeline, "blend_variants", blend_variants)
+    monkeypatch.setattr(pipeline, "check_reference", _ref_guard({}, []))
+    sel = Selection(reference_attrs=[RefAttr.COLOR, RefAttr.SHAPE, RefAttr.FONT], reference_strength=60)
+    pipeline.restyle(SNAP, sel, renderer=FakeRenderer(), dna=DNA)
+    assert seen["stack_counts"] == [1, 2, 3]
+    pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
+    assert seen["stack_counts"] is None
+
+
+def test_budget_skips_fix_rounds_before_variants(stages, monkeypatch):
+    """시간이 모자라면 보정 추가 회차부터 줄인다. 1회차 3안은 모두 만든다 (#92-4)."""
+    monkeypatch.setattr(
+        pipeline,
+        "regate",
+        lambda p, s: GuardResult(kind=GuardKind.REGATE, passed=False, retry_signals=["S01"]),
+    )
+    monkeypatch.setattr(pipeline, "ESTIMATE_S", {"plan": 1, "render": 1, "variant": 1000})
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer(), time_limit_s=100)
+    assert len(r.variants) == 3 and not r.timed_out
+    # 첫 안의 1회차가 재어지면 추정이 실제 값으로 바뀌어 뒤 안들은 보정을 다 돈다
+    assert r.variants[0].fix_rounds == 1 and r.variants[2].fix_rounds == pipeline.MAX_FIX_ROUNDS
+    assert "fix_round" in r.skipped
+
+
+def test_budget_skips_plan_round_when_short(stages, monkeypatch):
+    monkeypatch.setattr(
+        pipeline,
+        "check_diversity",
+        lambda vectors, color_fixed, **kw: GuardResult(
+            kind=GuardKind.DIVERSITY, passed=False, retry_axes=["radius"], details={"retry_variant": 2}
+        ),
+    )
+    now = [0.0]
+    monkeypatch.setattr(pipeline.time, "monotonic", lambda: now[0])
+
+    def plan_tokens(*a, **kw):
+        now[0] += 60  # 계획 1회 60초 → 남은 40초로는 다시 뽑기(계획 60초 + 안 하나)를 못 한다
+        return _plan()
+
+    monkeypatch.setattr(pipeline, "plan_tokens", plan_tokens)
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer(), time_limit_s=100)
+    assert r.plan_rounds == 1 and r.skipped == ["plan_round"] and not r.timed_out
+    assert len(r.variants) == 3
+
+
+def test_clock_over_at_exact_deadline(monkeypatch):
+    """Windows monotonic 해상도(15.6ms)에서 제한 0이면 같은 시각이 나온다 → 넘은 것으로 본다."""
+    monkeypatch.setattr(pipeline.time, "monotonic", lambda: 100.0)
+    assert pipeline._Clock(0).over

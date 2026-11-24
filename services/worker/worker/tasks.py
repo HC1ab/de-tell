@@ -155,7 +155,9 @@ def restyle_project(selection_id: str) -> dict:
             reference_dna_id=str(sel.reference_dna_id) if sel.reference_dna_id else None,
             reference_attrs=sel.reference_attrs or [], reference_strength=sel.reference_strength, strength=sel.strength,
         )  # fmt: skip
-        dna = s.get(m.StyleDnaRow, sel.reference_dna_id).dna if sel.reference_dna_id else None
+        dna_row = s.get(m.StyleDnaRow, sel.reference_dna_id) if sel.reference_dna_id else None
+        dna = dna_row.dna if dna_row else None
+        ref_url = dna_row.source_url if dna_row and dna_row.source_type == "url" else None
 
     report_progress("원본 불러오는 중", 2)
     try:
@@ -164,9 +166,15 @@ def restyle_project(selection_id: str) -> dict:
         report_error(e.code, e.message, e.hint)
         raise
 
+    # 참고 가드(#44)의 에셋·배치 검사용 참고 페이지 트리. 저장하지 않으므로 다시 수집하고, 그 시간만큼 제한을 줄인다 (#92-3·4)
+    ref_snap, ref_elapsed = _recollect_reference(ref_url) if ref_url else (None, 0.0)
+
     try:
         with Renderer(site=site) as renderer:
-            result = pipeline.restyle(snap, selection, renderer=renderer, dna=dna, progress=report_progress)
+            result = pipeline.restyle(
+                snap, selection, renderer=renderer, dna=dna, reference_snapshot=ref_snap,
+                time_limit_s=max(pipeline.TIME_LIMIT_S - ref_elapsed, 0), progress=report_progress,
+            )  # fmt: skip
     except CollectError as e:
         report_error(e.code, e.message, e.hint)
         raise
@@ -182,6 +190,7 @@ def restyle_project(selection_id: str) -> dict:
             row = m.Restyle(
                 project_id=uuid.UUID(project_id), selection_id=uuid.UUID(selection_id), variant=i,
                 label=v.variant.label, token_plan=v.variant, style_vector=v.vector, visible=v.visible,
+                score_after=v.diagnosis_after.total_score if v.diagnosis_after else None,
                 prompt_version=result.plan.prompt_version, model_version=result.plan.model_version,
             )  # fmt: skip
             s.add(row)
@@ -234,7 +243,27 @@ def restyle_project(selection_id: str) -> dict:
         "remaining_signals": result.remaining_signals,
         "plan_rounds": result.plan_rounds,
         "timings": result.timings,
+        "skipped": result.skipped,  # 시간이 모자라 줄인 일 (fix_round·plan_round)
+        "reference_tree": ref_snap is not None,
     }
+
+
+def _recollect_reference(url: str) -> tuple[Snapshot | None, float]:
+    """참고 URL의 데스크톱만 다시 수집한다. 실패하면 None (참고 가드가 스타일 거리만 본다)."""
+    import time
+
+    from worker.collector.schema import DESKTOP
+    from worker.utils.config import load_yaml
+
+    report_progress("참고 페이지 확인 중", 3)
+    t = time.monotonic()
+    try:
+        snap = capture_url(
+            url, viewports=(DESKTOP,), timeout_s=load_yaml("pipeline.yaml")["reference_recollect_timeout_s"]
+        )
+    except CollectError:
+        snap = None
+    return snap, time.monotonic() - t
 
 
 # ───────────────────────── 진단 (#13) ─────────────────────────

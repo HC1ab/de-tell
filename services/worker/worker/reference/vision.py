@@ -3,8 +3,7 @@
 비전 LLM은 '판정만' 한다: 글꼴 분류(serif·sans·display·handwriting), 모서리 등급(0~2), 그림자 등급(0~2).
 글꼴 후보는 LLM 답을 그대로 쓰지 않고 config/fonts.yaml 무료 풀에서 같은 분류로 고른다 (유료 글꼴 추천 방지).
 
-LLM 공급자·모델은 아직 정하지 않았다 (PRD 15절, 3주차 기준선 전 확정, planner #26과 같은 클라이언트를 쓴다).
-그래서 여기에는 프롬프트, 응답 JSON 검증, 공급자 연결 지점(VisionJudge)만 둔다.
+LLM은 planner(#26)와 같은 공용 클라이언트(worker.llm)를 쓴다. 공급자·모델은 환경 변수 (PRD 15절).
 get_judge()가 None이면 스크린샷 DNA의 글꼴·모양은 비워 두고 사용자가 확인 화면에서 고른다.
 """
 
@@ -68,5 +67,10 @@ def judge_style(images: list[bytes], judge: VisionJudge | None, retries: int = 2
 
 
 def get_judge() -> VisionJudge | None:
-    """설정된 비전 LLM 클라이언트. 공급자를 정하면 여기서 연결한다 (LLM_PROVIDER·LLM_MODEL·LLM_API_KEY)."""
-    return None
+    """공용 LLM 클라이언트(worker.llm, planner와 같음)로 판정한다. LLM 설정이 없으면 None."""
+    from worker.llm import get_client
+
+    client = get_client()
+    if client is None:
+        return None
+    return lambda prompt, images: client.complete(prompt, images=images, temperature=0)

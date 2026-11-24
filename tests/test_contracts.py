@@ -47,3 +47,20 @@ def test_tokens_to_dtcg():
 def test_pipeline_wiring_imports():
     """단계 함수 이름·모듈이 바뀌면 여기서 먼저 깨진다."""
     importlib.import_module("worker.pipeline")
+
+
+def test_stage_signatures_match_pipeline_contract():
+    """#92에서 확정한 단계 입출력. 바꾸면 worker.pipeline 머리말과 함께 고친다."""
+    import inspect
+
+    from worker.guards.reference import check_reference
+    from worker.planner.plan import plan_tokens
+    from worker.reference.blend import BlendVariant, blend_variants
+
+    plan = inspect.signature(plan_tokens).parameters
+    assert list(plan)[:5] == ["diagnosis", "selection", "original", "dna", "retry_axes"]
+    assert {"fixed", "previous", "retry_variants"} <= {n for n, p in plan.items() if p.kind is p.KEYWORD_ONLY}
+    ref = inspect.signature(check_reference).parameters
+    assert {"original", "preservation", "strength"} <= {n for n, p in ref.items() if p.kind is p.KEYWORD_ONLY}
+    assert list(inspect.signature(blend_variants).parameters) == ["original", "dna", "selection"]
+    assert {"attrs", "tokens", "retention", "reflection"} <= set(BlendVariant.__dataclass_fields__)
