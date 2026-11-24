@@ -3,7 +3,6 @@ import { Cases } from "@/components/landing/cases";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { MorphStage } from "@/components/landing/morph-stage";
 import { Pricing } from "@/components/landing/pricing";
-import { Silk } from "@/components/landing/silk";
 
 export default function Landing() {
   return (
@@ -15,7 +14,6 @@ export default function Landing() {
       <Pricing id="pricing" />
 
       <section className="relative overflow-hidden px-[var(--gutter)] pb-[3vh] pt-[18vh]">
-        <Silk className="opacity-70" />
         <div className="relative">
           <h2 className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
             내 사이트에 남은 AI 티,

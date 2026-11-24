@@ -11,10 +11,13 @@ import { createSilk } from "@/lib/silk-gl.ts";
 export function Silk({
   bright = () => 1,
   invert = false,
+  fixed = false,
   className = "",
 }: {
   bright?: () => number;
   invert?: boolean;
+  /** 화면에 고정 (페이지 전체 뒤 배경) */
+  fixed?: boolean;
   className?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -62,5 +65,11 @@ export function Silk({
     };
   }, []);
 
-  return <canvas ref={canvas} aria-hidden className={`pointer-events-none absolute inset-0 size-full ${className}`} />;
+  return (
+    <canvas
+      ref={canvas}
+      aria-hidden
+      className={`pointer-events-none inset-0 ${fixed ? "fixed h-svh w-full" : "absolute size-full"} ${className}`}
+    />
+  );
 }

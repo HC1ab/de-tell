@@ -1,5 +1,6 @@
 import { Gaegu, Gowun_Batang, Inter, Montserrat } from "next/font/google";
 import type { CSSProperties } from "react";
+import { Background } from "@/components/landing/background";
 import { LandingNav } from "@/components/landing/landing-nav";
 import { SmoothScroll } from "@/components/landing/smooth-scroll";
 import { LANDING_FONT } from "@/lib/landing.ts";
@@ -14,7 +15,7 @@ const gaegu = Gaegu({ weight: ["400"], subsets: ["latin"], variable: "--font-gae
 export default function LandingLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className={`${inter.variable} ${mont.variable} ${batang.variable} ${gaegu.variable} theme-dark min-h-full bg-black text-[#fafafa]`}
+      className={`${inter.variable} ${mont.variable} ${batang.variable} ${gaegu.variable} theme-dark isolate min-h-full bg-black text-[#fafafa]`}
       style={
         {
           fontFamily: LANDING_FONT,
@@ -25,6 +26,7 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
       }
     >
       <SmoothScroll />
+      <Background />
       <LandingNav />
       {children}
     </div>

@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { useSectionFrame } from "@/lib/use-section-frame.ts";
-import { Silk } from "./silk";
 
 // 두 번째 구간: de-tell을 쓰는 흐름 7단계 (PRD 5절). 레퍼런스(apekon.com Services 탭)의 구성을 분석해 새로 작성:
 // 왼쪽은 고정된 큰 번호(세로로 쌓인 숫자 기둥을 굴림)와 눈금, 오른쪽은 가는 선으로 나눈 목록.
@@ -72,8 +71,7 @@ export function HowItWorks() {
   });
 
   return (
-    <section ref={ref} id="features" aria-labelledby="features-title" className="relative bg-black text-[#fafafa]">
-      <Silk className="opacity-50" />
+    <section ref={ref} id="features" aria-labelledby="features-title" className="relative text-[#fafafa]">
       <div className="relative px-[var(--gutter)] pb-[45vh] pt-[16vh]">
         <h2 id="features-title" className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
           이렇게 고칩니다

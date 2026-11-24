@@ -6,7 +6,6 @@ import { api, type ProjectCreated } from "@/lib/api.ts";
 import { checkZip, normalizeUrl } from "@/lib/input.ts";
 import { useJob } from "@/lib/use-job.ts";
 import { Button, ErrorBox, inputClass, JobProgress } from "@/components/ui";
-import { Silk } from "@/components/landing/silk";
 import { FileDrop } from "@/components/file-drop";
 
 const PHASES = { collect: "1/2 페이지 수집", diagnose: "2/2 AI 티 진단" } as const;
@@ -53,7 +52,6 @@ export default function InputPage() {
 
   return (
     <main id="main" className="relative min-h-svh overflow-hidden">
-      <Silk className="opacity-60" />
       <div className="relative grid min-h-svh gap-12 px-[var(--gutter)] pb-[6vh] pt-[clamp(110px,10vw,190px)] lg:grid-cols-[minmax(0,1fr)_clamp(26rem,30vw,46rem)] lg:gap-[4vw]">
         <div className="flex flex-col">
           <h1 className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">

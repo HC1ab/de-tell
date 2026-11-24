@@ -224,7 +224,7 @@ export function Cases() {
   const now = CASES[at];
 
   return (
-    <section ref={ref} id="cases" aria-labelledby="cases-title" className="relative h-[520vh] bg-black text-[#fafafa]">
+    <section ref={ref} id="cases" aria-labelledby="cases-title" className="relative h-[520vh] text-[#fafafa]">
       <div className="sticky top-0 flex h-svh flex-col overflow-hidden">
         <header className="w-full px-[var(--gutter)] pt-[9vh]">
           <h2 id="cases-title" className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
