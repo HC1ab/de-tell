@@ -2,6 +2,7 @@
 // 주소는 상대 경로 /api/...: next.config.ts의 rewrites가 API 서버로 넘긴다. 서버가 주는 job.url·스냅샷 파일 주소도 그대로 쓸 수 있다.
 // NEXT_PUBLIC_MOCK=1이면 서버 대신 mock.ts가 응답한다.
 import type { components } from "./api-types";
+import type { StyleTree } from "./diagnosis.ts";
 
 type S = components["schemas"];
 export type Project = S["ProjectOut"];
@@ -59,6 +60,8 @@ export const api = {
   getProject: (id: string) => request<Project>(`/api/projects/${id}`),
   startDiagnosis: (id: string, locked: string[] = []) => request<JobRef>(`/api/projects/${id}/diagnose`, json({ locked })),
   getDiagnosis: (id: string) => request<Diagnosis>(`/api/projects/${id}/diagnosis`),
+  /** url은 스냅샷의 files.styles. 24시간 뒤에는 410 EXPIRED */
+  getStyles: (url: string) => request<StyleTree>(url),
   /** url은 서버가 준 job.url (/api/jobs/{id}) */
   getJob: (url: string, signal?: AbortSignal) => request<Job>(url, { signal }),
 };

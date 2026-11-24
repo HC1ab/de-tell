@@ -34,7 +34,10 @@ src/components/ui.tsx           Button·LinkButton·PageTitle·JobProgress·Erro
 src/components/step-nav.tsx     단계 이동 (STEPS)
 src/lib/api.ts                  API 클라이언트·ApiError·pollJob
 src/lib/use-job.ts              작업 폴링 훅 useJob
-src/lib/mock.ts                 목업 서버 (NEXT_PUBLIC_MOCK=1)
+src/lib/mock.ts                 목업 서버 (NEXT_PUBLIC_MOCK=1). 스크린샷·스타일 트리는 public/mock/
+src/lib/input.ts                URL 정리·zip 검사 (#19)
+src/lib/diagnosis.ts            근거 선택자 → 스타일 트리 bbox, 등급·묶음 라벨 (#20)
+src/components/screenshot-view.tsx  스크린샷 위 근거 하이라이트
 ```
 
 작업을 기다리는 화면은 `useJob`을 씁니다:

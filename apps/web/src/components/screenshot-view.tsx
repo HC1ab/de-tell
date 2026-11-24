@@ -1,0 +1,64 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { Box } from "@/lib/diagnosis.ts";
+
+/**
+ * 전체 페이지 스크린샷 위에 근거 요소 상자를 그린다. 상자가 바뀌면 첫 상자가 보이게 스크롤한다.
+ * src가 바뀌면 부모가 key로 다시 만든다 (원본 크기를 새로 읽기 위해).
+ * shortcut: 스크린샷 1px = CSS 1px로 본다 (수집기 device scale factor 1). 배율을 바꾸면 트리의 doc_width로 환산할 것.
+ */
+export function ScreenshotView({ src, alt, boxes, label }: { src: string; alt: string; boxes: Box[]; label: string }) {
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const img = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    const el = scroller.current;
+    const first = boxes[0];
+    if (!el || !img.current || !size || !first) return;
+    const scale = img.current.clientWidth / size.w;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ top: Math.max(0, (first.y + first.h / 2) * scale - el.clientHeight / 2), behavior: reduce ? "auto" : "smooth" });
+  }, [boxes, size]);
+
+  if (failed)
+    return (
+      <p className="rounded-md border border-line p-6 text-sm text-ink/70">
+        스크린샷을 불러오지 못했습니다. 원본은 24시간 뒤 삭제되니, 시간이 지났다면 다시 수집해 주세요.
+      </p>
+    );
+
+  const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+  return (
+    <div ref={scroller} className="max-h-[75vh] overflow-auto rounded-md border border-line bg-muted">
+      <div className="relative">
+        {/* eslint-disable-next-line @next/next/no-img-element -- API가 주는 원본 파일이라 최적화 대상이 아님 */}
+        <img
+          ref={img}
+          src={src}
+          alt={alt}
+          className="block h-auto w-full"
+          onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          onError={() => setFailed(true)}
+        />
+        {size &&
+          boxes.map((b, i) => (
+            <div
+              key={i}
+              aria-hidden
+              className="pointer-events-none absolute rounded-sm outline-2 outline-mark bg-mark/15"
+              style={{ left: pct(b.x, size.w), top: pct(b.y, size.h), width: pct(b.w, size.w), height: pct(b.h, size.h) }}
+            >
+              {i === 0 && (
+                <span className="absolute left-0 top-0 whitespace-nowrap rounded bg-mark px-1.5 py-0.5 text-[11px] font-medium text-white">
+                  {label}
+                </span>
+              )}
+            </div>
+          ))}
+      </div>
+    </div>
+  );
+}
