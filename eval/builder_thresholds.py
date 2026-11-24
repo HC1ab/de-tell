@@ -175,6 +175,9 @@ def analyze(by: dict[str, list[dict]], cfg: dict) -> dict:
     out["best_unified"] = best
     out["routed"] = routed_cv(by, w, feats, out["unified"][best]["profile"])
     out["nearest"] = nearest_cv(by, feats)
+    groups = [g for g in BUILDERS if len(by.get(g, [])) >= 3] + ["designer"]
+    all_rows = [(r, g) for g in groups for r in by.get(g, [])] + [(r, "other") for r in by.get("other", [])]
+    out["centroids"] = fit_centroids(all_rows, groups, feats)
     out["n"] = {k: len(v) for k, v in by.items()}
     return out
 
@@ -217,6 +220,32 @@ def routed_cv(by: dict, w: dict, feats: list[str], unified_profile: list[str]) -
     return {"f1": f1(labels, pred), "precision": p, "recall": rc, "fpr": sum(de_pred) / len(de_pred)}
 
 
+def fit_centroids(rows: list[tuple[dict, str]], groups: list[str], feats: list[str]) -> dict:
+    """(예측 행, 집단) 목록 → 표준화 값(신호별 평균·표준편차)과 집단별 중심. 워커의 판정(worker.verdict)도 같은 식을 쓴다."""
+    vals = {s: [float(r.get(s) or 0) for r, _ in rows] for s in feats}
+    mean = {s: sum(v) / len(v) for s, v in vals.items()}
+    sd = {s: (sum((x - mean[s]) ** 2 for x in v) / len(v)) ** 0.5 or 1.0 for s, v in vals.items()}
+    model = {"features": feats, "mean": mean, "sd": sd, "centroids": {}}
+    for g in groups:
+        vs = [_z(model, r) for r, gg in rows if gg == g]
+        if vs:
+            model["centroids"][g] = [sum(c) / len(vs) for c in zip(*vs, strict=True)]
+    return model
+
+
+def _z(model: dict, row: dict) -> list[float]:
+    return [(float(row.get(s) or 0) - model["mean"][s]) / model["sd"][s] for s in model["features"]]
+
+
+def nearest(model: dict, row: dict) -> tuple[str, dict[str, float]]:
+    """가장 가까운 집단과 집단별 거리 (표준화한 강도 벡터의 유클리드 거리)."""
+    v = _z(model, row)
+    dist = {
+        g: sum((a - b) ** 2 for a, b in zip(v, c, strict=True)) ** 0.5 for g, c in model["centroids"].items()
+    }
+    return min(dist, key=dist.get), dist
+
+
 def nearest_cv(by: dict, feats: list[str]) -> dict:
     """빌더 2~3개와 디자이너를 기준점(중심)으로 두고, 사이트를 가장 가까운 쪽으로 보낸다. 가장 가까운 게 AI 빌더면 AI.
 
@@ -231,25 +260,11 @@ def nearest_cv(by: dict, feats: list[str]) -> dict:
     pred, guess = [0] * len(rows), [""] * len(rows)
     for f in range(K):
         tr = [i for i in range(len(rows)) if fold[i] != f]
-        mean = {s: sum(float(rows[i][0].get(s) or 0) for i in tr) / len(tr) for s in feats}
-        sd = {
-            s: (sum((float(rows[i][0].get(s) or 0) - mean[s]) ** 2 for i in tr) / len(tr)) ** 0.5 or 1.0
-            for s in feats
-        }
-
-        def z(r, mean=mean, sd=sd):
-            return [(float(r.get(s) or 0) - mean[s]) / sd[s] for s in feats]
-
-        cent = {}
-        for g in groups:
-            vs = [z(rows[i][0]) for i in tr if rows[i][1] == g]
-            if vs:
-                cent[g] = [sum(c) / len(vs) for c in zip(*vs, strict=True)]
+        model = fit_centroids([rows[i] for i in tr], groups, feats)
         for i in range(len(rows)):
             if fold[i] != f:
                 continue
-            v = z(rows[i][0])
-            near = min(cent, key=lambda g: sum((a - b) ** 2 for a, b in zip(v, cent[g], strict=True)))
+            near = nearest(model, rows[i][0])[0]
             pred[i], guess[i] = int(near != "designer"), near
     p, rc, _ = precision_recall(labels, pred)
     de_pred = [q for q, lab in zip(pred, labels, strict=True) if not lab]
@@ -351,7 +366,7 @@ def write_yaml(a: dict, path: Path) -> None:
     import yaml
 
     doc = {
-        "_note": "eval/builder_thresholds.py --write 로 생성. 손으로 고치지 않는다. 아직 diagnose()에 연결하지 않음",
+        "_note": "eval/builder_thresholds.py --write 로 생성. 손으로 고치지 않는다. 진단 판정은 worker/verdict.py가 읽는다",
         "method": {"min_gap": MIN_GAP, "min_strength": MIN_S, "folds": K},
         "builders": {
             b: {
@@ -359,6 +374,7 @@ def write_yaml(a: dict, path: Path) -> None:
                 "n": v["n"],
                 "threshold": round(v["threshold"], 2),
                 "profile": v["profile"],
+                "weights": {s: weights(load_cfg())[s] for s in v["profile"]},
                 "cv_f1": round(v["cv"]["f1"], 2),
                 "designer_fpr": round(v["cv"]["fpr"], 2),
             }
@@ -370,6 +386,15 @@ def write_yaml(a: dict, path: Path) -> None:
             "profile": a["unified"][a["best_unified"]]["profile"],
             "cv_f1": round(a["unified"][a["best_unified"]]["cv"]["f1"], 2),
             "designer_fpr": round(a["unified"][a["best_unified"]]["cv"]["fpr"], 2),
+        },
+        # 가장 가까운 기준점 판정 (기본 판정, #110). 전체 데이터로 다시 맞춘 값
+        "nearest": {
+            "features": a["centroids"]["features"],
+            "mean": {k: round(v, 5) for k, v in a["centroids"]["mean"].items()},
+            "sd": {k: round(v, 5) for k, v in a["centroids"]["sd"].items()},
+            "centroids": {g: [round(x, 4) for x in c] for g, c in a["centroids"]["centroids"].items()},
+            "cv_balanced_accuracy": round(bacc(a["nearest"]), 2),
+            "designer_fpr": round(a["nearest"]["fpr"], 2),
         },
     }
     path.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")

@@ -7,7 +7,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from worker.contracts.diagnosis import PatternLevel, SignalScore
+from worker.contracts.diagnosis import PatternLevel, SignalScore, Verdict
 from worker.contracts.dna import PaletteColor, StyleDna
 from worker.contracts.style import Density, FontClass, RadiusGrade, ShadowGrade
 
@@ -82,6 +82,10 @@ class DiagnosisOut(BaseModel):
     pattern_count: int
     pattern_level: PatternLevel
     signals: list[SignalOut]
+    verdict: Verdict | None = Field(
+        None,
+        description="'AI 같다' 판정 (가장 가까운 기준점, #110). 신호 점수와 따로 보여 준다. 판정 전 진단이면 null",
+    )
 
 
 class Progress(BaseModel):
