@@ -8,12 +8,6 @@ import { useEffect } from "react";
 // 값은 레퍼런스(apekon.com)의 Lenis 설정과 같다. '움직임 줄이기' 설정이면 Lenis가 알아서 끈다.
 let instance: Lenis | null = null;
 
-/** 랜딩 안에서 부드럽게 이동할 때 (없으면 기본 스크롤) */
-export function scrollToY(y: number) {
-  if (instance) instance.scrollTo(y, { duration: 1.2 });
-  else window.scrollTo({ top: y, behavior: "smooth" });
-}
-
 /** 랜딩의 구간(id)으로 부드럽게 이동 */
 export function scrollToSection(id: string) {
   const el = document.getElementById(id);

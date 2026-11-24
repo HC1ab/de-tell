@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AFTER_SCORE, curve, ribbon, scanState, seg, SIGNALS, snap, TIMELINE } from "./landing.ts";
+import { AFTER_SCORE, curve, scanState, seg, SIGNALS, snap, TIMELINE } from "./landing.ts";
 
 test("seg는 구간 밖에서 0·1로 고정", () => {
   assert.equal(seg(0.1, 0.2, 0.4), 0);
@@ -19,13 +19,6 @@ test("스크롤에 따라 신호를 하나씩 찾고, 변신이 끝나면 점수
   const done = scanState(1);
   assert.equal(done.k, 1);
   assert.equal(done.score, AFTER_SCORE);
-});
-
-test("리본은 선 n개, 화면 안의 좌표", () => {
-  const lines = ribbon(0.3, 1000, 800, 10, 8);
-  assert.equal(lines.length, 10);
-  const nums = lines.join(" ").match(/-?\d+(\.\d+)?/g)!.map(Number);
-  assert.ok(nums.every((v) => v > -400 && v < 1400));
 });
 
 test("캐러셀: 가운데 카드는 정면, 멀수록 휘고 흐려진다", () => {

@@ -48,28 +48,6 @@ export function scanState(p: number) {
 }
 
 /**
- * 비틀리는 선 리본 (두 번째 구간 배경). 중심선 c(x)를 따라 폭 w(x)로 n개의 선을 펼친다.
- * w가 0을 지나면 선들이 한 점에 모였다 뒤집혀 '꼬인' 모양이 된다. t는 스크롤 진행도.
- */
-export function ribbon(t: number, width: number, height: number, n = 56, steps = 36): string[] {
-  const lines: string[] = [];
-  for (let i = 0; i < n; i++) {
-    const u = i / (n - 1) - 0.5;
-    let d = "";
-    for (let j = 0; j <= steps; j++) {
-      const x = j / steps;
-      const c = height * (0.55 + 0.22 * Math.sin(x * Math.PI * 1.3 + t * 2.4));
-      const w = height * 0.34 * Math.cos(x * Math.PI * 1.7 - t * 3.1 + 0.6);
-      const y = c + u * 2 * w;
-      d += `${j ? "L" : "M"}${(x * width).toFixed(1)} ${y.toFixed(1)}`;
-    }
-    lines.push(d);
-  }
-  return lines;
-}
-
-
-/**
  * 원통형 캐러셀에서 가운데로부터 offset(카드 칸 수)만큼 떨어진 카드의 자리.
  * 가운데 카드는 정면, 멀어질수록 안쪽으로 휘고 흐려진다.
  */
