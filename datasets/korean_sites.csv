@@ -8,32 +8,46 @@ ai06,ai,https://festi-play.lovable.app/,페스티플레이,행사·B2B 서비스
 ai07,ai,https://hyosin-sparkle-folio.lovable.app/,이효신 포트폴리오,개인 포트폴리오,검색(site:lovable.app),lovable,lovable.app 도메인,0
 ai08,ai,https://alih.lovable.app/,아시아리그 아이스하키,스포츠 정보,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
 ai09,ai,https://namecard-maker.lovable.app/,크리스마스 3D 명함,명함·제작 도구,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
-ai10,ai,https://card-hug-page.lovable.app/,디지털 명함,명함·제작 도구,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai10,ai,https://card-hug-page.lovable.app/,디지털 명함,명함·제작 도구,korea.lovable.app 갤러리,lovable,lovable.app 도메인,1
 ai11,ai,https://message-of-hope.lovable.app/,희망사주,타로·운세,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
-ai12,ai,https://prompt-flip-box.lovable.app/,상위 1% GPT 프롬프트,콘텐츠 라이브러리,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
-ai13,ai,https://tteokguk.lovable.app/,복 담은 떡국,이벤트·소셜,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai12,ai,https://prompt-flip-box.lovable.app/,상위 1% GPT 프롬프트,콘텐츠 라이브러리,korea.lovable.app 갤러리,lovable,lovable.app 도메인,1
+ai13,ai,https://tteokguk.lovable.app/,복 담은 떡국,이벤트·소셜,korea.lovable.app 갤러리,lovable,lovable.app 도메인,1
 ai14,ai,https://babycheck.lovable.app/,베비체크,육아 앱,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
-ai15,ai,https://memorization.lovable.app/,암기준섹,교육 앱,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
-ai16,ai,https://eastsea-wishes.lovable.app/,새해 소원 유리병,이벤트·소셜,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai15,ai,https://memorization.lovable.app/,암기준섹,교육 앱,korea.lovable.app 갤러리,lovable,lovable.app 도메인,1
+ai16,ai,https://eastsea-wishes.lovable.app/,새해 소원 유리병,이벤트·소셜,korea.lovable.app 갤러리,lovable,lovable.app 도메인,1
 ai17,ai,https://persona-theater.lovable.app/,Persona Theater,B2B SaaS,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
 ai18,ai,https://fresh-spotlight.lovable.app/,ProductHuntKR,테크 뉴스,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
 ai19,ai,https://mongle.lovable.app/,몽글 꿈해몽,타로·운세,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
 ai20,ai,https://mindful-stroke.lovable.app/,힐링 드로잉,웰니스 앱,korea.lovable.app 갤러리,lovable,lovable.app 도메인,1
-ai21,ai,https://tactile-acrylic-spin.lovable.app/,3D 아크릴 명함,명함·제작 도구,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
-ai22,ai,https://heymong-ai.lovable.app/,꿈돼지,타로·운세,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai21,ai,https://tactile-acrylic-spin.lovable.app/,3D 아크릴 명함,명함·제작 도구,korea.lovable.app 갤러리,lovable,lovable.app 도메인,1
+ai22,ai,https://heymong-ai.lovable.app/,꿈돼지,타로·운세,korea.lovable.app 갤러리,lovable,lovable.app 도메인,1
 ai23,ai,https://tegen-lab.lovable.app/,Tegen Lab,심리 테스트,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
-ai24,ai,https://waii-street.lovable.app/,wAIl Street Simulator,게임,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
-ai25,ai,https://manitto-secret-gift.lovable.app/,마니또 게임,이벤트·소셜,korea.lovable.app 갤러리,lovable,lovable.app 도메인,0
+ai24,ai,https://waii-street.lovable.app/,wAIl Street Simulator,게임,korea.lovable.app 갤러리,lovable,lovable.app 도메인,1
+ai25,ai,https://manitto-secret-gift.lovable.app/,마니또 게임,이벤트·소셜,korea.lovable.app 갤러리,lovable,lovable.app 도메인,1
 ai26,ai,https://korea.lovable.app/,Lovable Community Korea,커뮤니티,검색(site:lovable.app),lovable,lovable.app 도메인,0
-ai27,ai,https://arxiv-paper-saver.lovable.app/,arXiv Smart Downloader,생산성 도구,검색(site:lovable.app),lovable,lovable.app 도메인,0
+ai27,ai,https://arxiv-paper-saver.lovable.app/,arXiv Smart Downloader,생산성 도구,검색(site:lovable.app),lovable,lovable.app 도메인,1
 ai28,ai,https://claude-code-landing-tan.vercel.app/,DAYFOCUS LAB,교육·클래스,검색(site:vercel.app),claude-code(추정),프로젝트명 claude-code-landing·Next.js,0
 ai29,ai,https://booclass1.vercel.app/,부스트클래스,교육·클래스,검색(site:vercel.app),vibe-coding(추정),사이트가 바이브코딩 홈페이지 강의,0
 ai30,ai,https://nanassam-classes.vercel.app/,나나쌤 디지털·AI 교육,교육·클래스,검색(site:vercel.app),vibe-coding(추정),Tailwind CDN 단일 파일·Pretendard,0
+ai31,ai,https://dabok-bokyori-ishswpt.gamma.site/,다복 복요리 전문점,음식점,검색(site:gamma.site),gamma,gamma.site 도메인 (Gamma가 AI로 생성한 사이트),0
+ai32,ai,https://samsungfire-consulting-z0q3cj0.gamma.site/,보험 컨설팅 서비스,보험 상담,검색(site:gamma.site),gamma,gamma.site 도메인 (Gamma가 AI로 생성한 사이트),0
+ai33,ai,https://regal-horse-ild0dkx.gamma.site/,대한간호학원,교육·학원,검색(site:gamma.site),gamma,gamma.site 도메인 (Gamma가 AI로 생성한 사이트),0
+ai34,ai,https://hobby-department-rzkrxq1.gamma.site/,존클코리아 취미백화점,쇼핑·취미,검색(site:gamma.site),gamma,gamma.site 도메인 (Gamma가 AI로 생성한 사이트),0
+ai35,ai,https://jeju-gamseong-moiso-ilq6dd0.gamma.site/,제주 모이소,카페·숙소 복합공간,검색(site:gamma.site),gamma,gamma.site 도메인 (Gamma가 AI로 생성한 사이트),0
+ai36,ai,https://aimusic-tlr4oh4.gamma.site/,M9아카데미 AI 음악 작곡 학원,교육·학원,검색(site:gamma.site),gamma,gamma.site 도메인 (Gamma가 AI로 생성한 사이트),0
+ai37,ai,https://merrybonbon.replit.app/,메리봉봉 공산성점,디저트 카페,검색(site:replit.app),replit(추정),replit.app 도메인 (Replit Agent 기본 배포),0
+ai38,ai,https://gitestay.replit.app/,지트 농촌관광 숙박,숙박,검색(site:replit.app),replit(추정),replit.app 도메인 (Replit Agent 기본 배포),0
+ai39,ai,https://reengki.replit.app/,링키영어 가맹 안내,교육 프랜차이즈,검색(site:replit.app),replit(추정),replit.app 도메인 (Replit Agent 기본 배포),0
+ai40,ai,https://nfcmissioncenter.replit.app/,New Frontier Church 선교관,종교·공간 대여,검색(site:replit.app),replit(추정),replit.app 도메인 (Replit Agent 기본 배포),0
 air1,ai,https://ai-practical-2nd-v3.vercel.app/,AI 실무완성 클래스 2기,교육·클래스,검색(site:vercel.app),미확인,Next.js·Pretendard,1
 air2,ai,https://elliekim1004.netlify.app/,AI 교육 & 컨설팅 퍼스널 랜딩,개인 브랜딩,검색(site:netlify.app),vibe-coding(추정),Tailwind CDN 단일 파일,0
 air3,ai,https://hongmangbo-idiv.vercel.app/,LMK재경 AI 영상 제작 클래스,교육·클래스,검색(site:vercel.app),미확인,Pretendard,1
 air4,ai,https://vocajjang.vercel.app/,속성보카,교육 앱,검색(site:vercel.app),미확인,Inter,1
 air5,ai,https://dtb-music.vercel.app/,DTB Music Studio,음악 학원·연습실,검색(site:vercel.app),미확인,,1
+air6,ai,https://itcc--7udf582.gamma.site/,ITCC 스윗알리썸 공방,공방·클래스,검색(site:gamma.site),gamma,gamma.site 도메인 (Gamma가 AI로 생성한 사이트),1
+air7,ai,https://byeol-surgery-rk5c924.gamma.site/,별 성형외과,병원,검색(site:gamma.site),gamma,gamma.site 도메인 (Gamma가 AI로 생성한 사이트),1
+air8,ai,https://saladbap--9nvybbj.gamma.site/,샐러드밥 전수창업,창업·음식점,검색(site:gamma.site),gamma,gamma.site 도메인 (Gamma가 AI로 생성한 사이트),1
+air9,ai,https://hanokstay.replit.app/,한옥스테이 목화,숙박 (ai38과 같은 템플릿),검색(site:replit.app),replit(추정),replit.app 도메인 (Replit Agent 기본 배포),1
 de01,designer,https://ordinarypeople.info/,오디너리피플,디자인 스튜디오,Design Compass 국내 스튜디오 20,squarespace,,0
 de02,designer,https://everyday-practice.com/,일상의실천,디자인 스튜디오,Design Compass 국내 스튜디오 20,wordpress,,0
 de03,designer,https://total-impact.net/,토탈임팩트,디자인 스튜디오,Design Compass 국내 스튜디오 20,custom,,0
