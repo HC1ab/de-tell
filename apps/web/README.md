@@ -4,12 +4,17 @@ Next.js (App Router) + TypeScript 프론트 (#18~).
 
 ## 실행
 
+필요한 것: Node.js 20.9 이상 (Next.js 16)
+
 ```bash
 cd apps/web
-npm install
+npm install          # git pull 뒤에는 의존성이 바뀌었을 수 있으니 다시
 npm run dev:mock     # API 없이 목업 데이터로 (http://localhost:3000)
 npm run dev          # 실제 API로. 루트에서 docker compose up -d --build 먼저
 ```
+
+- 주소: `/` 랜딩, `/start` 진단 시작, `/pricing` 요금제, `/projects/{id}/diagnosis` 진단 결과
+- 예전 화면이 보이면: 개발 서버가 전에 만든 결과를 캐시로 내보내는 경우입니다 (라우트를 옮긴 뒤 자주 생김). 서버를 끄고 `.next` 폴더를 지운 뒤 다시 켭니다
 
 - Windows(cmd·PowerShell)에서는 `dev:mock` 대신 `apps/web/.env.local`에 `NEXT_PUBLIC_MOCK=1`을 넣고 `npm run dev`
 - 브라우저는 `/api/...`만 부르고 Next가 API 서버(`API_ORIGIN`, 기본 `http://localhost:8000`)로 넘깁니다. 서버가 주는 상대 주소(`job.url`, 스냅샷 파일)를 그대로 쓸 수 있습니다
