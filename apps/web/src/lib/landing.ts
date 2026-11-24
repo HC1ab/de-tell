@@ -13,16 +13,16 @@ export const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a))
 export const ease = (k: number) => k * k * (3 - 2 * k);
 
 /**
- * 첫 구간 타임라인 (p 기준). 신호를 하나씩 찾고(scan) → 삼각형 철망 구가 일렁이며 커지고(zoom) →
+ * 첫 구간 타임라인 (p 기준). 신호를 하나씩 찾고(scan) → 사이트가 확대되며 어두워지고 삼각형 면이 덮고(zoom) →
  * 삼각형이 가운데서부터 떠나며 흰 화면이 드러나고(burst) → 검은 화면으로 넘어간다(reveal).
  * morph는 점수가 내려가는 구간
  */
 export const TIMELINE = {
   scan: [0.05, 0.3],
-  zoom: [0.33, 0.56],
-  burst: [0.56, 0.84],
-  reveal: [0.87, 0.96],
-  morph: [0.56, 0.9],
+  zoom: [0.33, 0.45],
+  burst: [0.45, 0.8],
+  reveal: [0.84, 0.95],
+  morph: [0.45, 0.9],
 } as const;
 
 export const SIGNALS = [

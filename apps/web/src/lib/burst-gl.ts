@@ -1,6 +1,6 @@
-// 변신 구간의 GPU 효과 (레퍼런스: apekon.com의 '구가 깨지며 삼각형이 떠나는' 전환을 분석해 새로 작성).
-// 1) 삼각형 철망 구가 일렁이며 커져 화면을 채운다 (uWave)
-// 2) 화면은 한 변 30 CSS px의 흑연색 삼각형 면으로 덮이고, 가운데서 경계가 퍼진다 (uBurst)
+// 변신 구간의 GPU 효과 (레퍼런스: apekon.com의 '삼각형이 떠나며 흰 화면이 열리는' 전환을 분석해 새로 작성).
+// 1) AI 사이트가 어두워지며 한 변 30 CSS px의 흑연색 삼각형 면이 화면을 덮는다 (uWave)
+// 2) 가운데서 경계가 퍼진다 (uBurst)
 // 3) 경계 뒤 띠(폭 0.46) 안에서 삼각형이 제각각 하얘지며 자기 중심으로 오그라들고, 깜빡이고, 맥동한다.
 //    띠 근처에서는 빨강·초록·파랑이 어긋나 무지개빛으로 갈라진다. 떠난 자리는 투명 → 아래 흰 화면이 보인다.
 import { createQuad, NOISE } from "./gl-quad.ts";
@@ -15,38 +15,7 @@ uniform float uWave;
 uniform float uBurst;
 ${NOISE}
 
-// ── 1) 삼각형 철망 구 ───────────────────────────────
-vec3 lattice(vec2 p, out float up) {
-  vec2 s = vec2(p.x - p.y * 0.57735, p.y * 1.1547);
-  vec2 cell = floor(s);
-  vec2 f = fract(s);
-  up = step(1.0, f.x + f.y);
-  return vec3(min(min(f.x, f.y), abs(1.0 - f.x - f.y)), cell);
-}
-
-vec4 orb(vec2 p, float t) {
-  float far = length(uRes / uRes.y * 0.5);
-  float R = mix(0.2, far * 1.3, uWave * uWave);
-  float ang = atan(p.y, p.x);
-  float wob = (noise(vec2(ang * 1.6 + 4.0, t * 0.7)) - 0.5) * 0.16 + (noise(vec2(ang * 4.0, t * 1.1)) - 0.5) * 0.06;
-  float rr = length(p) / (R * (1.0 + wob * (0.4 + uWave)));
-  float inside = 1.0 - smoothstep(0.97, 1.0, rr);
-  float z = sqrt(max(0.0, 1.0 - rr * rr));
-  vec2 sp = p / R / (0.3 + 0.7 * z);
-  sp += (vec2(noise(sp * 1.3 + t * 0.35), noise(sp * 1.3 - t * 0.35 + 7.0)) - 0.5) * 0.35;
-  sp.x += t * 0.06;
-  float up;
-  vec3 g = lattice(sp * 7.5, up);
-  float id = hash(g.yz + up * 13.0);
-  float line = 1.0 - smoothstep(0.0, 0.045, g.x);
-  float rim = pow(1.0 - z, 2.2);
-  float twinkle = step(0.975, fract(id * 7.31 + t * 0.12)) * z;
-  float a = inside * clamp(line * (0.22 + 0.78 * rim) + twinkle * 0.14 + rim * 0.06, 0.0, 1.0) * smoothstep(0.0, 0.12, uWave);
-  float dim = smoothstep(0.0, 0.45, uWave) * 0.92;
-  return vec4(vec3(0.88) * a, a) + vec4(0.0, 0.0, 0.0, dim) * (1.0 - a);
-}
-
-// ── 2·3) 화면에 고정된 삼각형 면과 퍼지는 경계 ─────────────────
+// ── 화면에 고정된 삼각형 면과 퍼지는 경계 ─────────────────
 const float SIDE = 30.0;
 
 // CSS px 점 q가 든 삼각형: 칸(id), 무게중심(c, CSS px), 무게중심 좌표(b, 꼭짓점 셋에 대한 몫)
@@ -96,12 +65,10 @@ void main() {
   vec2 q = vUv * css;
   vec2 centre = css * 0.5;
   vec2 halfSize = css * 0.5;
-  vec2 p = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
 
-  vec4 col = orb(p, t);
-
-  // 구가 화면을 다 채울 무렵 삼각형 면으로 넘어간다
-  float cover = smoothstep(0.8, 1.0, uWave);
+  // 뒤의 AI 사이트를 어둡게 덮고(premultiplied 검정), 그 위로 삼각형 면이 깔린다
+  vec4 col = vec4(0.0, 0.0, 0.0, smoothstep(0.0, 0.6, uWave) * 0.92);
+  float cover = smoothstep(0.45, 1.0, uWave);
   if (cover > 0.0) {
     float front = uBurst * 1.55 - 0.05;
     vec2 g = shard(q, centre, halfSize, front, t);

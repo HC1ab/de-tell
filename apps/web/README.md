@@ -45,7 +45,7 @@ src/components/reference-panel.tsx  참고 디자인 입력·추출 결과 확�
 src/components/landing/         랜딩 스크롤 연출: 변신 무대·이렇게 고칩니다(7단계)·사례 캐러셀·요금제·우측 위 메뉴·페이지 뒤 고정 배경
 src/lib/landing.ts              랜딩 계산 (진행도 구간, 캐러셀 자리·멈춤)
 src/lib/gl-quad.ts              화면 한 장짜리 WebGL 셰이더 실행기
-src/lib/burst-gl.ts             변신 구간 셰이더 (삼각형 철망 구 → 삼각형이 떠나는 고리)
+src/lib/burst-gl.ts             변신 구간 셰이더 (삼각형 면이 덮고 → 삼각형이 떠나며 열리는 고리)
 src/lib/silk-gl.ts              비단 주름 배경 셰이더 (검정, 흰 음화)
 src/lib/use-section-frame.ts    구간 진행도를 매 프레임 관성 있게 넘기는 훅 (React 다시 그리기 없음)
 src/lib/diagnosis.ts            근거 선택자 → 스타일 트리 bbox, 등급·묶음 라벨 (#20)
