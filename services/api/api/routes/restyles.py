@@ -176,7 +176,9 @@ def start_restyle(
 @router.get("/selections/{selection_id}/restyles", response_model=RestyleList)
 def list_restyles(
     selection_id: uuid.UUID,
-    include_hidden: bool = Query(False, description="보존 검증을 통과하지 못한 안도 포함 (디버깅용)"),
+    include_hidden: bool = Query(
+        False, description="숨긴 안(보존 검증 또는 참고 디자인 가드에 실패한 안)도 포함 (디버깅용)"
+    ),
     db: Session = Depends(get_db),
 ) -> RestyleList:
     if db.get(m.Selection, selection_id) is None:
