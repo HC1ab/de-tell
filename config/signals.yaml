@@ -78,6 +78,8 @@ signals:
     fix: 제목·본문 글꼴을 1~2종으로 뚜렷이 다르게 바꾸고 타입 스케일 설정
     params:
       default_fonts: [Inter, Roboto, Open Sans, Lato, Arial, system-ui, -apple-system]
+      # 글꼴을 고르지 않은 상태: Tailwind 기본 스택 맨 앞과 브라우저·OS 기본 (#14)
+      default_stack_fonts: [ui-sans-serif, BlinkMacSystemFont, Segoe UI, Helvetica Neue, Helvetica, sans-serif, serif, Times New Roman, Times]
       korean_default_fonts: []  # Pretendard·Noto Sans KR 포함 여부는 #23에서 결정 (6.3절)
 
   S06:
@@ -114,6 +116,10 @@ signals:
       font_size_max_px: 14
       letter_spacing_min_em: 0.05
       min_count: 3
+      # 제목 위 눈썹 라벨 (#14)
+      eyebrow_max_chars: 24        # 라벨 글자 수 상한
+      eyebrow_size_ratio_max: 0.6  # 라벨 글자 크기 ≤ 제목의 이 배수
+      eyebrow_gap_max_px: 40       # 라벨 아래 ~ 제목 위 간격
 
   S09:
     name: 가운데 히어로 + 제목 위 알약 배지
