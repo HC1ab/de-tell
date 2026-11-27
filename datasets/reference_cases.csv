@@ -1,0 +1,11 @@
+case_id,site_id,input,reference,attrs,strength,note
+r01,tp01,url,https://toss.im/,color,30,
+r02,tp02,screenshot,https://fritz.co.kr/,font,60,
+r03,tp03,url,https://www.daangn.com/kr/,shape,90,
+r04,tp04,url,https://www.kurly.com/main,color|shape,60,
+r05,tp05,url,https://www.29cm.co.kr/,color|font,90,
+r06,tp06,screenshot,https://brunch.co.kr/,font|shape,60,
+r07,tp07,url,https://everyday-practice.com/,color|font|shape,60,세 속성 모두 60% (13절)
+r08,tp08,screenshot,https://www.millie.co.kr/,color|font|shape,60,세 속성 모두 60% (13절)
+r09,tp09,url,http://www.ag.co.kr/,color,90,
+r10,tp10,url,https://designhouse.co.kr/,shape,30,
