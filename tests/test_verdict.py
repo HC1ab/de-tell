@@ -5,7 +5,15 @@ import sys
 from pathlib import Path
 
 from worker.collector.schema import DESKTOP, BBox, PageInfo, StyleNode, StyleTree
-from worker.contracts.diagnosis import Diagnosis, FixGroup, Grade, PatternLevel, SignalResult, SignalScore
+from worker.contracts.diagnosis import (
+    Diagnosis,
+    FixGroup,
+    Grade,
+    PatternLevel,
+    SignalResult,
+    SignalScore,
+    Verdict,
+)
 from worker.verdict import detect_builder, judge, load_profiles, nearest
 
 PROFILES = {
@@ -106,3 +114,16 @@ def test_repo_profiles_are_consistent():
     assert set(m["centroids"]) >= {"designer", "gamma", "replit", "lovable"}
     assert all(len(c) == len(m["features"]) for c in m["centroids"].values())
     assert nearest(m, {})[0] == "designer"  # 신호가 하나도 없는 사이트는 디자이너 쪽
+
+
+def test_detected_builder_means_looks_ai_even_if_nearest_is_designer():
+    v = judge(_diag(S02=0.0), {"C07": SignalResult(strength=0.0)}, _tree("https://x.gamma.site/"), PROFILES)
+    assert v.nearest == "designer" and v.detected_builder == "gamma" and v.looks_ai
+    v = judge(_diag(S02=0.0), {"C07": SignalResult(strength=0.0)}, _tree(), PROFILES)
+    assert v.nearest == "designer" and v.detected_builder is None and not v.looks_ai
+
+
+def test_evidence_names_follow_evidence_order():
+    v = judge(_diag(S02=0.0), {"C07": SignalResult(strength=0.9)}, _tree(), PROFILES)
+    assert len(v.evidence_names) == len(v.evidence) == 1 and v.evidence_names[0] != "C07"
+    assert Verdict.model_validate({"looks_ai": True, "nearest": "x", "distances": {}}).evidence_names == []

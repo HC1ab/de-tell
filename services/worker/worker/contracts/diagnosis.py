@@ -72,6 +72,10 @@ class Verdict(BaseModel):
         default_factory=list,
         description="가장 가까운 빌더의 'AI 티' 신호 중 이 사이트에 있는 것 (설명용, 신호·후보 ID)",
     )
+    evidence_names: list[str] = Field(
+        default_factory=list,
+        description="evidence와 같은 순서의 한글 신호 이름 (예전에 저장된 판정에는 없어 빈 목록)",
+    )
     detected_builder: str | None = Field(None, description="주소·배지로 확인한 빌더. 모르면 None")
     builder_score: float | None = Field(None, description="확인한 빌더 전용 프로필 점수 0~100")
     builder_threshold: float | None = Field(

@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 from common.settings import get_settings
 from worker.collector.schema import StyleTree
 from worker.contracts.diagnosis import Diagnosis, SignalResult, Verdict
+from worker.signals.base import load_config
 
 PRESENT = 0.1  # 신호가 '있다'고 보는 강도 (pattern_levels.min_strength와 같게)
 
@@ -67,6 +68,8 @@ def judge(
     builders = prof.get("builders", {})
     evidence = [s for s in builders.get(near, {}).get("profile", []) if row.get(s, 0.0) > PRESENT]
 
+    cfg = load_config()
+    names = {i: v["name"] for k in ("signals", "candidates") for i, v in cfg.get(k, {}).items()}
     detected = detect_builder(tree)
     score = threshold = None
     if detected in builders:
@@ -76,10 +79,11 @@ def judge(
         threshold = b["threshold"]
 
     return Verdict(
-        looks_ai=near != "designer",
+        looks_ai=near != "designer" or detected is not None,  # 빌더가 확인되면 신호가 약해도 AI 쪽
         nearest=near,
         distances={g: round(d, 2) for g, d in dist.items()},
         evidence=evidence,
+        evidence_names=[names.get(e, e) for e in evidence],
         detected_builder=detected,
         builder_score=score,
         builder_threshold=threshold,
