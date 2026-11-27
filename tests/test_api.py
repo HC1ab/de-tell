@@ -519,6 +519,11 @@ def test_diagnose_then_get_diagnosis(client, monkeypatch):
     assert s17["strength"] == 1 and s17["target_count"] == 1 and s17["selectors"] == ["html"]
     assert d["total_score"] == 5 and d["removable_score"] == 0  # S17은 '제안만' 묶음
     assert d["pattern_count"] == 1 and d["pattern_level"] == "low"
+    v = d["verdict"]  # 'AI 같다' 판정 (#110)
+    assert v["nearest"] in {"gamma", "replit", "lovable", "designer"} and set(v["distances"]) >= {"designer"}
+    assert v["looks_ai"] == (v["nearest"] != "designer") and j["result"]["looks_ai"] == v["looks_ai"]
+    assert set(v["candidates"]) == {f"C{i:02d}" for i in range(1, 9)}
+    assert len(v["evidence_names"]) == len(v["evidence"])
 
 
 def test_diagnose_excludes_locked(client, monkeypatch):

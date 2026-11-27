@@ -20,6 +20,8 @@ from worker.collector.upload import read_zip
 from worker.reference.from_screenshot import extract_from_screenshots
 from worker.reference.from_url import extract_from_tree
 from worker.signals.base import diagnose
+from worker.signals.candidates import run_candidates
+from worker.verdict import judge
 
 _FILES = (
     ("page.html", "text/html; charset=utf-8"),
@@ -299,6 +301,8 @@ def diagnose_project(project_id: str, locked: list[str] | None = None) -> dict:
 
     report_progress("신호 판정 중", 40)
     result = diagnose(trees["desktop"], trees.get("mobile"), locked=locked or [])
+    # 'AI 같다' 판정 (#110): 후보 신호까지 재서 빌더·디자이너 기준점 중 가장 가까운 쪽
+    verdict = judge(result, run_candidates(trees["desktop"], locked=locked or []), trees["desktop"])
 
     report_progress("저장 중", 90)
     with session_scope() as s:
@@ -310,13 +314,19 @@ def diagnose_project(project_id: str, locked: list[str] | None = None) -> dict:
             pattern_count=result.pattern_count,
             pattern_level=result.pattern_level.value,
             signals=result.signals,
+            verdict=verdict,
         )
         s.add(row)
         s.flush()
         diagnosis_id = str(row.id)
 
     report_progress("완료", 100)
-    return {"project_id": project_id, "diagnosis_id": diagnosis_id, "total_score": result.total_score}
+    return {
+        "project_id": project_id,
+        "diagnosis_id": diagnosis_id,
+        "total_score": result.total_score,
+        "looks_ai": verdict.looks_ai if verdict else None,
+    }
 
 
 # ───────────────────────── 참고 디자인 (#29) ─────────────────────────
