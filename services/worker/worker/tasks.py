@@ -18,6 +18,7 @@ from common.queue import report_error, report_progress
 from worker.collector.schema import StyleTree
 from worker.collector.snapshot import CollectError, Snapshot, capture_url
 from worker.collector.upload import read_zip
+from worker.contracts.diagnosis import signal_deltas
 from worker.reference.from_screenshot import extract_from_screenshots
 from worker.reference.from_url import extract_from_tree
 from worker.signals.base import diagnose
@@ -199,6 +200,7 @@ def restyle_project(selection_id: str) -> dict:
                 project_id=uuid.UUID(project_id), selection_id=uuid.UUID(selection_id), variant=i,
                 label=v.variant.label, token_plan=v.variant, style_vector=v.vector, visible=v.visible,
                 score_after=v.diagnosis_after.total_score if v.diagnosis_after else None,
+                signal_scores=signal_deltas(result.diagnosis, v.diagnosis_after),
                 prompt_version=result.plan.prompt_version, model_version=result.plan.model_version,
             )  # fmt: skip
             s.add(row)

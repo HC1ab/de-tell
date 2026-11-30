@@ -34,7 +34,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from common.db.types import PydanticJSONB
-from worker.contracts.diagnosis import PatternLevel, SignalScore, Verdict
+from worker.contracts.diagnosis import PatternLevel, SignalDelta, SignalScore, Verdict
 from worker.contracts.dna import StyleDna
 from worker.contracts.guards import GuardKind, GuardResult
 from worker.contracts.selection import Locks, Mood, Preset, RefAttr, Strength
@@ -184,6 +184,8 @@ class Restyle(_Id, _Created, Base):
     css_patch_path: Mapped[str | None] = mapped_column(Text)
     style_vector: Mapped[StyleVector | None] = mapped_column(PydanticJSONB(StyleVector))
     score_after: Mapped[float | None] = mapped_column(Float)
+    # 신호별 수정 전후 (#114). 전후 모두 0인 신호는 없다
+    signal_scores: Mapped[list[SignalDelta] | None] = mapped_column(PydanticJSONB(list[SignalDelta]))
     visible: Mapped[bool] = mapped_column(Boolean, default=True)  # 보존 검증·참고 가드 실패 시 False
     prompt_version: Mapped[str] = mapped_column(String(64))
     model_version: Mapped[str] = mapped_column(String(128))
