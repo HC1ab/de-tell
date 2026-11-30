@@ -1,0 +1,56 @@
+# 데모·배포용 덧씌우기 (#50). 서버 한 대에서:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# 자세한 순서는 docs/deploy.md
+
+services:
+  # 내부 서비스는 밖으로 포트를 열지 않는다 (compose 안에서만 접근)
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+  redis:
+    ports: !reset []
+    restart: unless-stopped
+  seaweedfs:
+    ports: !reset []
+    restart: unless-stopped
+  api:
+    ports: !reset []
+    restart: unless-stopped
+  worker:
+    restart: unless-stopped
+    # 수집 작업 하나가 Chromium 2개를 띄운다 (#113). 서버 메모리에 맞춰 조절
+    deploy:
+      replicas: ${WORKER_REPLICAS:-2}
+  cleaner:
+    restart: unless-stopped
+
+  web:
+    build:
+      context: apps/web
+      args:
+        API_ORIGIN: http://api:8000
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # 유일한 입구: HTTPS, /api → api, 나머지 → web, 업로드 크기 제한
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - api
+
+volumes:
+  caddy_data:
+  caddy_config:

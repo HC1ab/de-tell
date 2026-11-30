@@ -93,3 +93,20 @@ jobs:
         run: docker compose logs
       - if: always()
         run: docker compose down -v
+
+  prod:
+    name: Production config (compose·Caddy·web image)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: compose 설정
+        run: SITE_ADDRESS=demo.example.com docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+      - name: 밖으로 열린 포트는 80·443뿐
+        run: |
+          ports=$(docker compose -f docker-compose.yml -f docker-compose.prod.yml config --format json | jq -r '[.services[] | .ports[]?.published] | map(tostring) | sort | join(",")')
+          echo "published: $ports"
+          [ "$ports" = "443,80" ]
+      - name: Caddyfile
+        run: docker run --rm -v "$PWD/docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -e SITE_ADDRESS=demo.example.com caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+      - name: web 이미지 빌드
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml build web
