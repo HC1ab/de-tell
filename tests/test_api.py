@@ -626,3 +626,64 @@ def test_hidden_variant_cannot_be_shared(client, shareable):
     hidden = next(r for r in restyles if not r["visible"])  # 보존 검증 실패 안
     assert client.post(f"/api/restyles/{hidden['id']}/shares", json={"consent": True}).status_code == 404
     assert client.get("/api/shares/nope").status_code == 404
+
+
+def test_restyle_exposes_signal_scores_before_after(client, monkeypatch):
+    """#114: 3안 비교 화면이 쓰는 안별 신호 전후와 남은 신호."""
+    from worker import pipeline
+    from worker.collector import render
+    from worker.contracts.diagnosis import Diagnosis, FixGroup, Grade, PatternLevel, SignalScore
+    from worker.contracts.guards import GuardKind, GuardResult
+
+    def sig(sid, strength):
+        return SignalScore(
+            id=sid,
+            name=sid,
+            area="color",
+            grade=Grade.P0,
+            weight=10,
+            group=FixGroup.REMOVABLE,
+            strength=strength,
+            score=10 * strength,
+        )
+
+    def diag(*s):
+        return Diagnosis(
+            total_score=sum(x.score for x in s),
+            removable_score=0,
+            pattern_count=0,
+            pattern_level=PatternLevel.LOW,
+            signals=list(s),
+        )
+
+    class NoBrowser:
+        def __init__(self, **kw): ...
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a): ...
+
+    def fake(snapshot, selection, **kw):
+        res = _fake_pipeline_result(snapshot)
+        res.diagnosis = diag(sig("S01", 1.0), sig("S09", 1.0))
+        for v in res.variants:
+            v.diagnosis_after = diag(sig("S01", 0.0), sig("S09", 1.0))
+            v.guards[1] = GuardResult(
+                kind=GuardKind.REGATE,
+                passed=False,
+                retry_signals=["S09"],
+                reasons=["가운데 정렬 히어로가 남음"],
+            )
+        return res
+
+    monkeypatch.setattr(render, "Renderer", NoBrowser)
+    monkeypatch.setattr(pipeline, "restyle", fake)
+    pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
+    sel = client.post(f"/api/projects/{pid}/restyles", json={}).json()["selection_id"]
+    first = client.get(f"/api/selections/{sel}/restyles").json()["restyles"][0]
+    by_id = {s["id"]: s for s in first["signals"]}
+    assert (by_id["S01"]["score_before"], by_id["S01"]["score_after"]) == (10, 0)
+    assert (by_id["S09"]["score_before"], by_id["S09"]["score_after"]) == (10, 10)
+    assert first["score_after"] == 10
+    assert first["remaining_signals"] == ["S09"]
+    assert client.get(f"/api/restyles/{first['id']}").json()["signals"] == first["signals"]

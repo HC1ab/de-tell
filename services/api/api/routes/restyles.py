@@ -16,6 +16,7 @@ from common import storage
 from common.db import models as m
 from common.errors import AppError, NotFound
 from common.queue import RESULT_TTL_S
+from worker.contracts.diagnosis import SignalDelta
 from worker.contracts.selection import Selection
 from worker.contracts.style import StyleVector
 from worker.contracts.tokens import Variant
@@ -73,6 +74,14 @@ class RestyleOut(BaseModel):
     score_after: float | None = Field(
         description="수정 후 신호 점수 0~100 (재진단 게이트가 같은 검사기로 다시 판정). 수정 전 점수는 GET .../diagnosis"
     )
+    signals: list[SignalDelta] = Field(
+        default_factory=list,
+        description="신호별 수정 전후 강도·점수 (#114). 전후 모두 0인 신호는 빠진다. 이름·등급은 진단과 같다",
+    )
+    remaining_signals: list[str] = Field(
+        default_factory=list,
+        description="3회 보정 뒤에도 남은 '없앨 수 있는' P0 신호 ID (재진단 게이트). 이유는 guards[kind=regate].reasons",
+    )
     reference: ReferenceOut | None = Field(None, description="참고 디자인 반영 지표 (FR-18·26)")
     token_plan: Variant
     style_vector: StyleVector | None
@@ -104,6 +113,10 @@ def _out(r: m.Restyle) -> RestyleOut:
         label=r.label,
         visible=r.visible,
         score_after=r.score_after,
+        signals=r.signal_scores or [],
+        remaining_signals=next(
+            (g.result.retry_signals for g in r.guard_checks if g.kind == "regate" and not g.passed), []
+        ),
         reference=_reference(r),
         token_plan=r.token_plan,
         style_vector=r.style_vector,

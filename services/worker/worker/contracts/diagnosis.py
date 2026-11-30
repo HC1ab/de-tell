@@ -84,3 +84,42 @@ class Verdict(BaseModel):
     candidates: dict[str, float] = Field(
         default_factory=dict, description="후보 신호 강도 (C01~C08, 점수 미포함)"
     )
+
+
+class SignalDelta(BaseModel):
+    """한 안의 신호별 수정 전후 (#114). 3안 비교 화면이 그대로 그린다."""
+
+    id: str  # "S01"
+    name: str
+    grade: Grade
+    group: FixGroup
+    weight: float
+    strength_before: float
+    strength_after: float
+    score_before: float
+    score_after: float
+
+
+def signal_deltas(before: Diagnosis, after: Diagnosis | None) -> list[SignalDelta]:
+    """수정 전 진단과 같은 안의 수정 후 진단을 신호별로 맞춘다. 전후 모두 0인 신호는 뺀다."""
+    after_by_id = {s.id: s for s in after.signals} if after else {}
+    out = []
+    for b in before.signals:
+        a = after_by_id.get(b.id)
+        sa, pa = (a.strength, a.score) if a else (0.0, 0.0)
+        if b.strength == 0 and sa == 0:
+            continue
+        out.append(
+            SignalDelta(
+                id=b.id,
+                name=b.name,
+                grade=b.grade,
+                group=b.group,
+                weight=b.weight,
+                strength_before=b.strength,
+                strength_after=sa,
+                score_before=b.score,
+                score_after=pa,
+            )  # fmt: skip
+        )
+    return out
