@@ -1,0 +1,11 @@
+id,url,name,category,builder,why
+ai01,https://seoul-build-vision.lovable.app/,서울 건축 인테리어,시공·인테리어,lovable,소상공인 서비스 사이트 (1차 사용자와 가장 가까움)
+ai02,https://tikit.lovable.app/,티킷,상담 중개,lovable,상담 신청형 랜딩
+ai04,https://halfcruise.lovable.app/,몽땅크루즈,여행 예약,lovable,예약·상품 목록형
+ai05,https://momo-pink-tarot.lovable.app/,모모타로,타로·운세,lovable,AI 쪽에 가장 많은 업종(운세 4개) 대표
+ai06,https://festi-play.lovable.app/,페스티플레이,행사·B2B 서비스,lovable,행사 업종 (레트로 포스터 프리셋 후보)
+ai07,https://hyosin-sparkle-folio.lovable.app/,이효신 포트폴리오,개인 포트폴리오,lovable,개인 브랜딩 (브루탈리즘·에디토리얼 프리셋 후보)
+ai09,https://namecard-maker.lovable.app/,크리스마스 3D 명함,명함·제작 도구,lovable,도구형 앱 화면
+ai14,https://babycheck.lovable.app/,베비체크,육아 앱,lovable,앱 소개형 랜딩
+ai17,https://persona-theater.lovable.app/,Persona Theater,B2B SaaS,lovable,SaaS 랜딩 (테크 미니멀 프리셋 후보)
+ai30,https://nanassam-classes.vercel.app/,나나쌤 디지털·AI 교육,교육·클래스,vibe-coding(추정),Lovable이 아닌 빌더 (Tailwind CDN 단일 파일)
