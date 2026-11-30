@@ -63,3 +63,13 @@ def test_nearest_profile_assigns_closest_builder():
     res = bt.nearest_cv(by, FEATS)
     assert res["f1"] == 1 and res["fpr"] == 0
     assert res["per"]["gamma"]["same_builder"] == 1 and res["per"]["lovable"]["same_builder"] == 1
+
+
+def test_nearest_feats_drops_signals_without_gap():
+    """디자이너와 출현율 차이가 없는 신호(S15)는 거리에서 뺀다."""
+    rows = (
+        [(_r(C07=1, S15=1), "gamma")] * 5
+        + [(_r(S02=1, S15=1), "lovable")] * 5
+        + [(_r(S15=1), "designer")] * 5
+    )
+    assert bt.nearest_feats(rows, ["gamma", "lovable", "designer"], FEATS) == ["S02", "C07"]
