@@ -1,0 +1,29 @@
+# 데모 서버 입구 (#50). 밖에 열리는 건 이것 하나다.
+# SITE_ADDRESS가 도메인이면 HTTPS 인증서를 자동으로 받는다. 비워 두면 :80 (IP로 접속, HTTP).
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# 업로드 zip은 앱에서 20MB까지 받는다. 그보다 큰 요청은 여기서 먼저 끊어 서버가 통째로 받아 두지 않게 한다
+	request_body {
+		max_size 25MB
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000 {
+			# 3안 생성·내보내기 같은 긴 요청도 끊기지 않게 (작업은 큐로 가지만 내보내기 zip은 바로 만든다)
+			transport http {
+				read_timeout 120s
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
