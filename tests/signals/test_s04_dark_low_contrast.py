@@ -8,12 +8,14 @@ def _page(body_bg: str, color: str, *, wrapper_bg: str | None = None) -> str:
     return f'<html><body style="margin:0;background:{body_bg};color:{color}">{inner}</body></html>'
 
 
-def test_dark_page_with_gray_body(run_signal):
-    # zinc-950 위 zinc-400: 대비는 7:1을 넘지만 회색 본문
-    r = run_signal("S04", _page("#09090b", "#a1a1aa"))
-    assert r.strength == 1.0
-    assert r.selectors
-    assert "회색" in r.note
+def test_readable_gray_body_is_fine(run_signal):
+    # zinc-950 위 zinc-400: 회색이지만 대비 7:1을 넘어 또렷하다 (#23: 디자이너 다크 사이트 오탐)
+    assert run_signal("S04", _page("#09090b", "#a1a1aa")).strength == 0
+
+
+def test_transparent_text_is_ignored(run_signal):
+    # 글자색이 완전 투명한 요소는 보이지 않으므로 본문으로 세지 않는다
+    assert run_signal("S04", _page("#000000", "rgba(0,0,0,0)")).strength == 0
 
 
 def test_dark_wrapper_with_low_contrast(run_signal):

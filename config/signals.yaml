@@ -64,8 +64,7 @@ signals:
     params:
       bg_lightness_max: 0.2     # OKLCH L
       body_contrast_max: 7.0
-      gray_chroma_max: 0.02
-      gray_lightness_max: 0.9   # 회색 본문의 밝기 상한 (흰 글자도 C가 0이라 뺀다)
+      min_text_chars: 50        # 본문이 이보다 적으면 판정 안 함 (#23)
       text_share_min: 0.5       # 본문 글자 수 중 이 비율 이상이면 '다크 페이지', '저대비 본문'
 
   S05:
@@ -160,7 +159,7 @@ signals:
       chroma_min: 0.05
 
   S12:
-    name: 같은 모서리·같은 그림자 카드 키트
+    name: 같은 모서리 카드 키트
     area: layout
     grade: P1
     weight: 6
@@ -168,7 +167,11 @@ signals:
     source: Anthropic SKILL.md
     fix: 위계에 따라 카드 모서리·그림자를 차등
     params:
-      same_ratio_min: 0.8
+      same_ratio_min: 0.5       # 둥근 카드 중 같은 모서리 비율 (14.5절 0.8 → #23 라벨 보고 0.5)
+      card_min_w: 120           # 이보다 작은 블록(버튼·배지·입력창)은 카드로 안 본다
+      card_min_h: 80
+      min_cards: 3
+      kit_radius_min: 10        # 6~8px 모서리는 눈에 띄는 키트로 안 본다
 
   S13:
     name: 컴포넌트 라이브러리 기본 테마 그대로
@@ -202,6 +205,8 @@ signals:
     params:
       stat_row_min: 3
       stat_font_min_px: 28      # 통계 숫자로 보는 글자 크기
+      stat_item_max_chars: 30   # 통계 항목(숫자 + 라벨) 글자 수 상한. 길면 설명 카드
+      step_font_min_px: 24      # '큰 번호'로 보는 글자 크기 (#23)
 
   S15:
     name: 이모지 아이콘, 한 가지 기본 아이콘 세트

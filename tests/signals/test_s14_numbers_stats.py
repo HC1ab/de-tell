@@ -1,7 +1,13 @@
 def test_step_numbers_outside_ol(run_signal):
-    html = "".join(f"<div><span>0{i}</span><h3>단계 {i}</h3></div>" for i in (1, 2, 3))
+    html = "".join(f'<div><span style="font-size:48px">0{i}</span><h3>단계 {i}</h3></div>' for i in (1, 2, 3))
     r = run_signal("S14", html)
     assert r.strength == 1 and len(r.selectors) == 3
+
+
+def test_small_step_labels_are_fine(run_signal):
+    """#23: 10~16px 번호 라벨은 '큰 번호'가 아니다."""
+    html = "".join(f"<div><span>0{i}</span><h3>단계 {i}</h3></div>" for i in (1, 2, 3))
+    assert run_signal("S14", html).strength == 0
 
 
 def test_step_numbers_inside_ol_are_fine(run_signal):
