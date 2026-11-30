@@ -78,6 +78,7 @@ def get_diagnosis(project_id: uuid.UUID, db: Session = Depends(get_db)) -> Diagn
         removable_score=row.removable_score,
         pattern_count=row.pattern_count,
         pattern_level=row.pattern_level,
+        verdict=row.verdict,
         signals=[
             SignalOut(**s.model_dump(), fix=specs.get(s.id, {}).get("fix", ""), target_count=len(s.selectors))
             for s in row.signals

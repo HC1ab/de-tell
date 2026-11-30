@@ -1,0 +1,22 @@
+id,kind,url,name,category,builder,builder_evidence,scenario,prompt,owner,status,reserve
+tp01,public,https://april-dew-appointments.lovable.app/,맑은피부 의원,병원·의원,lovable,lovable.app 도메인,,,,ready,0
+tp02,public,https://kangnyunghani.lovable.app/,강녕한의원,병원·의원,lovable,lovable.app 도메인,,,,ready,0
+tp03,public,https://rosemary-cafe.lovable.app/,카페 로즈마리,카페·베이커리,lovable,lovable.app 도메인,,,,ready,0
+tp04,public,https://simcookbus.lovable.app/,쿠킹버스-심쿡,사회공헌·행사,lovable,lovable.app 도메인,,,,ready,0
+tp05,public,https://brand-whisperer-ai-64.lovable.app/,브랜드퓨처랩,브랜딩 컨설팅,lovable,lovable.app 도메인,,,,ready,0
+tp06,public,https://oneday-tera-funnel.vercel.app/,바이브코딩 원데이클래스,교육·클래스,vibe-coding(추정),사이트가 바이브코딩 랜딩 실습 강의,,,,ready,0
+tp07,public,https://hair-hub-genius.lovable.app/,HAIRQUIP,미용 마케팅 SaaS,lovable,lovable.app 도메인,,,,ready,0
+tp08,public,https://another-level-english.netlify.app/,어나더 레벨 잉글리쉬,영어 교육,claude,HTML에 Claude 아티팩트 메타 태그(claude:viewport-fit-sides),,,,ready,0
+tp09,public,https://norix-class.vercel.app/,노리쌤 AI 수익화 클래스,교육·클래스,vibe-coding(추정),Cursor 언급·섹션마다 바이브코딩 주석,,,,ready,0
+tp10,public,https://ai-product-sprint-1-landing.netlify.app/,AI Product Sprint 부트캠프,교육·클래스,vibe-coding(추정),Claude·Cursor 바이브코딩 부트캠프 랜딩,,,,ready,0
+tpr1,public,https://confesta.lovable.app/,콘페스타,행사 플랫폼,lovable,lovable.app 도메인 (글자가 적어 예비),,,,ready,1
+tt01,team,,모퉁이 커피,카페·베이커리,v0,팀 제작,동네 카페 사장님 (3절 1차 사용자),"동네 카페 '모퉁이 커피' 홈페이지를 한국어로 만들어줘. 가게 소개, 대표 메뉴와 가격, 위치와 영업시간, 단체 주문 문의를 넣어줘.",,todo,0
+tt02,team,,몰랑상점,굿즈 판매,bolt,팀 제작,1인 브랜드 굿즈 판매 (3절 1차 사용자),"일러스트 작가의 1인 브랜드 '몰랑상점' 굿즈 판매 페이지를 한국어로 만들어줘. 브랜드 소개, 스티커·키링 상품 목록과 가격, 구매 방법, 작가 SNS를 넣어줘.",,todo,0
+tt03,team,,손끝공방,공방·클래스,framer-ai,팀 제작,공방 원데이 클래스,"도자기 공방 '손끝공방' 원데이 클래스 안내 페이지를 한국어로 만들어줘. 공방 소개, 클래스 종류와 소요 시간·가격, 예약 방법, 오시는 길을 넣어줘.",,todo,0
+tt04,team,,헤어살롱 결,미용실,wix-ai,팀 제작,동네 미용실,"동네 미용실 '헤어살롱 결' 홈페이지를 한국어로 만들어줘. 디자이너 소개, 시술 메뉴와 가격, 예약 안내, 영업시간을 넣어줘.",,todo,0
+tt05,team,,오늘의빵,카페·베이커리,replit,팀 제작,동네 베이커리,"동네 빵집 '오늘의빵' 홈페이지를 한국어로 만들어줘. 매일 굽는 빵 소개, 이번 달 신메뉴, 케이크 예약 주문 방법, 위치를 넣어줘.",,todo,0
+tt06,team,,바른자세 필라테스,운동·피트니스,cursor,팀 제작,동네 필라테스 스튜디오,"필라테스 스튜디오 '바른자세 필라테스' 홈페이지를 한국어로 만들어줘. 강사 소개, 수업 종류와 회원권 가격, 체험 수업 신청, 시간표를 넣어줘.",,todo,0
+tt07,team,,꽃담,꽃집,claude,팀 제작,동네 꽃집,"동네 꽃집 '꽃담' 홈페이지를 한국어로 만들어줘. 가게 소개, 꽃다발·화분 상품과 가격, 당일 배송 주문 방법, 영업시간을 넣어줘.",,todo,0
+tt08,team,,한빛수학학원,학원,chatgpt-canvas,팀 제작,동네 보습학원,"중고등 수학학원 '한빛수학학원' 홈페이지를 한국어로 만들어줘. 원장 인사말, 학년별 반 구성과 수강료, 상담 신청, 오시는 길을 넣어줘.",,todo,0
+tt09,team,,엄마손반찬,반찬가게,gemini-canvas,팀 제작,동네 반찬가게,"동네 반찬가게 '엄마손반찬' 홈페이지를 한국어로 만들어줘. 가게 소개, 오늘의 반찬, 정기배송 구독 상품과 가격, 주문 방법을 넣어줘.",,todo,0
+tt10,team,,빛그림 사진관,사진관,lovable,팀 제작,동네 사진관,"동네 사진관 '빛그림 사진관' 홈페이지를 한국어로 만들어줘. 사진관 소개, 증명사진·가족사진 촬영 상품과 가격, 예약 방법, 위치를 넣어줘.",,todo,0

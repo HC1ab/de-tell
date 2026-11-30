@@ -4,7 +4,7 @@ jsonb 컬럼은 worker.contracts 모델로 검증된다 (PydanticJSONB). 표:
 
 | 테이블 | jsonb 컬럼 → 계약 모델 |
 | --- | --- |
-| diagnoses | signals → list[SignalScore] |
+| diagnoses | signals → list[SignalScore], verdict → Verdict |
 | style_dnas | dna → StyleDna |
 | selections | locks → Locks, reference_attrs → list[RefAttr] |
 | restyles | token_plan → Variant, style_vector → StyleVector |
@@ -34,7 +34,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from common.db.types import PydanticJSONB
-from worker.contracts.diagnosis import PatternLevel, SignalScore
+from worker.contracts.diagnosis import PatternLevel, SignalScore, Verdict
 from worker.contracts.dna import StyleDna
 from worker.contracts.guards import GuardKind, GuardResult
 from worker.contracts.selection import Locks, Mood, Preset, RefAttr, Strength
@@ -125,6 +125,9 @@ class Diagnosis(_Id, _Created, Base):
     pattern_count: Mapped[int] = mapped_column(Integer)
     pattern_level: Mapped[str] = mapped_column(String(8))
     signals: Mapped[list[SignalScore]] = mapped_column(PydanticJSONB(list[SignalScore]))
+    verdict: Mapped[Verdict | None] = mapped_column(
+        PydanticJSONB(Verdict), nullable=True
+    )  # 'AI 같다' 판정 (#110)
 
 
 class StyleDnaRow(_Id, _Created, Base):

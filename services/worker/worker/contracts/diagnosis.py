@@ -56,3 +56,31 @@ class Diagnosis(BaseModel):
     pattern_count: int = Field(description="강도가 pattern_levels.min_strength(기본 0.1)를 넘는 신호 수")
     pattern_level: PatternLevel
     signals: list[SignalScore]
+
+
+class Verdict(BaseModel):
+    """'AI 같다' 판정 (가장 가까운 기준점 방식, #110). 신호 점수(0~100)와 따로 보여 준다.
+
+    사이트의 신호·후보 강도를 빌더 기준점(Gamma·Replit·Lovable)과 디자이너 기준점 중 가장 가까운 쪽으로 보낸다.
+    가장 가까운 게 빌더면 AI 같다. 기준점 값은 config/builder_profiles.yaml (eval/builder_thresholds.py --write).
+    """
+
+    looks_ai: bool
+    nearest: str = Field(description="가장 가까운 기준점: gamma·replit·lovable·designer")
+    distances: dict[str, float] = Field(description="기준점별 거리 (작을수록 비슷)")
+    evidence: list[str] = Field(
+        default_factory=list,
+        description="가장 가까운 빌더의 'AI 티' 신호 중 이 사이트에 있는 것 (설명용, 신호·후보 ID)",
+    )
+    evidence_names: list[str] = Field(
+        default_factory=list,
+        description="evidence와 같은 순서의 한글 신호 이름 (예전에 저장된 판정에는 없어 빈 목록)",
+    )
+    detected_builder: str | None = Field(None, description="주소·배지로 확인한 빌더. 모르면 None")
+    builder_score: float | None = Field(None, description="확인한 빌더 전용 프로필 점수 0~100")
+    builder_threshold: float | None = Field(
+        None, description="그 빌더 전용 기준점. 점수가 이 이상이면 그 빌더 기준으로도 AI 같다"
+    )
+    candidates: dict[str, float] = Field(
+        default_factory=dict, description="후보 신호 강도 (C01~C08, 점수 미포함)"
+    )
