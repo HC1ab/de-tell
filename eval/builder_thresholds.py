@@ -29,7 +29,9 @@ from signal_eval import PRED, ROOT, SIGNALS, _read, _sites, f1, precision_recall
 
 BUILDERS = ["gamma", "replit", "lovable"]  # 사용자 수 순
 USERS = {"gamma": "1억+ (2026-10)", "replit": "5천만+ (2026-03)", "lovable": "약 800만 (2025-11)"}
-CANDS = [f"C{i:02d}" for i in range(1, 9)]
+# C09~C15 중 판정에 넣어 성능이 오른 것은 C14뿐 (11/26 측정, 가까운 기준점 0.87→0.88, 오탐 17%→13%).
+# 나머지는 출현율만 signal_eval.py로 잰다. 라벨이 들어오면 다시 고른다
+CANDS = [f"C{i:02d}" for i in [*range(1, 9), 14]]
 CAND_WEIGHT = {"C07": 5}  # 후보 기본 3(P2). C07은 #109에서 효과가 가장 커서 P1 가운데값
 MIN_GAP = 0.2
 MIN_S = 0.1

@@ -25,7 +25,7 @@ SITES = ROOT / "datasets" / "korean_sites.csv"
 LABELS = ROOT / "datasets" / "labels"
 PRED = ROOT / "data" / "eval" / "predictions.csv"
 SIGNALS = [f"S{i:02d}" for i in range(1, 18)]
-CANDS = [f"C{i:02d}" for i in range(1, 9)]  # 후보 신호 (점수 미포함, signals.yaml candidates 절)
+CANDS = [f"C{i:02d}" for i in range(1, 16)]  # 후보 신호 (점수 미포함, signals.yaml candidates 절)
 EVAL_TIMEOUT_S = 120  # 서비스는 60초(FR-01)지만 평가는 무거운 디자이너 사이트도 받으려고 늘린다
 KOREAN_DEFAULT_FONTS = {
     "pretendard",

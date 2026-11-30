@@ -314,3 +314,52 @@ candidates:
       min_h: 300
       min_radius: 8
       min_panels: 3
+  C09:
+    name: 대시(—·–) 남발
+    source: Humanizer §8 (blader/humanizer, MIT)
+    params:
+      min_chars: 300        # 본문이 이만큼은 있어야 판정
+      min_dashes: 2         # 대시 하나는 사람도 쓴다 (weak alone)
+      full_per_1000: 3      # 1000자당 이만큼이면 강도 1
+  C10:
+    name: "'X가 아니라 Y' 대비 문형"
+    source: Humanizer §1
+    params:
+      # 대소문자는 가리지 않는다. #23 라벨로 오탐을 보고 고친다
+      patterns: ["아니라", "에 그치지 않", "그 이상의", "not just", "not only", "not merely", "isn't just", "more than just"]
+      full_count: 3
+  C11:
+    name: 버튼·제목의 화살표 장식 (→ ↗ ›)
+    source: Humanizer §20
+    params:
+      arrows: "→↗➜➔⟶›»↘"
+      full_count: 3
+  C12:
+    name: 페이지 끝 CTA 띠 (히어로 + 기능 + CTA + 푸터 공식)
+    source: UI UX Pro Max landing.csv 'Hero + Features + CTA' (nextlevelbuilder/ui-ux-pro-max-skill, MIT)
+    params:
+      band_min_w: 0.9       # 화면 폭 대비
+      band_min_h: 160
+      band_max_h: 700       # 이보다 크면 CTA 띠가 아니라 일반 섹션
+      tail_share: 0.3       # 문서 아래쪽 이 비율 안에서 찾는다
+  C13:
+    name: hover 시 카드 들어올림·그림자 (hover lift·glow)
+    source: UI UX Pro Max landing.csv 'feature card hover lift, CTA glow on hover'
+    params:
+      class_patterns: ["hover:-translate-y", "group-hover:-translate-y", "hover:shadow", "hover:drop-shadow", "hover:glow"]
+      full_count: 4
+  C14:
+    name: 큰 모서리 카드 (16px 이상)
+    source: Diagram Design 반패턴 'rounded-2xl on boxes, max 6–10px' (cathrynlavery/diagram-design, MIT)
+    params:
+      min_box_px: 120       # 카드 가로·세로 최소
+      radius_min: 16
+      min_cards: 3
+  C15:
+    name: 코드가 아닌 문구에 고정폭 글꼴
+    source: Diagram Design 반패턴 'JetBrains Mono as blanket dev font'
+    params:
+      # 'mono'·'monospace'로 끝나는 이름은 코드에서 따로 본다. 여기는 이름이 그렇지 않은 고정폭 글꼴 (소문자, 정확히 일치)
+      mono_names: [courier, courier new, consolas, menlo, monaco, sf mono, fira code, source code pro]
+      code_tags: [code, pre, kbd, samp]
+      full_share: 0.2       # 문구의 이 비율 이상이면 강도 1
