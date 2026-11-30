@@ -203,3 +203,16 @@ def test_c15_mono_labels(run_c):
 
 def test_c15_code_block_is_fine(run_c):
     assert run_c("C15", "<p>설치</p><pre><code>npm i</code></pre>").strength == 0
+
+
+def test_c09_number_ranges_are_not_dashes(run_c):
+    assert run_c("C09", BODY + "<p>2020–2024 프로젝트</p><p>3–5만 원</p><p>10 — 20명</p>").strength == 0
+
+
+def test_c11_breadcrumb_ignored(run_c):
+    html = '<nav><a href="#">홈 ›</a><a href="#">서비스 ›</a><a href="#">소개 ›</a></nav>'
+    assert run_c("C11", html).strength == 0
+
+
+def test_c15_monotype_is_not_mono(run_c):
+    assert run_c("C15", "<p style=\"font-family:'Monotype Corsiva'\">라벨</p><p>본문</p>").strength == 0

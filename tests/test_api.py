@@ -522,7 +522,7 @@ def test_diagnose_then_get_diagnosis(client, monkeypatch):
     v = d["verdict"]  # 'AI 같다' 판정 (#110)
     assert v["nearest"] in {"gamma", "replit", "lovable", "designer"} and set(v["distances"]) >= {"designer"}
     assert v["looks_ai"] == (v["nearest"] != "designer") and j["result"]["looks_ai"] == v["looks_ai"]
-    assert set(v["candidates"]) == {f"C{i:02d}" for i in range(1, 9)}
+    assert set(v["candidates"]) == {f"C{i:02d}" for i in range(1, 16)}
     assert len(v["evidence_names"]) == len(v["evidence"])
 
 

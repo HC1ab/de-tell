@@ -251,6 +251,7 @@ def _in_tags(ctx: CheckContext, n: StyleNode, tags) -> bool:
 
 
 _DASH = re.compile(r"[—–]| -- ")
+_RANGE = re.compile(r"\d\s?[—–-]\s?\d")  # 2020–2024, 3–5만 원 같은 숫자 범위는 대시 남발이 아니다
 
 
 @candidate("C09")
@@ -259,8 +260,8 @@ def dash_overuse(ctx: CheckContext) -> SignalResult:
     p = ctx.params
     texts = [n for n in ctx.nodes() if n.text and not _in_tags(ctx, n, ("code", "pre"))]
     chars = sum(len(n.text) for n in texts)
-    hits = [n for n in texts if _DASH.search(n.text)]
-    count = sum(len(_DASH.findall(n.text)) for n in hits)
+    hits = [n for n in texts if _DASH.search(_RANGE.sub("", n.text))]
+    count = sum(len(_DASH.findall(_RANGE.sub("", n.text))) for n in hits)
     if chars < p["min_chars"] or count < p["min_dashes"]:
         return SignalResult(strength=0)
     rate = count / chars * 1000
@@ -296,7 +297,10 @@ def arrow_decoration(ctx: CheckContext) -> SignalResult:
     hits = [
         n
         for n in ctx.nodes()
-        if n.text and any(a in n.text for a in p["arrows"]) and _in_tags(ctx, n, _ARROW_ZONE)
+        if n.text
+        and any(a in n.text for a in p["arrows"])
+        and _in_tags(ctx, n, _ARROW_ZONE)
+        and not _in_tags(ctx, n, ("nav", "ol"))  # 브레드크럼 '홈 › 서비스'
     ]
     if not hits:
         return SignalResult(strength=0)
@@ -372,6 +376,12 @@ def big_radius_cards(ctx: CheckContext) -> SignalResult:
     )
 
 
+def _is_mono(family: str, names: list[str]) -> bool:
+    """'JetBrains Mono'·'ui-monospace'처럼 mono로 끝나거나, 이름이 고정폭 글꼴 목록에 있을 때. 'Monotype Corsiva'는 아니다."""
+    f = family.lower().strip()
+    return f.endswith(("mono", "monospace")) or f in names
+
+
 @candidate("C15")
 def mono_everywhere(ctx: CheckContext) -> SignalResult:
     """Diagram Design: 고정폭 글꼴은 명령어·주소 같은 기술 문구에만. 라벨·본문에 두루 쓰면 '개발자 느낌' 흉내."""
@@ -382,8 +392,7 @@ def mono_everywhere(ctx: CheckContext) -> SignalResult:
     mono = [
         n
         for n in texts
-        if (fams := font_families(n.styles.get("font-family", "")))
-        and any(k in fams[0].lower() for k in p["mono_names"])
+        if (fams := font_families(n.styles.get("font-family", ""))) and _is_mono(fams[0], p["mono_names"])
     ]
     if not mono:
         return SignalResult(strength=0)

@@ -359,6 +359,7 @@ candidates:
     name: 코드가 아닌 문구에 고정폭 글꼴
     source: Diagram Design 반패턴 'JetBrains Mono as blanket dev font'
     params:
-      mono_names: [mono, courier, consolas, menlo, monaco, monospace]
+      # 'mono'·'monospace'로 끝나는 이름은 코드에서 따로 본다. 여기는 이름이 그렇지 않은 고정폭 글꼴 (소문자, 정확히 일치)
+      mono_names: [courier, courier new, consolas, menlo, monaco, sf mono, fira code, source code pro]
       code_tags: [code, pre, kbd, samp]
       full_share: 0.2       # 문구의 이 비율 이상이면 강도 1
