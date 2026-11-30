@@ -1,6 +1,8 @@
 // 계산된 스타일 트리 추출. page.evaluate(script, { props, pseudoProps })로 실행한다.
 // 결과 구조는 schema.py의 StyleTree와 같다.
-({ props, pseudoProps }) => {
+({ props, pseudoProps, budgetMs }) => {
+  // budgetMs를 넘기면 멈춘다 (요소가 아주 많은 페이지에서 수집 제한 시간을 지키려고, #113)
+  const end = performance.now() + (budgetMs || 30000);
   const SKIP = new Set(["head", "script", "style", "noscript", "template", "meta", "link", "title", "base"]);
   const ATTR_KEEP = new Set(["id", "class", "role", "href", "src", "alt", "type"]);
   const sx = window.scrollX;
@@ -64,6 +66,7 @@
 
   const nodes = [];
   function walk(el, parent, depth) {
+    if ((nodes.length & 127) === 0 && performance.now() > end) throw new Error("DETELL_TIMEOUT");
     if (SKIP.has(el.localName)) return;
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();

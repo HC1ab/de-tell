@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import uuid
 
+from rq.timeouts import JobTimeoutException
 from sqlalchemy import select
 
 from common import storage
@@ -43,6 +44,11 @@ def _capture(**kw) -> Snapshot:
     try:
         return capture_url(**kw)
     except CollectError as e:
+        report_error(e.code, e.message, e.hint)
+        raise
+    except JobTimeoutException:
+        # 워커가 밀려 작업 제한(COLLECT_TIMEOUT_S)에 먼저 걸려도 'INTERNAL' 대신 zip 안내가 나가게 (#113)
+        e = CollectError("TIMEOUT", "제한 시간 안에 페이지를 수집하지 못했습니다.")
         report_error(e.code, e.message, e.hint)
         raise
 

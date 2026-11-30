@@ -12,6 +12,7 @@ import json
 import re
 import socket
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -42,19 +43,27 @@ __all__ = [
     "validate_url",
 ]
 
-DEFAULT_TIMEOUT_S = 60.0
+DEFAULT_TIMEOUT_S = 60.0  # FR-01: 두 뷰포트 합쳐서
+TIMEOUT_GRACE_S = 5.0  # 제한을 넘겨도 이 안에서는 반드시 성공이나 TIMEOUT으로 끝난다 (#113)
+# 문서가 준비된 뒤 load 이벤트를 이만큼만 기다린다 (load가 60초 넘게 안 오는 사이트)
+LOAD_WAIT_MAX_MS = 10_000
 NETWORK_IDLE_MAX_MS = 5_000
+SETTLE_MAX_MS = 10_000
+EXTRACT_RESERVE_MS = 8_000  # settle이 남겨 둘 시간 (트리 추출·스크린샷)
 
 _EXTRACT_JS = (Path(__file__).with_name("extract.js")).read_text(encoding="utf-8")
 
 # 지연 로딩·스크롤 등장 효과를 끝까지 띄운 뒤 맨 위로 돌아와 애니메이션이 끝나길 기다린다.
 _SETTLE_JS = """
-async ({ maxSteps, stepWaitMs, settleMs, animWaitMs }) => {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async ({ maxSteps, stepWaitMs, settleMs, animWaitMs, budgetMs }) => {
+  // budgetMs 안에서만 기다린다. 무거운 페이지에서도 수집 제한 시간을 넘기지 않게 (#113)
+  const end = performance.now() + budgetMs;
+  const left = () => Math.max(0, end - performance.now());
+  const sleep = (ms) => new Promise((r) => setTimeout(r, Math.min(ms, left())));
   const height = () =>
     Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
   let y = 0;
-  for (let i = 0; i < maxSteps && y < height(); i++) {
+  for (let i = 0; i < maxSteps && y < height() && left() > 0; i++) {
     y += Math.max(200, window.innerHeight * 0.8);
     window.scrollTo(0, y);
     await sleep(stepWaitMs);
@@ -128,6 +137,7 @@ class ViewportCapture:
     html: str
     tree: StyleTree
     screenshot: bytes
+    timings: dict[str, float] = field(default_factory=dict)  # 단계별 소요 시간(초). 느린 사이트 분석용 (#113)
 
 
 @dataclass
@@ -169,16 +179,36 @@ def _remaining_ms(deadline: float) -> float:
     return left
 
 
-def extract_tree(page: Page, viewport: Viewport, url: str) -> StyleTree:
-    """이미 열린 페이지에서 스타일 트리를 뽑는다. 패치 재렌더(#22)도 이 함수를 쓴다."""
-    raw = page.evaluate(_EXTRACT_JS, {"props": list(STYLE_PROPS), "pseudoProps": list(PSEUDO_PROPS)})
+def extract_tree(page: Page, viewport: Viewport, url: str, budget_ms: float = 30_000) -> StyleTree:
+    """이미 열린 페이지에서 스타일 트리를 뽑는다. 패치 재렌더(#22)도 이 함수를 쓴다.
+
+    budget_ms를 넘기면 추출을 멈추고 TIMEOUT으로 끝낸다 (요소가 아주 많은 페이지, #113).
+    """
+    try:
+        raw = page.evaluate(
+            _EXTRACT_JS,
+            {"props": list(STYLE_PROPS), "pseudoProps": list(PSEUDO_PROPS), "budgetMs": max(1, budget_ms)},
+        )
+    except PlaywrightError as exc:
+        if "DETELL_TIMEOUT" in str(exc):
+            raise CollectError("TIMEOUT", "페이지 요소가 너무 많아 제한 시간 안에 읽지 못했습니다.") from exc
+        raise
     raw["page"].update(url=url, final_url=page.url, viewport=viewport.model_dump())
     return StyleTree.model_validate(raw)
 
 
-def settle(page: Page) -> None:
-    """스크롤로 지연 로딩·등장 효과를 모두 띄우고 맨 위에서 애니메이션이 끝나길 기다린다 (최대 약 10초)."""
-    page.evaluate(_SETTLE_JS, {"maxSteps": 30, "stepWaitMs": 150, "settleMs": 500, "animWaitMs": 3000})
+def settle(page: Page, budget_ms: float = SETTLE_MAX_MS) -> None:
+    """스크롤로 지연 로딩·등장 효과를 모두 띄우고 맨 위에서 애니메이션이 끝나길 기다린다 (최대 budget_ms)."""
+    page.evaluate(
+        _SETTLE_JS,
+        {
+            "maxSteps": 30,
+            "stepWaitMs": 150,
+            "settleMs": 500,
+            "animWaitMs": 3000,
+            "budgetMs": max(0, budget_ms),
+        },
+    )
 
 
 def _capture_viewport(
@@ -205,8 +235,17 @@ def _capture_viewport(
         if site is not None:  # 나중에 등록한 라우트가 먼저 돈다: zip 주소는 여기서 답하고 나머지는 위 가드로
             ctx.route(site.pattern, site.handle)
         page = ctx.new_page()
+        timings: dict[str, float] = {}
+        mark = [time.monotonic()]
+
+        def lap(name: str) -> None:
+            now = time.monotonic()
+            timings[name] = round(now - mark[0], 2)
+            mark[0] = now
+
         try:
-            resp = page.goto(url, wait_until="load", timeout=_remaining_ms(deadline))
+            # load를 기다리지 않고 문서가 준비되면 넘어간다. load는 아래에서 짧게만 기다린다 (#113)
+            resp = page.goto(url, wait_until="domcontentloaded", timeout=_remaining_ms(deadline))
         except PlaywrightTimeout as exc:
             raise CollectError("TIMEOUT", "페이지 로딩이 제한 시간을 넘었습니다.") from exc
         except PlaywrightError as exc:
@@ -215,6 +254,7 @@ def _capture_viewport(
                     "BLOCKED_ADDRESS", "내부망·로컬 주소로 이동하는 페이지는 수집할 수 없습니다."
                 ) from exc
             raise CollectError("NAVIGATION_FAILED", "페이지를 열지 못했습니다.") from exc
+        lap("goto")
 
         status = resp.status if resp else None
         if status in (401, 407):
@@ -223,12 +263,22 @@ def _capture_viewport(
             raise CollectError("HTTP_ERROR", f"페이지가 오류를 돌려줬습니다 (HTTP {status}).")
 
         try:
-            page.wait_for_load_state("networkidle", timeout=min(NETWORK_IDLE_MAX_MS, _remaining_ms(deadline)))
+            page.wait_for_load_state("load", timeout=min(LOAD_WAIT_MAX_MS, _remaining_ms(deadline)))
+            loaded = True
         except PlaywrightTimeout:
-            pass  # 계속 요청을 보내는 페이지도 있다. load 이후 상태로 진행한다.
+            loaded = False  # 계속 받는 리소스가 있다. 그때까지 그려진 상태로 진행한다
+        lap("load")
+        if loaded:  # load가 안 왔으면 네트워크가 조용해질 리도 없다
+            try:
+                page.wait_for_load_state(
+                    "networkidle", timeout=min(NETWORK_IDLE_MAX_MS, _remaining_ms(deadline))
+                )
+            except PlaywrightTimeout:
+                pass
+        lap("networkidle")
 
-        _remaining_ms(deadline)
-        settle(page)
+        settle(page, min(SETTLE_MAX_MS, _remaining_ms(deadline) - EXTRACT_RESERVE_MS))
+        lap("settle")
 
         # 공개 페이지가 meta refresh·스크립트로 내부 주소로 넘어가려 하면 가드가 막고 브라우저는 오류 페이지를 띄운다.
         # 오류 페이지를 수집 결과로 저장하지 않게 여기서 실패로 끝낸다.
@@ -243,11 +293,16 @@ def _capture_viewport(
         if probe["password"] > 0 and (_LOGIN_URL.search(urlsplit(page.url).path) or probe["textLen"] < 1500):
             raise CollectError("LOGIN_REQUIRED", "로그인이 필요한 페이지는 수집하지 않습니다.")
 
+        lap("probe")
         _remaining_ms(deadline)
         html = page.content()
-        tree = extract_tree(page, vp, url)
+        lap("content")
+        tree = extract_tree(page, vp, url, budget_ms=_remaining_ms(deadline))
+        lap("extract")
         shot = page.screenshot(full_page=True, type="png", timeout=_remaining_ms(deadline))
-        return ViewportCapture(viewport=vp, html=html, tree=tree, screenshot=shot), status, page.url
+        lap("screenshot")
+        cap = ViewportCapture(viewport=vp, html=html, tree=tree, screenshot=shot, timings=timings)
+        return cap, status, page.url
     except PlaywrightTimeout as exc:
         raise CollectError("TIMEOUT", "제한 시간 안에 페이지를 수집하지 못했습니다.") from exc
     finally:
@@ -273,21 +328,39 @@ def capture_url(
     url = site.entry_url if site is not None else validate_url(url, allow_private=allow_private)
     snap = Snapshot(url=url, final_url=url, status=None, elapsed_s=0.0)
 
-    def run(b: Browser) -> None:
-        for vp in viewports:
-            cap, status, final_url = _capture_viewport(b, url, vp, deadline, allow_private, site)
-            snap.captures[vp.name] = cap
-            if vp is viewports[0]:
-                snap.status, snap.final_url = status, final_url
+    def keep(vp: Viewport, result: tuple[ViewportCapture, int | None, str]) -> None:
+        cap, status, final_url = result
+        snap.captures[vp.name] = cap
+        if vp is viewports[0]:
+            snap.status, snap.final_url = status, final_url
 
     if browser is not None:
-        run(browser)
+        # 넘겨받은 브라우저(테스트)는 한 스레드에서만 쓸 수 있어 차례로 수집한다.
+        # 남은 시간을 남은 뷰포트끼리 나눠, 앞 뷰포트가 다 써 버려 뒤 뷰포트가 굶지 않게 한다
+        for i, vp in enumerate(viewports):
+            now = time.monotonic()
+            vp_deadline = now + (deadline - now) / (len(viewports) - i)
+            keep(vp, _capture_viewport(browser, url, vp, vp_deadline, allow_private, site))
     else:
-        with sync_playwright() as pw:
-            own = pw.chromium.launch()
-            try:
-                run(own)
-            finally:
-                own.close()
+        # 뷰포트마다 브라우저를 따로 띄워 동시에 수집한다. 무거운 사이트는 뷰포트 하나에 20~30초가 걸려
+        # 차례로 하면 60초(FR-01) 안에 둘 다 끝내기 어렵다 (#113). 둘 다 같은 마감 시각을 쓴다
+        def one(vp: Viewport):
+            with sync_playwright() as pw:
+                own = pw.chromium.launch()
+                try:
+                    return _capture_viewport(own, url, vp, deadline, allow_private, site)
+                finally:
+                    own.close()
+
+        with ThreadPoolExecutor(max_workers=len(viewports)) as pool:
+            futures = [(vp, pool.submit(one, vp)) for vp in viewports]
+            errors: list[BaseException] = []
+            for vp, fut in futures:  # 데스크톱 오류를 먼저 보고한다
+                try:
+                    keep(vp, fut.result())
+                except BaseException as exc:  # noqa: BLE001 - 다른 뷰포트도 끝까지 기다린 뒤 다시 던진다
+                    errors.append(exc)
+            if errors:
+                raise errors[0]
     snap.elapsed_s = time.monotonic() - start
     return snap
