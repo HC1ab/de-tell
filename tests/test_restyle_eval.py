@@ -91,3 +91,43 @@ def test_report_table():
     text = ev.report({"baseline": BASE, "v2": BASE})
     assert "| 1 | 보존 검증 통과율 |" in text
     assert "v2: 채택 안 함" in text
+
+
+def test_run_passes_renderer_and_unpacks_pipeline_result(tmp_path, monkeypatch):
+    """run()이 워커와 같이 renderer를 넘기고, PipelineResult의 variants·plan으로 기록을 만든다 (#102 계약)."""
+    import types
+
+    import worker.collector.render as render
+    import worker.collector.snapshot as snapshot
+    import worker.pipeline as pipeline
+
+    seen = {}
+
+    class FakeRenderer:
+        def __enter__(self):
+            return "R"
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_restyle(snap, sel, *, renderer):
+        seen["renderer"] = renderer
+        return types.SimpleNamespace(variants=["v1", "v2", "v3"], plan="P", timed_out=False, skipped=[])
+
+    def fake_record(site, cond, sel, snap, variants, elapsed, plan=None):
+        seen.setdefault("calls", []).append((variants, plan))
+        return {"site": site, "condition": cond, "variants": []}
+
+    sites = tmp_path / "sites.csv"
+    sites.write_text("id,url\nt1,https://example.com/\n", encoding="utf-8")
+    monkeypatch.setattr(ev, "SITES", sites)
+    monkeypatch.setattr(ev, "RUNS", tmp_path)
+    monkeypatch.setattr(ev, "record_from_results", fake_record)
+    monkeypatch.setattr(snapshot, "capture_url", lambda url: "SNAP")
+    monkeypatch.setattr(render, "Renderer", FakeRenderer)
+    monkeypatch.setattr(pipeline, "restyle", fake_restyle)
+
+    rows = ev.load_runs(ev.run(None, "t"))
+    assert seen["renderer"] == "R"
+    assert seen["calls"][0] == (["v1", "v2", "v3"], "P")
+    assert all(not r.get("error") and r["timed_out"] is False for r in rows)
