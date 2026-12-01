@@ -11,6 +11,7 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY services ./services
 COPY config ./config
+COPY prompts ./prompts
 # playwright에 들어 있는 node가 libatomic1을 요구한다 (slim 이미지에는 없음)
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
 RUN pip install ".[worker]" && python -m playwright install --with-deps chromium
