@@ -198,6 +198,9 @@ def record_from_results(
                 "choice_violations": choice_v,
                 "removable_before": before.removable_score,
                 "removable_after": r.diagnosis_after.removable_score if r.diagnosis_after else None,
+                # 13절 '신호 점수 감소' (#48)
+                "total_before": before.total_score,
+                "total_after": r.diagnosis_after.total_score if r.diagnosis_after else None,
                 "style_vector": vec.model_dump(mode="json"),
                 "combo": f"{selection.preset or '-'}|{selection.mood or '-'}|{vec.font_class.value}",
             }
@@ -217,6 +220,7 @@ def record_from_results(
 def run(only: list[str] | None, version: str) -> Path:
     import yaml
 
+    from worker.collector.render import Renderer
     from worker.collector.snapshot import capture_url
     from worker.contracts.selection import Selection
     from worker.pipeline import restyle
@@ -241,8 +245,12 @@ def run(only: list[str] | None, version: str) -> Path:
                 sel = Selection(**(cond.get("selection") or {}))
                 t0 = time.monotonic()
                 try:
-                    results = restyle(snap, sel)
-                    rec = record_from_results(s["id"], name, sel, snap, results, time.monotonic() - t0)
+                    with Renderer() as renderer:  # 워커(tasks.restyle_project)와 같이 안·보정 회차마다 재사용
+                        res = restyle(snap, sel, renderer=renderer)
+                    rec = record_from_results(
+                        s["id"], name, sel, snap, res.variants, time.monotonic() - t0, plan=res.plan
+                    )
+                    rec["timed_out"], rec["skipped"] = res.timed_out, res.skipped
                 except Exception as e:  # noqa: BLE001
                     rec = {"site": s["id"], "condition": name, "error": repr(e)}
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
