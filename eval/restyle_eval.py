@@ -210,7 +210,8 @@ def record_from_results(
         "condition": condition,
         "prompt_version": getattr(plan, "prompt_version", None),
         "model_version": getattr(plan, "model_version", None),
-        "plan_valid": True,
+        "plan_valid": not getattr(plan, "violations", None),  # 재요청·값 버림이 한 번도 없었나 (#26)
+        "plan_violations": list(getattr(plan, "violations", None) or []),
         "elapsed_s": round(elapsed, 1),
         "original_vector": style_vector(original).model_dump(mode="json"),
         "variants": variants,

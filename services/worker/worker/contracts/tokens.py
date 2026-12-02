@@ -76,6 +76,10 @@ class TokenPlan(BaseModel):
     variants: list[Variant] = Field(min_length=1, max_length=3)
     prompt_version: str
     model_version: str
+    violations: list[str] = Field(
+        default_factory=list,
+        description="계획 중 버리거나 다시 요청한 이유 (형식 위반율 지표, 9절 튜닝). 비어 있으면 첫 응답이 그대로 통과",
+    )
 
 
 class Change(BaseModel):
