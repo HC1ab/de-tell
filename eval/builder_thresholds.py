@@ -29,9 +29,9 @@ from signal_eval import PRED, ROOT, SIGNALS, _read, _sites, f1, precision_recall
 
 BUILDERS = ["gamma", "replit", "lovable"]  # 사용자 수 순
 USERS = {"gamma": "1억+ (2026-10)", "replit": "5천만+ (2026-03)", "lovable": "약 800만 (2025-11)"}
-# C09~C15 중 판정에 넣어 성능이 오른 것은 C14뿐 (11/26 측정, 가까운 기준점 0.87→0.88, 오탐 17%→13%).
-# 나머지는 출현율만 signal_eval.py로 잰다. 라벨이 들어오면 다시 고른다
-CANDS = [f"C{i:02d}" for i in [*range(1, 9), 14]]
+# 판정 후보 특징. C09~C15는 11/30 재측정에서 넣어도 판정이 오르지 않아 출현율만 signal_eval.py로 잰다
+# (C14는 11/26엔 +0.01이었지만, S12를 고친 뒤(#127)엔 S12와 겹쳐 효과가 없어졌다)
+CANDS = [f"C{i:02d}" for i in range(1, 9)]
 CAND_WEIGHT = {"C07": 5}  # 후보 기본 3(P2). C07은 #109에서 효과가 가장 커서 P1 가운데값
 MIN_GAP = 0.2
 MIN_S = 0.1
@@ -179,7 +179,7 @@ def analyze(by: dict[str, list[dict]], cfg: dict) -> dict:
     out["nearest"] = nearest_cv(by, feats)
     groups = [g for g in BUILDERS if len(by.get(g, [])) >= 3] + ["designer"]
     all_rows = [(r, g) for g in groups for r in by.get(g, [])] + [(r, "other") for r in by.get("other", [])]
-    out["centroids"] = fit_centroids(all_rows, groups, feats)
+    out["centroids"] = fit_centroids(all_rows, groups, nearest_feats(all_rows, groups, feats))
     out["n"] = {k: len(v) for k, v in by.items()}
     return out
 
@@ -248,6 +248,17 @@ def nearest(model: dict, row: dict) -> tuple[str, dict[str, float]]:
     return min(dist, key=dist.get), dist
 
 
+def nearest_feats(rows: list[tuple[dict, str]], groups: list[str], feats: list[str]) -> list[str]:
+    """거리에 쓸 특징: 어느 빌더든 디자이너보다 출현율이 MIN_GAP 이상 높은 것만.
+
+    AI·디자이너 차이가 없는 신호까지 넣으면 거리가 잡음에 묻힌다 (11/30: 전부 0.83 → 고르면 0.88, Replit 식별 38% → 75%).
+    """
+    de = [r for r, g in rows if g == "designer"]
+    return [
+        s for s in feats if any(s in select([r for r, gg in rows if gg == g], de, feats) for g in groups[:-1])
+    ]
+
+
 def nearest_cv(by: dict, feats: list[str]) -> dict:
     """빌더 2~3개와 디자이너를 기준점(중심)으로 두고, 사이트를 가장 가까운 쪽으로 보낸다. 가장 가까운 게 AI 빌더면 AI.
 
@@ -262,7 +273,8 @@ def nearest_cv(by: dict, feats: list[str]) -> dict:
     pred, guess = [0] * len(rows), [""] * len(rows)
     for f in range(K):
         tr = [i for i in range(len(rows)) if fold[i] != f]
-        model = fit_centroids([rows[i] for i in tr], groups, feats)
+        trr = [rows[i] for i in tr]
+        model = fit_centroids(trr, groups, nearest_feats(trr, groups, feats))  # 특징도 학습 폴드에서만 고른다
         for i in range(len(rows)):
             if fold[i] != f:
                 continue
