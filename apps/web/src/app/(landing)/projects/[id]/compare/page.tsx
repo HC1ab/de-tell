@@ -17,7 +17,8 @@ import {
 import { fmt } from "@/lib/diagnosis.ts";
 import { selectionKey } from "@/lib/direction.ts";
 import { BeforeAfter } from "@/components/before-after";
-import { ErrorBox, LinkButton, PageTitle, Tag } from "@/components/ui";
+import { StageTitle } from "@/components/landing/stage";
+import { ErrorBox, LinkButton, Tag } from "@/components/ui";
 
 type Viewport = "desktop" | "mobile";
 const VIEWPORTS: { id: Viewport; label: string }[] = [
@@ -63,8 +64,10 @@ export default function ComparePage() {
   if (data === "none")
     return (
       <>
-        <PageTitle lead="아직 만든 3안이 없습니다. 방향을 고르고 3안을 먼저 만들어 주세요.">3안 비교</PageTitle>
-        <LinkButton variant="accent" href={`/projects/${id}/direction`}>
+        <StageTitle step={4} lead="아직 만든 3안이 없습니다. 방향을 고르고 3안을 먼저 만들어 주세요.">
+          3안 비교
+        </StageTitle>
+        <LinkButton href={`/projects/${id}/direction`}>
           방향 고르기로 가기
         </LinkButton>
       </>
@@ -88,9 +91,9 @@ export default function ComparePage() {
   if (!current)
     return (
       <>
-        <PageTitle lead="세 안 모두 보존 검증을 통과하지 못해 보여 드릴 안이 없습니다. 잠금을 늘리거나 다른 프리셋으로 다시 만들어 주세요.">
+        <StageTitle step={4} lead="세 안 모두 보존 검증을 통과하지 못해 보여 드릴 안이 없습니다. 잠금을 늘리거나 다른 프리셋으로 다시 만들어 주세요.">
           3안 비교
-        </PageTitle>
+        </StageTitle>
         {back}
       </>
     );
@@ -101,45 +104,50 @@ export default function ComparePage() {
 
   return (
     <>
-      <PageTitle lead="보수적·균형·과감 세 안입니다. 구조 보존 검증을 통과한 안만 보여 줍니다. 마음에 드는 안을 골라 내보내세요.">
+      <StageTitle step={4} lead="보수적·균형·과감 세 안입니다. 구조 보존 검증을 통과한 안만 보여 줍니다. 마음에 드는 안을 골라 내보내세요.">
         3안 비교
-      </PageTitle>
+      </StageTitle>
 
       {/* 1. 안 고르기 */}
       <fieldset>
         <legend className="sr-only">비교할 안</legend>
-        <div className="grid gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-3">
+        <div className="grid gap-y-8 sm:grid-cols-3">
           {restyles.map((r) => {
             const on = r.id === current.id;
             return (
               <label
                 key={r.id}
-                className={`relative cursor-pointer p-6 transition-colors has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-ink ${on ? "bg-surface" : "bg-paper hover:bg-surface/70"}`}
+                className="group flex cursor-pointer flex-col border-l border-line px-[var(--cell)] pt-[1vh] has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-ink"
               >
                 <input type="radio" name="variant" className="sr-only" checked={on} onChange={() => pick(r)} />
-                {on && <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-ink" />}
-                <span className="flex items-center gap-2 text-sm text-ink/70">
-                  {on && <span aria-hidden className="size-2 rounded-full bg-coral" />}
-                  {r.variant}안 {VARIANT_LABEL[r.label] ?? r.label}
+                <span className="flex items-center gap-2 text-[clamp(11px,0.59vw,15px)] tracking-[0.08em] text-ink/55">
+                  {on && <span aria-hidden className="size-1.5 rounded-full bg-coral" />}
+                  {r.variant}안
                 </span>
-                <span className="mt-2 block text-4xl font-light tabular-nums tracking-tight">
+                <span
+                  className={`mt-2 text-[clamp(1.6rem,2.64vw,4.4rem)] leading-none tracking-[-0.045em] transition-colors ${on ? "" : "text-ink/55 group-hover:text-ink/80"}`}
+                >
+                  {VARIANT_LABEL[r.label] ?? r.label}
+                </span>
+                <span className="mt-[3vh] text-[clamp(1.4rem,1.9vw,3.2rem)] tabular-nums leading-none tracking-[-0.04em]">
                   {r.score_after == null ? "—" : fmt(r.score_after)}
-                  <span className="ml-1.5 text-sm font-normal text-ink/70">
+                  <span className="ml-2 text-[clamp(12px,0.7vw,17px)] tracking-normal text-ink/55">
                     {diagnosis ? `/ 100, 수정 전 ${fmt(diagnosis.total_score)}` : "/ 100"}
                   </span>
                 </span>
-                <span className="mt-3 flex flex-wrap gap-1.5">
+                <span className="mt-[2vh] flex flex-wrap gap-1.5">
                   <Tag>변경 {r.changes.length}곳</Tag>
                   {(r.remaining_signals?.length ?? 0) > 0 ? <Tag tone="strong">남은 신호 {r.remaining_signals!.length}개</Tag> : <Tag>남은 P0 신호 없음</Tag>}
                   {r.reference && <Tag>참고 반영 {pct(r.reference.reflection)}</Tag>}
                 </span>
+                <span aria-hidden className={`mt-[2vh] h-px transition-colors ${on ? "bg-ink" : "bg-transparent"}`} />
               </label>
             );
           })}
         </div>
       </fieldset>
       {hidden > 0 && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 text-sm">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface/60 p-4 text-sm">
           <p>
             {hidden}개 안은 구조 보존 검증{restyles.some((r) => r.reference) ? "이나 참고 디자인 검사" : ""}를 통과하지 못해 숨겼습니다.
             원본 배치가 깨지는 안은 보여 드리지 않습니다.
@@ -149,7 +157,7 @@ export default function ComparePage() {
       )}
       <p className="mt-4 max-w-3xl text-sm text-ink/70">점수는 AI 도구의 기본값에 얼마나 가까운지를 잰 것이며 디자인 품질 점수가 아닙니다.</p>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+      <div className="mt-[7vh] grid gap-8 border-t border-line pt-[4vh] lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-[var(--cell)]">
         {/* 2. 전후 비교 */}
         <section aria-label="전후 비교" className="space-y-3 lg:sticky lg:top-6 lg:self-start">
           <div role="group" aria-label="화면 크기" className="inline-flex rounded-full border border-line bg-surface p-1 text-sm">
@@ -166,7 +174,7 @@ export default function ComparePage() {
             ))}
           </div>
           {project.originals_expired || !before ? (
-            <p className="rounded-2xl border border-line bg-surface p-6 text-sm text-ink/70">원본은 24시간 뒤 삭제됩니다. 다시 수집해 주세요.</p>
+            <p className="rounded-2xl border border-line bg-surface/60 p-6 text-sm text-ink/70">원본은 24시간 뒤 삭제됩니다. 다시 수집해 주세요.</p>
           ) : (
             <div className={viewport === "mobile" ? "mx-auto max-w-sm" : undefined}>
               <BeforeAfter
@@ -186,9 +194,9 @@ export default function ComparePage() {
               신호 점수 전후
             </h2>
             {(current.signals?.length ?? 0) === 0 ? (
-              <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-ink/70">신호 전후 기록이 없습니다.</p>
+              <p className="rounded-2xl border border-line bg-surface/60 p-4 text-sm text-ink/70">신호 전후 기록이 없습니다.</p>
             ) : (
-              <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface text-sm">
+              <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface/60 text-sm">
                 {current.signals!.map((d) => {
                   const st = deltaStatus(d);
                   return (
@@ -210,7 +218,7 @@ export default function ComparePage() {
               </ul>
             )}
             {(current.remaining_signals?.length ?? 0) > 0 && (
-              <div className="mt-3 rounded-2xl border border-line bg-surface p-4 text-sm">
+              <div className="mt-3 rounded-2xl border border-line bg-surface/60 p-4 text-sm">
                 <p className="font-medium">
                   <span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-coral align-middle" />
                   남은 신호: {current.remaining_signals!.map((s) => (names[s] ? `${s} ${names[s]}` : s)).join(", ")}
@@ -229,7 +237,7 @@ export default function ComparePage() {
               <h2 id="ref-title" className="mb-3 text-sm font-medium">
                 참고 디자인 반영
               </h2>
-              <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-line bg-line text-sm">
+              <dl className="grid grid-cols-3 text-sm">
                 <Metric label="원본 유지율" value={pct(current.reference.retention)} />
                 <Metric label="참고 반영률" value={pct(current.reference.reflection)} />
                 <Metric
@@ -250,7 +258,7 @@ export default function ComparePage() {
             </h2>
             <ul className="space-y-1.5 text-sm">
               {current.guards.map((g) => (
-                <li key={g.kind} className="rounded-xl border border-line bg-surface px-3.5 py-2.5">
+                <li key={g.kind} className="rounded-xl border border-line bg-surface/60 px-3.5 py-2.5">
                   <span className="flex items-center justify-between gap-3">
                     <span>
                       <span className="font-medium">{GUARD_LABEL[g.kind]?.name ?? g.kind}</span>
@@ -274,7 +282,7 @@ export default function ComparePage() {
             </h2>
             <div className="space-y-2">
               {groupChanges(current.changes).map((g) => (
-                <details key={g.key} className="group rounded-2xl border border-line bg-surface text-sm" open={g.cause.cause_type === "signal"}>
+                <details key={g.key} className="group rounded-2xl border border-line bg-surface/60 text-sm" open={g.cause.cause_type === "signal"}>
                   <summary className="flex cursor-pointer items-center justify-between gap-3 p-3.5">
                     <span className="font-medium">{causeLabel(g.cause, names)}</span>
                     <span className="flex shrink-0 items-center gap-1.5">
@@ -309,7 +317,7 @@ export default function ComparePage() {
               </h2>
               <ul className="space-y-2">
                 {suggest.map((s) => (
-                  <li key={s.id} className="rounded-2xl border border-line bg-surface p-3.5 text-sm">
+                  <li key={s.id} className="rounded-2xl border border-line bg-surface/60 p-3.5 text-sm">
                     <span className="font-medium">
                       <span className="mr-1.5 text-ink/70">{s.id}</span>
                       {s.name}
@@ -326,7 +334,7 @@ export default function ComparePage() {
 
           <div className="flex flex-wrap gap-3 border-t border-line pt-6">
             {back}
-            <LinkButton variant="accent" href={`/projects/${id}/export?restyle=${current.id}`} onClick={() => localStorage.setItem(restyleKey(id), current.id)}>
+            <LinkButton href={`/projects/${id}/export?restyle=${current.id}`} onClick={() => localStorage.setItem(restyleKey(id), current.id)}>
               다음: {current.variant}안 내보내기
             </LinkButton>
           </div>
@@ -338,9 +346,9 @@ export default function ComparePage() {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-surface p-4">
-      <dt className="text-xs text-ink/70">{label}</dt>
-      <dd className="mt-1 text-2xl font-light tabular-nums">{value}</dd>
+    <div className="border-l border-line px-4 py-1">
+      <dt className="text-xs text-ink/55">{label}</dt>
+      <dd className="mt-1 text-[clamp(1.4rem,1.6vw,2.6rem)] tabular-nums leading-none tracking-[-0.04em]">{value}</dd>
     </div>
   );
 }

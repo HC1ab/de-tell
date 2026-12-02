@@ -11,6 +11,7 @@ import {
   type FullNode,
   type FullTree,
 } from "@/lib/direction.ts";
+import { StageSection } from "./landing/stage";
 import { ScreenshotView } from "./screenshot-view";
 import { Button, Tag } from "./ui";
 
@@ -45,16 +46,10 @@ export function LockPanel({
   const up = picked && tree ? parentNode(tree, picked) : null;
 
   return (
-    <section aria-labelledby="lock-title" className="space-y-6">
-      <header>
-        <h2 id="lock-title" className="text-2xl font-light tracking-tight">
-          잠금
-        </h2>
-        <p className="mt-1 text-sm text-ink/70">바꾸지 않을 색과 요소를 고릅니다. 잠근 것은 3안 모두 그대로 둡니다.</p>
-      </header>
+    <StageSection id="lock-title" n="01" title="잠금" lead="바꾸지 않을 색과 요소를 고릅니다. 잠근 것은 3안 모두 그대로 둡니다.">
 
       {/* 1. 브랜드색 */}
-      <div className="space-y-4 rounded-3xl border border-line bg-surface p-6">
+      <div className="space-y-4">
         <div>
           <h3 className="font-medium">브랜드색</h3>
           <p className="mt-0.5 text-xs text-ink/70">
@@ -72,7 +67,7 @@ export function LockPanel({
               {candidates.map((c, i) => (
                 <label
                   key={c.hex}
-                  className="flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-paper p-3 pr-4 text-sm has-checked:border-ink has-checked:ring-1 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+                  className="flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface/60 p-3 pr-4 text-sm has-checked:border-ink has-checked:ring-1 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
                 >
                   <input
                     type="checkbox"
@@ -108,7 +103,7 @@ export function LockPanel({
       </div>
 
       {/* 2. 요소·섹션 */}
-      <div className="space-y-4 rounded-3xl border border-line bg-surface p-6">
+      <div className="space-y-4 border-t border-line pt-8">
         <div>
           <h3 className="font-medium">요소·섹션</h3>
           <p className="mt-0.5 text-xs text-ink/70">
@@ -143,7 +138,7 @@ export function LockPanel({
             </div>
 
             <div className="space-y-6">
-              <div aria-live="polite" className="rounded-2xl border border-line bg-paper p-4 text-sm">
+              <div aria-live="polite" className="rounded-2xl border border-line bg-surface/60 p-4 text-sm">
                 {picked ? (
                   <>
                     <p className="font-medium">{nodeLabel(tree, picked)}</p>
@@ -171,7 +166,7 @@ export function LockPanel({
                     {sections.map((n) => (
                       <label
                         key={n.selector}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-paper px-3 py-2 text-sm has-checked:border-ink"
+                        className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-surface/60 px-3 py-2 text-sm has-checked:border-ink"
                       >
                         <input
                           type="checkbox"
@@ -214,6 +209,6 @@ export function LockPanel({
           </div>
         )}
       </div>
-    </section>
+    </StageSection>
   );
 }

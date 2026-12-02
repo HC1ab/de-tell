@@ -51,7 +51,7 @@ export function ScreenshotView({
 
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
-    <div ref={scroller} className="max-h-[75vh] overflow-auto rounded-2xl border border-line bg-muted">
+    <div ref={scroller} data-lenis-prevent className="max-h-[75vh] overflow-auto rounded-2xl border border-line bg-muted">
       <div
         className={`relative ${onPick ? "cursor-crosshair" : ""}`}
         onClick={
@@ -91,7 +91,7 @@ export function ScreenshotView({
               style={{ left: pct(b.x, size.w), top: pct(b.y, size.h), width: pct(b.w, size.w), height: pct(b.h, size.h) }}
             >
               {i === 0 && (
-                <span className="absolute left-0 top-0 whitespace-nowrap rounded-br-md bg-coral px-1.5 py-0.5 text-[11px] font-medium text-ink">
+                <span className="absolute left-0 top-0 whitespace-nowrap rounded-br-md bg-coral px-1.5 py-0.5 text-[11px] font-medium text-[#14213d]">
                   {label}
                 </span>
               )}

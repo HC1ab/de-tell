@@ -2,27 +2,24 @@
 
 import { MOODS, type ColorChoice, type PresetId, type PresetsOut } from "@/lib/direction.ts";
 import { FONT_CLASS, RADIUS } from "@/lib/reference.ts";
+import { StageSection } from "./landing/stage";
 import { Tag } from "./ui";
 
 const card =
-  "flex cursor-pointer gap-3 rounded-2xl border border-line bg-paper p-3.5 text-sm has-checked:border-ink has-checked:ring-1 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink";
-
-const Heading = ({ id, title, lead }: { id: string; title: string; lead: string }) => (
-  <header>
-    <h2 id={id} className="text-2xl font-light tracking-tight">
-      {title} <span className="text-sm font-normal text-ink/70">(선택)</span>
-    </h2>
-    <p className="mt-1 text-sm text-ink/70">{lead}</p>
-  </header>
-);
+  "flex cursor-pointer gap-3 rounded-2xl border border-line bg-surface/60 p-3.5 text-sm has-checked:border-ink has-checked:ring-1 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink";
 
 // 색감: 무드 칩 6종 또는 메인 색 직접 입력 (#33, FR-08)
 export function ColorPanel({ value, onChange }: { value: ColorChoice; onChange: (next: ColorChoice) => void }) {
   const mainHex = value?.kind === "main" ? value.hex : "#2f5d50";
   return (
-    <section aria-labelledby="color-title" className="space-y-6">
-      <Heading id="color-title" title="색감" lead="새 팔레트의 분위기를 고릅니다. 본문 글자 대비는 어떤 색감이든 4.5:1 이상으로 맞춥니다." />
-      <div className="space-y-4 rounded-3xl border border-line bg-surface p-6">
+    <StageSection
+      id="color-title"
+      n="02"
+      title="색감"
+      optional
+      lead="새 팔레트의 분위기를 고릅니다. 본문 글자 대비는 어떤 색감이든 4.5:1 이상으로 맞춥니다."
+    >
+      <div className="space-y-4">
         <fieldset>
           <legend className="sr-only">색감</legend>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -37,7 +34,7 @@ export function ColorPanel({ value, onChange }: { value: ColorChoice; onChange: 
                 />
                 <span aria-hidden className="flex shrink-0 -space-x-1.5 pt-0.5">
                   {m.swatch.map((hex) => (
-                    <span key={hex} className="size-6 rounded-full border-2 border-paper" style={{ background: hex }} />
+                    <span key={hex} className="size-6 rounded-full border-2 border-surface" style={{ background: hex }} />
                   ))}
                 </span>
                 <span>
@@ -54,7 +51,7 @@ export function ColorPanel({ value, onChange }: { value: ColorChoice; onChange: 
                 checked={value?.kind === "main"}
                 onChange={() => onChange({ kind: "main", hex: mainHex })}
               />
-              <span aria-hidden className="size-6 shrink-0 rounded-full border-2 border-paper" style={{ background: mainHex }} />
+              <span aria-hidden className="size-6 shrink-0 rounded-full border-2 border-surface" style={{ background: mainHex }} />
               <span className="min-w-0">
                 <span className="block font-medium">메인 색 직접 입력</span>
                 <span className="block text-xs text-ink/70">이 색을 주색으로 고정합니다</span>
@@ -85,7 +82,7 @@ export function ColorPanel({ value, onChange }: { value: ColorChoice; onChange: 
           )}
         </p>
       </div>
-    </section>
+    </StageSection>
   );
 }
 
@@ -106,9 +103,14 @@ export function PresetPanel({
 }) {
   const recommended = presets?.presets.find((p) => p.id === presets.recommended);
   return (
-    <section aria-labelledby="preset-title" className="space-y-6">
-      <Heading id="preset-title" title="프리셋" lead="정해진 값이 아니라 범위입니다. 3안은 이 범위 안에서 서로 다르게 뽑습니다." />
-      <div className="space-y-4 rounded-3xl border border-line bg-surface p-6">
+    <StageSection
+      id="preset-title"
+      n="03"
+      title="프리셋"
+      optional
+      lead="정해진 값이 아니라 범위입니다. 3안은 이 범위 안에서 서로 다르게 뽑습니다."
+    >
+      <div className="space-y-4">
         {!presets ? (
           <p className="text-sm text-ink/70">프리셋을 불러오는 중…</p>
         ) : (
@@ -165,6 +167,6 @@ export function PresetPanel({
           {conflict}
         </div>
       </div>
-    </section>
+    </StageSection>
   );
 }

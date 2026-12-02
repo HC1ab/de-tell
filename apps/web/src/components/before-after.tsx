@@ -19,7 +19,7 @@ export function BeforeAfter({ before, after, alt }: { before: string; after: str
 
   return (
     <div className="space-y-3">
-      <div className="max-h-[75vh] overflow-auto rounded-2xl border border-line bg-muted">
+      <div data-lenis-prevent className="max-h-[75vh] overflow-auto rounded-2xl border border-line bg-muted">
         <div className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element -- API가 주는 결과 파일이라 최적화 대상이 아님 */}
           <img src={before} alt={`수정 전: ${alt}`} className="block h-auto w-full" onError={() => setFailed(true)} />
@@ -31,7 +31,7 @@ export function BeforeAfter({ before, after, alt }: { before: string; after: str
           <span aria-hidden className="absolute left-2 top-2 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-paper">
             수정 전
           </span>
-          <span aria-hidden className="absolute right-2 top-2 rounded-full bg-coral px-2 py-0.5 text-[11px] font-medium text-ink">
+          <span aria-hidden className="absolute right-2 top-2 rounded-full bg-coral px-2 py-0.5 text-[11px] font-medium text-[#14213d]">
             수정 후
           </span>
         </div>

@@ -19,7 +19,8 @@ import { useJob } from "@/lib/use-job.ts";
 import { LockPanel, type LockChoice } from "@/components/lock-panel";
 import { ColorPanel, PresetPanel } from "@/components/look-panel";
 import { NO_REFERENCE, ReferencePanel, type ReferenceChoice } from "@/components/reference-panel";
-import { Button, ErrorBox, JobProgress, LinkButton, PageTitle } from "@/components/ui";
+import { StageSection, StageTitle } from "@/components/landing/stage";
+import { Button, ErrorBox, JobProgress, LinkButton } from "@/components/ui";
 
 const toApiError = (e: unknown) => (e instanceof ApiError ? e : new ApiError("UNKNOWN", String(e)));
 
@@ -87,16 +88,19 @@ export default function DirectionPage() {
 
   return (
     <>
-      <PageTitle lead="잠글 것과 바꿀 방향을 고르면 보수적·균형·과감 3안을 만듭니다. 모두 고르지 않아도 진단 결과로 추천한 방향으로 만듭니다.">
+      <StageTitle
+        step={3}
+        lead="잠글 것과 바꿀 방향을 고르면 보수적·균형·과감 3안을 만듭니다. 모두 고르지 않아도 진단 결과로 추천한 방향으로 만듭니다."
+      >
         방향 고르기
-      </PageTitle>
+      </StageTitle>
       {loadError && (
         <div className="mb-8">
           <ErrorBox error={loadError} />
         </div>
       )}
 
-      <div className="space-y-14">
+      <div className="space-y-[8vh]">
         <LockPanel tree={tree} screenshot={screenshot} value={locks} onChange={setLocks} />
         <ColorPanel value={color} onChange={chooseColor} />
         <PresetPanel
@@ -117,10 +121,8 @@ export default function DirectionPage() {
         <ReferencePanel projectId={id} value={reference} onChange={chooseReference} />
       </div>
 
-      <section aria-labelledby="go-title" className="mt-14 space-y-5 rounded-3xl border border-line bg-surface p-6">
-        <h2 id="go-title" className="text-2xl font-light tracking-tight">
-          3안 만들기
-        </h2>
+      <div className="mt-[8vh]">
+      <StageSection id="go-title" n="05" title="3안 만들기" lead="고른 내용을 확인하고 3안을 만듭니다.">
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
           <dt className="text-ink/70">잠금</dt>
           <dd>
@@ -141,14 +143,15 @@ export default function DirectionPage() {
           <LinkButton variant="secondary" href={`/projects/${id}/diagnosis`}>
             이전: AI 티 진단
           </LinkButton>
-          <Button variant="accent" onClick={generate} disabled={running}>
+          <Button onClick={generate} disabled={running}>
             {running ? "3안 만드는 중…" : "3안 만들기"}
           </Button>
           <span className="text-xs text-ink/70">최대 4분까지 걸릴 수 있습니다.</span>
         </div>
         {running && <JobProgress job={job} />}
         {error && <ErrorBox error={error} />}
-      </section>
+      </StageSection>
+      </div>
     </>
   );
 }
