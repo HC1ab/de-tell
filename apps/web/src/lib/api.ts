@@ -15,7 +15,6 @@ export type Diagnosis = S["DiagnosisOut"];
 export type Signal = S["SignalOut"];
 export type Restyle = S["RestyleOut"];
 export type RestyleList = S["RestyleList"];
-export type Share = S["ShareOut"];
 
 export const MOCK = process.env.NEXT_PUBLIC_MOCK === "1";
 
@@ -85,8 +84,6 @@ export const api = {
   /** 보존 검증을 통과한(visible) 안만 */
   listRestyles: (selectionId: string) => request<RestyleList>(`/api/selections/${selectionId}/restyles`),
   getRestyle: (restyleId: string) => request<Restyle>(`/api/restyles/${restyleId}`),
-  /** 전후 비교 공유 링크. consent는 스크린샷 30일 보관 동의 (FR-22) */
-  createShare: (restyleId: string) => request<Share>(`/api/restyles/${restyleId}/shares`, json({ consent: true })),
   /** url은 서버가 준 job.url (/api/jobs/{id}) */
   getJob: (url: string, signal?: AbortSignal) => request<Job>(url, { signal }),
 };
