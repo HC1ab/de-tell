@@ -100,15 +100,14 @@ export default function DiagnosisPage() {
           {expired ? (
             <p className="rounded-2xl border border-line bg-surface/60 p-6 text-sm text-ink/70">원본은 24시간 뒤 삭제됩니다. 다시 수집해 주세요.</p>
           ) : snapshot ? (
-            <div className={viewport === "mobile" ? "mx-auto max-w-sm" : undefined}>
-              <ScreenshotView
-                key={snapshot.files.screenshot}
-                src={snapshot.files.screenshot}
-                alt={`수집한 페이지 전체 스크린샷 (${viewport === "desktop" ? "데스크톱" : "모바일"})`}
-                boxes={boxes}
-                label={current ? `${current.id} ${current.name}` : ""}
-              />
-            </div>
+            <ScreenshotView
+              phone={viewport === "mobile"}
+              key={snapshot.files.screenshot}
+              src={snapshot.files.screenshot}
+              alt={`수집한 페이지 전체 스크린샷 (${viewport === "desktop" ? "데스크톱" : "모바일"})`}
+              boxes={boxes}
+              label={current ? `${current.id} ${current.name}` : ""}
+            />
           ) : (
             <p className="rounded-2xl border border-line bg-surface/60 p-6 text-sm text-ink/70">이 화면 크기의 스크린샷이 없습니다.</p>
           )}

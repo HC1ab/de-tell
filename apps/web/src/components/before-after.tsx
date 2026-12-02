@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { Scroller } from "./screenshot-view";
 
 /**
  * 전후 비교 슬라이더 (#45). 수정 후 그림을 수정 전 그림 위에 겹친다: 나누는 선 왼쪽은 수정 전, 오른쪽은 수정 후.
  * 키보드로는 아래 range 입력으로 움직인다. 전체 페이지 스크린샷이라 세로로 스크롤한다.
  */
-export function BeforeAfter({ before, after, alt }: { before: string; after: string; alt: string }) {
+export function BeforeAfter({ before, after, alt, phone = false }: { before: string; after: string; alt: string; phone?: boolean }) {
   const [split, setSplit] = useState(50);
   const [failed, setFailed] = useState(false);
 
@@ -19,7 +20,7 @@ export function BeforeAfter({ before, after, alt }: { before: string; after: str
 
   return (
     <div className="space-y-3">
-      <div data-lenis-prevent className="max-h-[75vh] overflow-auto rounded-2xl border border-line bg-muted">
+      <Scroller phone={phone}>
         <div className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element -- API가 주는 결과 파일이라 최적화 대상이 아님 */}
           <img src={before} alt={`수정 전: ${alt}`} className="block h-auto w-full" onError={() => setFailed(true)} />
@@ -35,8 +36,8 @@ export function BeforeAfter({ before, after, alt }: { before: string; after: str
             수정 후
           </span>
         </div>
-      </div>
-      <div className="flex items-center gap-3 text-xs text-ink/70">
+      </Scroller>
+      <div className={`flex items-center gap-3 text-xs text-ink/70 ${phone ? "mx-auto w-[320px] max-w-full" : ""}`}>
         <button type="button" onClick={() => setSplit(100)} className="rounded-full px-2 py-0.5 hover:bg-muted hover:text-ink">
           수정 전
         </button>

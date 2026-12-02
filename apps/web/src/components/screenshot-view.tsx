@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Box } from "@/lib/diagnosis.ts";
+import { PhoneFrame } from "./phone-frame";
 
 /**
  * 전체 페이지 스크린샷 위에 근거 요소 상자를 그린다. 상자가 바뀌면 첫 상자가 보이게 스크롤한다.
@@ -16,6 +17,7 @@ export function ScreenshotView({
   marks = [],
   onPick,
   follow = true,
+  phone = false,
 }: {
   src: string;
   alt: string;
@@ -27,6 +29,8 @@ export function ScreenshotView({
   onPick?: (pt: { x: number; y: number }) => void;
   /** 상자가 바뀌면 첫 상자로 스크롤할지. 사용자가 직접 누르는 화면에서는 끈다 */
   follow?: boolean;
+  /** 모바일 스크린샷을 아이폰 모양 프레임 안에서 보여 줌 */
+  phone?: boolean;
 }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -51,7 +55,7 @@ export function ScreenshotView({
 
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
-    <div ref={scroller} data-lenis-prevent className="max-h-[75vh] overflow-auto rounded-2xl border border-line bg-muted">
+    <Scroller phone={phone} scroller={scroller}>
       <div
         className={`relative ${onPick ? "cursor-crosshair" : ""}`}
         onClick={
@@ -98,6 +102,29 @@ export function ScreenshotView({
             </div>
           ))}
       </div>
+    </Scroller>
+  );
+}
+
+/** 스크린샷 스크롤 상자. phone이면 폰 화면이 곧 스크롤 상자다. 관성 스크롤(Lenis)이 가로채지 않게 data-lenis-prevent */
+export function Scroller({
+  phone,
+  scroller,
+  children,
+}: {
+  phone: boolean;
+  scroller?: React.Ref<HTMLDivElement>;
+  children: React.ReactNode;
+}) {
+  return phone ? (
+    <PhoneFrame>
+      <div ref={scroller} data-lenis-prevent className="h-full overflow-y-auto overscroll-contain bg-muted [scrollbar-width:none]">
+        {children}
+      </div>
+    </PhoneFrame>
+  ) : (
+    <div ref={scroller} data-lenis-prevent className="max-h-[75vh] overflow-auto rounded-2xl border border-line bg-muted">
+      {children}
     </div>
   );
 }

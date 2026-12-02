@@ -176,14 +176,13 @@ export default function ComparePage() {
           {project.originals_expired || !before ? (
             <p className="rounded-2xl border border-line bg-surface/60 p-6 text-sm text-ink/70">원본은 24시간 뒤 삭제됩니다. 다시 수집해 주세요.</p>
           ) : (
-            <div className={viewport === "mobile" ? "mx-auto max-w-sm" : undefined}>
-              <BeforeAfter
-                key={`${current.id}-${viewport}`}
-                before={before}
-                after={current.files[viewport]}
-                alt={`${current.variant}안 ${VARIANT_LABEL[current.label] ?? current.label} 전체 페이지 (${viewport === "desktop" ? "데스크톱" : "모바일"})`}
-              />
-            </div>
+            <BeforeAfter
+              phone={viewport === "mobile"}
+              key={`${current.id}-${viewport}`}
+              before={before}
+              after={current.files[viewport]}
+              alt={`${current.variant}안 ${VARIANT_LABEL[current.label] ?? current.label} 전체 페이지 (${viewport === "desktop" ? "데스크톱" : "모바일"})`}
+            />
           )}
         </section>
 
