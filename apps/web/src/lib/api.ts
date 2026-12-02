@@ -4,6 +4,7 @@
 import type { components } from "./api-types";
 import type { StyleTree } from "./diagnosis.ts";
 import type { StyleDnaOut, StyleDnaPatch } from "./reference.ts";
+import type { PresetsOut, RestyleStarted, Selection } from "./direction.ts";
 
 type S = components["schemas"];
 export type Project = S["ProjectOut"];
@@ -12,6 +13,9 @@ export type JobRef = S["JobRef"];
 export type Job = S["JobOut"];
 export type Diagnosis = S["DiagnosisOut"];
 export type Signal = S["SignalOut"];
+export type Restyle = S["RestyleOut"];
+export type RestyleList = S["RestyleList"];
+export type Share = S["ShareOut"];
 
 export const MOCK = process.env.NEXT_PUBLIC_MOCK === "1";
 
@@ -74,9 +78,21 @@ export const api = {
   /** 보낸 필드만 바뀐다. confirmed: true면 확정 */
   patchStyleDna: (dnaId: string, patch: StyleDnaPatch) =>
     request<StyleDnaOut>(`/api/style-dnas/${dnaId}`, { ...json(patch), method: "PATCH" }),
+  /** 프리셋 6종과 이 프로젝트 원본 기준 추천 순위 */
+  getPresets: (id: string) => request<PresetsOut>(`/api/presets?project_id=${id}`),
+  /** 3안 생성 작업. 끝나면 listRestyles(selection_id) */
+  startRestyle: (id: string, selection: Selection) => request<RestyleStarted>(`/api/projects/${id}/restyles`, json(selection)),
+  /** 보존 검증을 통과한(visible) 안만 */
+  listRestyles: (selectionId: string) => request<RestyleList>(`/api/selections/${selectionId}/restyles`),
+  getRestyle: (restyleId: string) => request<Restyle>(`/api/restyles/${restyleId}`),
+  /** 전후 비교 공유 링크. consent는 스크린샷 30일 보관 동의 (FR-22) */
+  createShare: (restyleId: string) => request<Share>(`/api/restyles/${restyleId}/shares`, json({ consent: true })),
   /** url은 서버가 준 job.url (/api/jobs/{id}) */
   getJob: (url: string, signal?: AbortSignal) => request<Job>(url, { signal }),
 };
+
+/** 내보내기 zip 주소 (a 태그 download로 받는다). 목업에서는 public/mock의 예시 묶음 */
+export const exportUrl = (restyleId: string) => (MOCK ? "/mock/export.zip" : `/api/restyles/${restyleId}/export`);
 
 const TERMINAL = new Set(["finished", "failed", "stopped", "canceled"]);
 

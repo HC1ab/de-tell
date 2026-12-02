@@ -330,6 +330,63 @@ export interface paths {
         patch: operations["update_style_dna_api_style_dnas__dna_id__patch"];
         trace?: never;
     };
+    "/api/restyles/{restyle_id}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Share
+         * @description 전후 비교 공유 링크를 만든다. 결과 화면의 '공유' 버튼에서 동의를 받은 뒤 부른다.
+         */
+        post: operations["create_share_api_restyles__restyle_id__shares_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares/{share_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Share
+         * @description 공유 페이지 데이터. 로그인 없이 열람.
+         */
+        get: operations["get_share_api_shares__share_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shares/{share_id}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Share Image */
+        get: operations["get_share_image_api_shares__share_id___name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -432,6 +489,8 @@ export interface components {
             pattern_level: components["schemas"]["PatternLevel"];
             /** Signals */
             signals: components["schemas"]["SignalOut"][];
+            /** @description 'AI 같다' 판정 (가장 가까운 기준점, #110). 신호 점수와 따로 보여 준다. 판정 전 진단이면 null */
+            verdict?: components["schemas"]["Verdict"] | null;
         };
         /**
          * DnaSource
@@ -669,6 +728,37 @@ export interface components {
              */
             url: string;
         };
+        /**
+         * ReferenceOut
+         * @description 참고 디자인 반영 표시값 (FR-18·26). 참고 디자인을 쓰지 않았으면 응답에서 null.
+         */
+        ReferenceOut: {
+            /**
+             * Strength
+             * @description 이 안에 최종 적용한 반영 강도 (참고 가드가 낮췄으면 낮춘 값)
+             */
+            strength: number | null;
+            /**
+             * Stack
+             * @description 반영한 속성 수
+             */
+            stack: number;
+            /**
+             * Retention
+             * @description 원본 유지율 0~1
+             */
+            retention: number;
+            /**
+             * Reflection
+             * @description 참고 반영률 0~1
+             */
+            reflection: number;
+            /**
+             * Different Axes
+             * @description 참고 디자인과 다른 스타일 축 수 (6축 중)
+             */
+            different_axes: number | null;
+        };
         /** RestyleFiles */
         RestyleFiles: {
             /** Patch */
@@ -709,9 +799,26 @@ export interface components {
             label: string;
             /**
              * Visible
-             * @description 보존 검증을 통과했는가. False면 화면에 보여 주지 않는다
+             * @description 보존 검증(과 참고 디자인을 썼다면 참고 가드)을 통과했는가. False면 화면에 보여 주지 않는다
              */
             visible: boolean;
+            /**
+             * Score After
+             * @description 수정 후 신호 점수 0~100 (재진단 게이트가 같은 검사기로 다시 판정). 수정 전 점수는 GET .../diagnosis
+             */
+            score_after: number | null;
+            /**
+             * Signals
+             * @description 신호별 수정 전후 강도·점수 (#114). 전후 모두 0인 신호는 빠진다. 이름·등급은 진단과 같다
+             */
+            signals?: components["schemas"]["SignalDelta"][];
+            /**
+             * Remaining Signals
+             * @description 3회 보정 뒤에도 남은 '없앨 수 있는' P0 신호 ID (재진단 게이트). 이유는 guards[kind=regate].reasons
+             */
+            remaining_signals?: string[];
+            /** @description 참고 디자인 반영 지표 (FR-18·26) */
+            reference?: components["schemas"]["ReferenceOut"] | null;
             token_plan: components["schemas"]["Variant"];
             style_vector: components["schemas"]["StyleVector"] | null;
             /** Guards */
@@ -761,6 +868,70 @@ export interface components {
          * @enum {integer}
          */
         ShadowGrade: 0 | 1 | 2;
+        /** ShareCreate */
+        ShareCreate: {
+            /**
+             * Consent
+             * @description '공유를 위해 전후 스크린샷을 30일 동안 보관하는 데 동의합니다' (FR-22)
+             */
+            consent: boolean;
+        };
+        /** ShareImages */
+        ShareImages: {
+            /** Before */
+            before: string;
+            /** After */
+            after: string;
+        };
+        /** ShareOut */
+        ShareOut: {
+            /** Id */
+            id: string;
+            /**
+             * Label
+             * @description conservative·balanced·bold
+             */
+            label: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Images
+             * @description 뷰포트별 전후 스크린샷 주소 (desktop·mobile)
+             */
+            images: {
+                [key: string]: components["schemas"]["ShareImages"];
+            };
+        };
+        /**
+         * SignalDelta
+         * @description 한 안의 신호별 수정 전후 (#114). 3안 비교 화면이 그대로 그린다.
+         */
+        SignalDelta: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            grade: components["schemas"]["Grade"];
+            group: components["schemas"]["FixGroup"];
+            /** Weight */
+            weight: number;
+            /** Strength Before */
+            strength_before: number;
+            /** Strength After */
+            strength_after: number;
+            /** Score Before */
+            score_before: number;
+            /** Score After */
+            score_after: number;
+        };
         /** SignalOut */
         SignalOut: {
             /** Id */
@@ -982,6 +1153,61 @@ export interface components {
              */
             causes: {
                 [key: string]: components["schemas"]["Cause"][];
+            };
+        };
+        /**
+         * Verdict
+         * @description 'AI 같다' 판정 (가장 가까운 기준점 방식, #110). 신호 점수(0~100)와 따로 보여 준다.
+         *
+         *     사이트의 신호·후보 강도를 빌더 기준점(Gamma·Replit·Lovable)과 디자이너 기준점 중 가장 가까운 쪽으로 보낸다.
+         *     가장 가까운 게 빌더면 AI 같다. 기준점 값은 config/builder_profiles.yaml (eval/builder_thresholds.py --write).
+         */
+        Verdict: {
+            /** Looks Ai */
+            looks_ai: boolean;
+            /**
+             * Nearest
+             * @description 가장 가까운 기준점: gamma·replit·lovable·designer
+             */
+            nearest: string;
+            /**
+             * Distances
+             * @description 기준점별 거리 (작을수록 비슷)
+             */
+            distances: {
+                [key: string]: number;
+            };
+            /**
+             * Evidence
+             * @description 가장 가까운 빌더의 'AI 티' 신호 중 이 사이트에 있는 것 (설명용, 신호·후보 ID)
+             */
+            evidence?: string[];
+            /**
+             * Evidence Names
+             * @description evidence와 같은 순서의 한글 신호 이름 (예전에 저장된 판정에는 없어 빈 목록)
+             */
+            evidence_names?: string[];
+            /**
+             * Detected Builder
+             * @description 주소·배지로 확인한 빌더. 모르면 None
+             */
+            detected_builder?: string | null;
+            /**
+             * Builder Score
+             * @description 확인한 빌더 전용 프로필 점수 0~100
+             */
+            builder_score?: number | null;
+            /**
+             * Builder Threshold
+             * @description 그 빌더 전용 기준점. 점수가 이 이상이면 그 빌더 기준으로도 AI 같다
+             */
+            builder_threshold?: number | null;
+            /**
+             * Candidates
+             * @description 후보 신호 강도 (C01~C08, 점수 미포함)
+             */
+            candidates?: {
+                [key: string]: number;
             };
         };
     };
@@ -1246,7 +1472,7 @@ export interface operations {
     list_restyles_api_selections__selection_id__restyles_get: {
         parameters: {
             query?: {
-                /** @description 보존 검증을 통과하지 못한 안도 포함 (디버깅용) */
+                /** @description 숨긴 안(보존 검증 또는 참고 디자인 가드에 실패한 안)도 포함 (디버깅용) */
                 include_hidden?: boolean;
             };
             header?: never;
@@ -1563,6 +1789,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StyleDnaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_share_api_restyles__restyle_id__shares_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restyle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_share_api_shares__share_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_share_image_api_shares__share_id___name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "image/png": unknown;
                 };
             };
             /** @description Validation Error */

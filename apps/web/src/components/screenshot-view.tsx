@@ -8,7 +8,26 @@ import type { Box } from "@/lib/diagnosis.ts";
  * src가 바뀌면 부모가 key로 다시 만든다 (원본 크기를 새로 읽기 위해).
  * shortcut: 스크린샷 1px = CSS 1px로 본다 (수집기 device scale factor 1). 배율을 바꾸면 트리의 doc_width로 환산할 것.
  */
-export function ScreenshotView({ src, alt, boxes, label }: { src: string; alt: string; boxes: Box[]; label: string }) {
+export function ScreenshotView({
+  src,
+  alt,
+  boxes,
+  label,
+  marks = [],
+  onPick,
+  follow = true,
+}: {
+  src: string;
+  alt: string;
+  boxes: Box[];
+  label: string;
+  /** 잠근 요소처럼 함께 보여 줄 상자 (네이비 점선, 어두운 화면에서도 보이게 크림 테두리) */
+  marks?: Box[];
+  /** 스크린샷을 누른 곳의 문서 좌표 (요소 잠금 #32) */
+  onPick?: (pt: { x: number; y: number }) => void;
+  /** 상자가 바뀌면 첫 상자로 스크롤할지. 사용자가 직접 누르는 화면에서는 끈다 */
+  follow?: boolean;
+}) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -17,11 +36,11 @@ export function ScreenshotView({ src, alt, boxes, label }: { src: string; alt: s
   useEffect(() => {
     const el = scroller.current;
     const first = boxes[0];
-    if (!el || !img.current || !size || !first) return;
+    if (!follow || !el || !img.current || !size || !first) return;
     const scale = img.current.clientWidth / size.w;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollTo({ top: Math.max(0, (first.y + first.h / 2) * scale - el.clientHeight / 2), behavior: reduce ? "auto" : "smooth" });
-  }, [boxes, size]);
+  }, [boxes, size, follow]);
 
   if (failed)
     return (
@@ -33,7 +52,18 @@ export function ScreenshotView({ src, alt, boxes, label }: { src: string; alt: s
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
     <div ref={scroller} className="max-h-[75vh] overflow-auto rounded-2xl border border-line bg-muted">
-      <div className="relative">
+      <div
+        className={`relative ${onPick ? "cursor-crosshair" : ""}`}
+        onClick={
+          onPick &&
+          ((e) => {
+            if (!size) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            const scale = size.w / r.width;
+            onPick({ x: (e.clientX - r.left) * scale, y: (e.clientY - r.top) * scale });
+          })
+        }
+      >
         {/* eslint-disable-next-line @next/next/no-img-element -- API가 주는 원본 파일이라 최적화 대상이 아님 */}
         <img
           ref={img}
@@ -43,6 +73,15 @@ export function ScreenshotView({ src, alt, boxes, label }: { src: string; alt: s
           onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
           onError={() => setFailed(true)}
         />
+        {size &&
+          marks.map((b, i) => (
+            <div
+              key={`m${i}`}
+              aria-hidden
+              className="pointer-events-none absolute rounded-sm border-2 border-dashed border-ink bg-paper/25 outline-2 outline-paper"
+              style={{ left: pct(b.x, size.w), top: pct(b.y, size.h), width: pct(b.w, size.w), height: pct(b.h, size.h) }}
+            />
+          ))}
         {size &&
           boxes.map((b, i) => (
             <div
