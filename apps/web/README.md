@@ -34,11 +34,11 @@ src/app/                        화면 (PRD 5절 흐름)
   (landing)/page.tsx            랜딩 (스크롤 연출, 구간 #features·#cases·#pricing)
   (landing)/start               입력 (#19)
   (landing)/pricing             요금제
-  (service)/projects/[id]/diagnosis       AI 티 진단 (#20), 크림 서비스 틀
-  (landing)/projects/[id]/direction       방향 고르기 (#32·#33·#34), 랜딩 틀 + 단계 표시줄
+  (landing)/projects/[id]/diagnosis       AI 티 진단 (#20), 랜딩 틀 + 단계 표시줄 (projects/[id]/layout.tsx)
+  (landing)/projects/[id]/direction       방향 고르기 (#32·#33·#34)
   (landing)/projects/[id]/compare         3안 비교 (#45)
   (landing)/projects/[id]/export          내보내기 (#46)
-src/components/ui.tsx           Button·LinkButton·PageTitle·JobProgress·ErrorBox
+src/components/ui.tsx           Button·LinkButton·Tag·JobProgress·ErrorBox
 src/components/step-nav.tsx     단계 이동 (STEPS)
 src/lib/api.ts                  API 클라이언트·ApiError·pollJob
 src/lib/use-job.ts              작업 폴링 훅 useJob

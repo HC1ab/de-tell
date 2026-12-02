@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { api, ApiError, type Diagnosis, type Project, type Signal } from "@/lib/api.ts";
 import { boxesFor, fmt, GRADE, GROUP, LEVEL, splitSignals, type StyleTree } from "@/lib/diagnosis.ts";
 import { ScreenshotView } from "@/components/screenshot-view";
-import { ErrorBox, LinkButton, PageTitle, Tag } from "@/components/ui";
+import { StageTitle } from "@/components/landing/stage";
+import { ErrorBox, LinkButton, Tag } from "@/components/ui";
 
 type Viewport = "desktop" | "mobile";
 const VIEWPORTS: { id: Viewport; label: string }[] = [
@@ -57,19 +58,21 @@ export default function DiagnosisPage() {
 
   return (
     <>
-      <PageTitle>AI 티 진단</PageTitle>
+      <StageTitle step={2} lead="수집한 페이지에서 AI 도구의 기본값처럼 보이는 흔적을 찾았습니다.">
+        AI 티 진단
+      </StageTitle>
 
-      <section aria-label="진단 요약" className="grid gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-3">
+      <section aria-label="진단 요약" className="grid gap-y-8 sm:grid-cols-3">
         <Stat label="신호 점수" value={`${fmt(d.total_score)}`} unit="/ 100" />
         <Stat label="패턴 개수" value={`${d.pattern_count}개`} unit={`${LEVEL[d.pattern_level]}`} />
         <Stat label="없앨 수 있는 점수" value={fmt(d.removable_score)} unit="스타일 수정으로" />
       </section>
-      <p className="mt-4 max-w-3xl text-sm text-ink/70">
+      <p className="mt-[3vh] max-w-3xl text-sm text-ink/55">
         점수는 AI 도구의 기본값에 얼마나 가까운지를 잰 것이며 디자인 품질 점수가 아닙니다. 신호는 고르지 않은 기본값의 흔적일 뿐
         AI가 만들었다는 증명이 아닙니다.
       </p>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+      <div className="mt-[7vh] grid gap-8 border-t border-line pt-[4vh] lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-[var(--cell)]">
         <section aria-label="스크린샷과 근거 요소" className="space-y-3 lg:sticky lg:top-6 lg:self-start">
           <div className="flex items-center justify-between gap-4">
             <div role="group" aria-label="화면 크기" className="inline-flex rounded-full border border-line bg-surface p-1 text-sm">
@@ -95,7 +98,7 @@ export default function DiagnosisPage() {
             </p>
           </div>
           {expired ? (
-            <p className="rounded-2xl border border-line bg-surface p-6 text-sm text-ink/70">원본은 24시간 뒤 삭제됩니다. 다시 수집해 주세요.</p>
+            <p className="rounded-2xl border border-line bg-surface/60 p-6 text-sm text-ink/70">원본은 24시간 뒤 삭제됩니다. 다시 수집해 주세요.</p>
           ) : snapshot ? (
             <div className={viewport === "mobile" ? "mx-auto max-w-sm" : undefined}>
               <ScreenshotView
@@ -107,7 +110,7 @@ export default function DiagnosisPage() {
               />
             </div>
           ) : (
-            <p className="rounded-2xl border border-line bg-surface p-6 text-sm text-ink/70">이 화면 크기의 스크린샷이 없습니다.</p>
+            <p className="rounded-2xl border border-line bg-surface/60 p-6 text-sm text-ink/70">이 화면 크기의 스크린샷이 없습니다.</p>
           )}
           {tree === "error" && <p className="text-xs text-danger">근거 요소 위치를 불러오지 못했습니다.</p>}
         </section>
@@ -118,7 +121,7 @@ export default function DiagnosisPage() {
             <span className="mt-0.5 block font-normal text-ink/70">신호를 누르면 근거 요소를 스크린샷에 표시합니다</span>
           </h2>
           {hits.length === 0 ? (
-            <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-ink/70">검출된 AI 티 신호가 없습니다.</p>
+            <p className="rounded-2xl border border-line bg-surface/60 p-4 text-sm text-ink/70">검출된 AI 티 신호가 없습니다.</p>
           ) : (
             <ul className="space-y-2">
               {hits.map((s) => (
@@ -152,7 +155,7 @@ export default function DiagnosisPage() {
             ))}
           </dl>
 
-          <LinkButton variant="accent" href={`/projects/${id}/direction`} className="mt-8">
+          <LinkButton href={`/projects/${id}/direction`} className="mt-8">
             다음: 방향 고르기
           </LinkButton>
         </section>
@@ -163,11 +166,11 @@ export default function DiagnosisPage() {
 
 function Stat({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
-    <div className="bg-surface p-6">
-      <p className="text-sm text-ink/70">{label}</p>
-      <p className="mt-2 text-4xl font-light tabular-nums tracking-tight">
+    <div className="border-l border-line px-[var(--cell)] pt-[1vh]">
+      <p className="text-[clamp(11px,0.59vw,15px)] tracking-[0.08em] text-ink/55">{label}</p>
+      <p className="mt-[2vh] text-[clamp(2rem,3.9vw,6.5rem)] tabular-nums leading-none tracking-[-0.06em]">
         {value}
-        <span className="ml-1.5 text-sm font-normal text-ink/70">{unit}</span>
+        <span className="ml-2 text-[clamp(12px,0.7vw,17px)] tracking-normal text-ink/55">{unit}</span>
       </p>
     </div>
   );
@@ -179,7 +182,7 @@ function SignalCard({ signal: s, active, onSelect }: { signal: Signal; active: b
       type="button"
       aria-pressed={active}
       onClick={onSelect}
-      className={`w-full rounded-2xl border p-4 text-left text-sm transition-colors ${active ? "border-ink bg-surface ring-1 ring-ink" : "border-line bg-surface/60 hover:border-ink/40"}`}
+      className={`w-full rounded-2xl border p-4 text-left text-sm transition-colors ${active ? "border-ink bg-surface/60 ring-1 ring-ink" : "border-line bg-surface/60 hover:border-ink/40"}`}
     >
       <span className="flex items-start justify-between gap-3">
         <span className="font-medium">
