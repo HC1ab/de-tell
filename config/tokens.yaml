@@ -1,0 +1,25 @@
+# 토큰 묶기와 CSS 패치 (PRD 8절 2단계, 14.9절). 코드: services/worker/worker/tokens/. 모든 값은 초기값이다.
+
+bind:
+  # 요소의 색이 토큰 색과 CIEDE2000가 이보다 작으면 그 토큰으로 묶는다 (style.yaml palette.merge_delta_e와 맞춤)
+  match_delta_e: 8
+  # 반투명 색(알파가 이보다 작은 색)은 묶지 않는다. 불투명 토큰 값으로 바꾸면 겹쳐 보이던 효과가 사라진다
+  min_alpha: 0.99
+  # 모서리 값이 토큰 값과 이 px 안이면 같은 것으로 본다
+  radius_tolerance_px: 0.5
+  # 이 비율보다 많은 글자에 쓰인 색만 보조 글자색(color.text-muted) 후보가 된다
+  text_muted_min_share: 0.03
+  # 대표색 군집에서 면색을 못 찾았을 때, 카드 배경색이 페이지 배경과 이만큼(CIEDE2000) 이상 다르면 면색으로 따로 둔다
+  surface_min_delta_e: 2
+
+patch:
+  # 원본 규칙보다 우선하도록 선택자마다 붙이는 ':not(#id)' 개수 (id 우선순위 +1씩). !important는 쓰지 않는다
+  specificity_boost: 2
+  boost_id: detell-none
+  # 배경색을 바꾼 버튼·링크의 :hover·:focus-visible 색. OKLCH 밝기를 이만큼 옮긴다
+  # (밝기가 state_dark_below 이상이면 어둡게, 아래면 밝게)
+  state_lightness_shift: 0.06
+  state_dark_below: 0.35
+  # 무료 글꼴 풀의 글꼴을 불러오는 주소와 요청할 굵기 (그 글꼴에 있는 굵기만, fonts.yaml weights)
+  font_css_url: https://fonts.googleapis.com/css2
+  font_weights: [400, 500, 600, 700]

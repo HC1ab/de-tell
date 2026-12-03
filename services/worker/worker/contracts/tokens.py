@@ -92,8 +92,22 @@ class Change(BaseModel):
     after: str
 
 
+class InlineEdit(BaseModel):
+    """인라인 style 속성에 적힌 값 하나를 바꾼다 (14.9절 '불가피하면 해당 속성값만 바꾼다').
+
+    인라인 스타일은 !important 없이는 스타일시트로 덮을 수 없어서, 렌더러가 그 요소의 style 속성에서
+    이 속성값만 바꾼다. 내보내기에서는 사용자가 직접 고칠 곳으로 안내한다.
+    """
+
+    selector: str
+    property: str = Field(description="CSS 속성 (예: background-color). 인라인 축약형도 이 속성으로 덮인다")
+    value: str
+    important: bool = Field(False, description="원본 인라인 선언이 !important였으면 그대로 유지")
+
+
 class CssPatch(BaseModel):
     """원본 위에 덮어쓰는 스타일시트. 빼면 원본으로 돌아온다 (7절)."""
 
     css: str
     changes: list[Change] = Field(default_factory=list)
+    inline: list[InlineEdit] = Field(default_factory=list, description="스타일시트로 덮을 수 없는 인라인 값")

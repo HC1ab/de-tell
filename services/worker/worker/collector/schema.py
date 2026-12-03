@@ -81,7 +81,7 @@ class StyleNode(BaseModel):
     bbox: BBox
     visible: bool = Field(description="display·visibility·크기 기준. opacity는 styles에서 따로 본다")
     attrs: dict[str, str] = Field(
-        default_factory=dict, description="id·class·role·href·src·alt·aria-*·data-aos*"
+        default_factory=dict, description="id·class·role·href·src·alt·type·style·aria-*·data-aos*"
     )
     styles: dict[str, str] = Field(
         default_factory=dict, description="STYLE_PROPS의 계산값 (숨은 요소는 일부)"

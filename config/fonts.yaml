@@ -5,6 +5,8 @@
 #   width: 한글 문장의 평균 글자 폭 / font-size, latin_width: 영문 문장 기준
 #          보존 검증 실패를 줄이려고 원본과 폭이 비슷한 글꼴을 먼저 고른다.
 #          eval/font_width.py로 Chromium에서 잰 값이다. null이면 아직 못 잼
+#   weights: Google Fonts에 있는 굵기. CSS 패치(#25)가 글꼴을 불러올 때 이 안에서만 요청한다
+#            (없는 굵기를 요청하면 Google Fonts가 요청 전체를 거절한다)
 # known: 추천하지 않지만 진단·참고 DNA·스타일 벡터에서 분류가 필요한 글꼴
 # 목록에 없는 글꼴은 이름(Serif·Myeongjo·Script 등)과 font-family의 일반 계열로 분류한다 (worker.utils.style_axes)
 
@@ -12,84 +14,98 @@ pool:
   - family: Gowun Batang
     class: serif
     license: OFL-1.1
+    weights: [400, 700]
     source: https://fonts.google.com/specimen/Gowun+Batang
     width: 0.926
     latin_width: 0.468
   - family: Nanum Myeongjo
     class: serif
     license: OFL-1.1
+    weights: [400, 700, 800]
     source: https://fonts.google.com/specimen/Nanum+Myeongjo
     width: 0.96
     latin_width: 0.471
   - family: Hahmlet
     class: serif
     license: OFL-1.1
+    weights: [300, 400, 500, 600, 700, 800, 900]
     source: https://fonts.google.com/specimen/Hahmlet
     width: 0.934
     latin_width: 0.518
   - family: Song Myung
     class: serif
     license: OFL-1.1
+    weights: [400]
     source: https://fonts.google.com/specimen/Song+Myung
     width: 0.882
     latin_width: 0.46
   - family: Noto Serif KR
     class: serif
     license: OFL-1.1
+    weights: [300, 400, 500, 600, 700, 800, 900]
     source: https://fonts.google.com/noto/specimen/Noto+Serif+KR
     width: 0.97
     latin_width: 0.51
   - family: Gowun Dodum
     class: sans
     license: OFL-1.1
+    weights: [400]
     source: https://fonts.google.com/specimen/Gowun+Dodum
     width: 0.926
     latin_width: 0.456
   - family: IBM Plex Sans KR
     class: sans
     license: OFL-1.1
+    weights: [300, 400, 500, 600, 700]
     source: https://fonts.google.com/specimen/IBM+Plex+Sans+KR
     width: 0.895
     latin_width: 0.483
   - family: Gothic A1
     class: sans
     license: OFL-1.1
+    weights: [300, 400, 500, 600, 700, 800, 900]
     source: https://fonts.google.com/specimen/Gothic+A1
     width: 0.962
     latin_width: 0.474
   - family: Nanum Gothic
     class: sans
     license: OFL-1.1
+    weights: [400, 700, 800]
     source: https://fonts.google.com/specimen/Nanum+Gothic
     width: 0.952
     latin_width: 0.502
   - family: Black Han Sans
     class: display
     license: OFL-1.1
+    weights: [400]
     source: https://fonts.google.com/specimen/Black+Han+Sans
     width: 0.858
     latin_width: 0.577
   - family: Do Hyeon
     class: display
     license: OFL-1.1
+    weights: [400]
     source: https://fonts.google.com/specimen/Do+Hyeon
     width: 0.797
     latin_width: 0.445
   - family: Jua
     class: display
     license: OFL-1.1
+    weights: [400]
     source: https://fonts.google.com/specimen/Jua
     width: 0.845
     latin_width: 0.474
   - family: Gaegu
     class: handwriting
     license: OFL-1.1
+    weights: [300, 400, 700]
     source: https://fonts.google.com/specimen/Gaegu
     width: 0.877
     latin_width: 0.453
   - family: Nanum Pen Script
     class: handwriting
     license: OFL-1.1
+    weights: [400]
     source: https://fonts.google.com/specimen/Nanum+Pen+Script
     width: 0.628
     latin_width: 0.362
