@@ -19,7 +19,7 @@ from common.queue import RESULT_TTL_S
 from worker.contracts.diagnosis import SignalDelta
 from worker.contracts.selection import Selection
 from worker.contracts.style import StyleVector
-from worker.contracts.tokens import Variant
+from worker.contracts.tokens import InlineEdit, Variant
 
 router = APIRouter(tags=["restyles"])
 
@@ -269,7 +269,12 @@ def export_restyle(restyle_id: uuid.UUID, db: Session = Depends(get_db)) -> Resp
         tokens = json.loads(storage.get_object(storage.result_key(pid, rid, "tokens.json")))
     except Exception:
         tokens = {}
-    inp = ExportInput(kind=project.source_type, label=r.label, css=css, tokens=tokens)
+    try:  # 인라인 값이 없던 안은 파일이 없다
+        raw = json.loads(storage.get_object(storage.result_key(pid, rid, "inline.json")))
+        inline = [InlineEdit.model_validate(e) for e in raw]
+    except Exception:
+        inline = []
+    inp = ExportInput(kind=project.source_type, label=r.label, css=css, tokens=tokens, inline=inline)
     if project.originals_purged_at is None:
         if project.source_type == "zip":
             inp.upload_zip = storage.get_object(storage.upload_key(pid))

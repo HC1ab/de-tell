@@ -47,7 +47,7 @@ python -m worker.collector https://example.com --out data/snapshots/example
       "text": "당신의 비즈니스를",                     // 직접 속한 텍스트만 (자식 요소 제외)
       "bbox": { "x": 120, "y": 340, "w": 1200, "h": 68 },        // 문서 기준 CSS px
       "visible": true,                               // display·visibility·크기 기준 (opacity는 styles)
-      "attrs": { "class": "title", "aria-label": "..." },        // id·class·role·href·src·alt·type·aria-*·data-aos*
+      "attrs": { "class": "title", "aria-label": "..." },        // id·class·role·href·src·alt·type·style·aria-*·data-aos*
       "styles": { "color": "rgb(255, 255, 255)", "font-family": "Inter, sans-serif", ... },
       "pseudo": { "before": { "content": "\"\"", "width": "3px", ... } }  // content가 있을 때만
     }

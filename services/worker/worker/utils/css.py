@@ -132,3 +132,53 @@ def is_card_like(node: StyleNode, child_count: int) -> bool:
     )
     has_shadow = s.get("box-shadow", "none") != "none"
     return child_count >= 2 and (has_bg or has_border or has_shadow)
+
+
+class InlineDecl(NamedTuple):
+    value: str
+    important: bool
+
+
+def inline_declarations(style_attr: str) -> dict[str, InlineDecl]:
+    """인라인 style 속성 → {속성 이름(소문자): 선언}. 같은 속성이 여러 번이면 마지막 것 (브라우저와 같음)."""
+    out: dict[str, InlineDecl] = {}
+    for decl in split_top_level(style_attr or "", ";"):
+        name, sep, value = decl.partition(":")
+        if not sep or not name.strip():
+            continue
+        value = value.strip()
+        important = bool(re.search(r"!\s*important\s*$", value, re.IGNORECASE))
+        if important:
+            value = re.sub(r"\s*!\s*important\s*$", "", value, flags=re.IGNORECASE)
+        name = name.strip()
+        out[name if name.startswith("--") else name.lower()] = InlineDecl(value, important)
+    return out
+
+
+def _inline_sources(prop: str) -> tuple[str, ...]:
+    """이 계산 속성에 값을 주는 인라인 선언 이름 (축약형 포함)."""
+    if prop == "background-color":
+        return ("background", "background-color")
+    if prop == "font-family":
+        return ("font", "font-family")
+    if prop == "border-radius":
+        return ("border-radius",) + tuple(
+            f"border-{v}-{h}-radius" for v in ("top", "bottom") for h in ("left", "right")
+        )
+    m = re.fullmatch(r"border-(top|right|bottom|left)-color", prop)
+    if m:
+        side = m.group(1)
+        return ("border", "border-color", f"border-{side}", prop)
+    return (prop,)
+
+
+def inline_decl(node: StyleNode, prop: str) -> InlineDecl | None:
+    """요소의 인라인 style이 이 속성 값을 정하면 그 선언 (축약형이면 축약형 선언). 없으면 None."""
+    style = node.attrs.get("style")
+    if not style:
+        return None
+    decls = inline_declarations(style)
+    found = [decls[name] for name in _inline_sources(prop) if name in decls]
+    if not found:
+        return None
+    return InlineDecl(found[-1].value, any(d.important for d in found))

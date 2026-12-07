@@ -11,6 +11,8 @@
 - `<base href>`로 상대 경로(CSS·이미지·글꼴)를 원래 주소 기준으로 불러온다
 - 패치는 문서 맨 끝(`<body>` 마지막)에 `<style id="detell-patch">`로 넣어, 같은 우선순위면 원본의 어떤 스타일보다
   나중에 적용된다. 스타일 트리는 style 요소를 담지 않으므로 DOM 비교에는 영향이 없다
+- 스타일시트로 덮을 수 없는 인라인 값(CssPatch.inline)은 그 요소의 style 속성에서 그 속성값만 바꾼다 (14.9절).
+  요소·텍스트·다른 속성은 그대로라 보존 검증의 DOM 비교에 영향이 없다
 
 비교할 때는 원본 수집 트리가 아니라 **빈 패치로 렌더한 기준선**(baseline)과 비교한다. 렌더 방식 차이가 아니라
 패치 때문에 생긴 차이만 보게 하려는 것이다.
@@ -40,7 +42,7 @@ from worker.collector.snapshot import (
 )
 from worker.collector.upload import ZipSite
 from worker.collector.urls import CollectError
-from worker.contracts.tokens import CssPatch
+from worker.contracts.tokens import CssPatch, InlineEdit
 
 RENDER_TIMEOUT_S = 30.0
 PATCH_STYLE_ID = "detell-patch"
@@ -59,6 +61,21 @@ _INJECT_JS = """
   s.id = id;
   s.textContent = css;
   (document.body || document.documentElement).appendChild(s);
+}
+"""
+
+# 인라인 style의 그 속성값만 바꾼다. 원본 선언이 !important였으면 우선순위도 그대로 둔다
+_INLINE_JS = """
+(edits) => {
+  let applied = 0;
+  for (const { selector, property, value, important } of edits) {
+    let el = null;
+    try { el = document.querySelector(selector); } catch (e) { continue; }
+    if (!el || !el.style) continue;
+    el.style.setProperty(property, value, important ? "important" : "");
+    applied++;
+  }
+  return applied;
 }
 """
 
@@ -122,12 +139,17 @@ class Renderer:
         주소는 뷰포트마다 수집 때 실제로 도착한 주소를 쓴다 (모바일만 m. 주소로 가는 사이트가 있다).
         """
         css = patch.css if patch else ""
+        inline = patch.inline if patch else []
         return {
-            name: self.render_html(cap.html, cap.tree.page.final_url or snapshot.final_url, cap.viewport, css)
+            name: self.render_html(
+                cap.html, cap.tree.page.final_url or snapshot.final_url, cap.viewport, css, inline
+            )
             for name, cap in snapshot.captures.items()
         }
 
-    def render_html(self, html: str, base_url: str | None, viewport, css: str = "") -> ViewportCapture:
+    def render_html(
+        self, html: str, base_url: str | None, viewport, css: str = "", inline: list[InlineEdit] | None = None
+    ) -> ViewportCapture:
         assert self._browser is not None, "with Renderer() as r: 안에서 쓴다"
         deadline = time.monotonic() + self.timeout_s
         ctx = self._browser.new_context(
@@ -159,6 +181,8 @@ class Renderer:
                 page.goto(base_url, wait_until="load", timeout=_ms(deadline))
             else:  # file:// 픽스처나 주소 없는 HTML
                 page.set_content(prepare_html(html, base_url), wait_until="load", timeout=_ms(deadline))
+            if inline:
+                page.evaluate(_INLINE_JS, [e.model_dump() for e in inline])
             if css:
                 page.evaluate(_INJECT_JS, {"css": css, "id": PATCH_STYLE_ID})
             try:
