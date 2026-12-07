@@ -52,6 +52,8 @@ signals:
     params:
       shadow_chroma_min: 0.05
       shadow_blur_min_px: 16
+      shadow_lightness_min: 0.52  # 라벨 60개 기준, 남색·갈색 그림자(L 0.36~0.50)와 파랑·보라 글로우(L 0.54~) 사이
+      glass_bg_alpha_max: 0.8
 
   S04:
     name: 영구 다크 모드 + 회색 본문 저대비
