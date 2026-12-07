@@ -73,3 +73,9 @@ def test_nearest_feats_drops_signals_without_gap():
         + [(_r(S15=1), "designer")] * 5
     )
     assert bt.nearest_feats(rows, ["gamma", "lovable", "designer"], FEATS) == ["S02", "C07"]
+
+
+def test_nearest_feats_falls_back_when_nothing_selected():
+    """고른 특징이 없으면 거리가 전부 0이 되므로 전체 특징을 쓴다 (#128 리뷰)."""
+    rows = [(_r(S15=1), "gamma")] * 3 + [(_r(S15=1), "designer")] * 3
+    assert bt.nearest_feats(rows, ["gamma", "designer"], FEATS) == FEATS

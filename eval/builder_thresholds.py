@@ -254,9 +254,9 @@ def nearest_feats(rows: list[tuple[dict, str]], groups: list[str], feats: list[s
     AI·디자이너 차이가 없는 신호까지 넣으면 거리가 잡음에 묻힌다 (11/30: 전부 0.83 → 고르면 0.88, Replit 식별 38% → 75%).
     """
     de = [r for r, g in rows if g == "designer"]
-    return [
-        s for s in feats if any(s in select([r for r, gg in rows if gg == g], de, feats) for g in groups[:-1])
-    ]
+    keep = {s for g in groups[:-1] for s in select([r for r, gg in rows if gg == g], de, feats)}
+    # 고른 게 없으면(아주 작은 폴드) 거리가 전부 0이 돼 첫 집단으로 몰리므로 전체 특징으로 되돌린다
+    return [s for s in feats if s in keep] or feats
 
 
 def nearest_cv(by: dict, feats: list[str]) -> dict:
