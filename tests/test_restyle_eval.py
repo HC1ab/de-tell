@@ -112,10 +112,17 @@ def test_run_passes_renderer_and_unpacks_pipeline_result(tmp_path, monkeypatch):
 
     def fake_restyle(snap, sel, *, renderer):
         seen["renderer"] = renderer
-        return types.SimpleNamespace(variants=["v1", "v2", "v3"], plan="P", timed_out=False, skipped=[])
+        return types.SimpleNamespace(
+            variants=["v1", "v2", "v3"],
+            plan="P",
+            diagnosis="D",
+            timed_out=False,
+            skipped=[],
+            timings={"total": 1.0},
+        )
 
-    def fake_record(site, cond, sel, snap, variants, elapsed, plan=None):
-        seen.setdefault("calls", []).append((variants, plan))
+    def fake_record(site, cond, sel, snap, variants, elapsed, plan=None, before=None):
+        seen.setdefault("calls", []).append((variants, plan, before))
         return {"site": site, "condition": cond, "variants": []}
 
     sites = tmp_path / "sites.csv"
@@ -129,5 +136,7 @@ def test_run_passes_renderer_and_unpacks_pipeline_result(tmp_path, monkeypatch):
 
     rows = ev.load_runs(ev.run(None, "t"))
     assert seen["renderer"] == "R"
-    assert seen["calls"][0] == (["v1", "v2", "v3"], "P")
-    assert all(not r.get("error") and r["timed_out"] is False for r in rows)
+    assert seen["calls"][0] == (["v1", "v2", "v3"], "P", "D")
+    assert all(
+        not r.get("error") and r["timed_out"] is False and r["timings"] == {"total": 1.0} for r in rows
+    )

@@ -167,16 +167,16 @@ def report(runs: dict[str, list[dict]]) -> str:
 
 
 def record_from_results(
-    site: str, condition: str, selection, snapshot, results, elapsed: float, plan=None
+    site: str, condition: str, selection, snapshot, results, elapsed: float, plan=None, before=None
 ) -> dict:
-    """파이프라인 결과(VariantResult 목록) → RunRecord."""
+    """파이프라인 결과(VariantResult 목록) → RunRecord. before는 파이프라인이 낸 수정 전 진단 (없으면 다시 진단)."""
     from worker.guards.diversity import style_vector
     from worker.presets import load_presets
     from worker.signals.base import diagnose
     from worker.tokens.bind import bind_tokens
 
     desktop = snapshot.captures["desktop"].tree
-    before = diagnose(desktop, snapshot.captures["mobile"].tree, locked=selection.locks.selectors)
+    before = before or diagnose(desktop, snapshot.captures["mobile"].tree, locked=selection.locks.selectors)
     original = bind_tokens(desktop, selection.locks)
     preset = load_presets().get(selection.preset) if selection.preset else None
     locked_roles = {role: t.value for role, t in original.tokens.items() if t.locked}
@@ -249,9 +249,16 @@ def run(only: list[str] | None, version: str) -> Path:
                     with Renderer() as renderer:  # 워커(tasks.restyle_project)와 같이 안·보정 회차마다 재사용
                         res = restyle(snap, sel, renderer=renderer)
                     rec = record_from_results(
-                        s["id"], name, sel, snap, res.variants, time.monotonic() - t0, plan=res.plan
+                        s["id"],
+                        name,
+                        sel,
+                        snap,
+                        res.variants,
+                        time.monotonic() - t0,
+                        plan=res.plan,
+                        before=res.diagnosis,
                     )
-                    rec["timed_out"], rec["skipped"] = res.timed_out, res.skipped
+                    rec["timed_out"], rec["skipped"], rec["timings"] = res.timed_out, res.skipped, res.timings
                 except Exception as e:  # noqa: BLE001
                     rec = {"site": s["id"], "condition": name, "error": repr(e)}
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
