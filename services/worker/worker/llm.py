@@ -4,7 +4,9 @@
 공급자·모델·키는 환경 변수로만 받는다 (LLM_PROVIDER·LLM_MODEL·LLM_API_KEY). 비어 있으면 get_client()가 None을
 돌려주고, 부르는 쪽은 LLM 없이 진행할 수 있는 길을 둔다 (비전 판정은 사용자 확인, planner는 NOT_READY).
 
-- 공급자: `anthropic`, `openai` (둘 다 이미지 입력 지원). SDK 없이 httpx로 부른다 (워커 이미지를 가볍게)
+- 공급자: `gemini`(회의에서 정한 기본), `anthropic`, `openai` (모두 이미지 입력 지원).
+  SDK 없이 httpx로 부른다 (워커 이미지를 가볍게)
+- 오류 응답·시간 초과·연결 끊김·형식이 다른 응답은 모두 LlmError로 바꾼다. 부르는 쪽이 재요청할 수 있게
 - 응답 텍스트만 돌려준다. JSON 스키마 검증과 재요청(최대 2회)은 부르는 쪽에서 한다 (14.9절)
 - model_version은 결과(TokenPlan·restyles.model_version)에 기록할 '공급자/모델' 문자열
 """
@@ -64,11 +66,17 @@ class _HttpClient:
     transport: httpx.BaseTransport | None = None  # 테스트용
 
     def _post(self, url: str, headers: dict, body: dict) -> dict:
-        with httpx.Client(timeout=TIMEOUT_S, transport=self.transport) as c:
-            r = c.post(url, headers=headers, json=body)
+        try:
+            with httpx.Client(timeout=TIMEOUT_S, transport=self.transport) as c:
+                r = c.post(url, headers=headers, json=body)
+        except httpx.HTTPError as e:  # 시간 초과·연결 끊김
+            raise LlmError(f"LLM 연결 실패 ({type(e).__name__}): {e}") from e
         if r.status_code >= 400:
             raise LlmError(f"LLM 호출 실패 {r.status_code}: {r.text[:300]}")
-        return r.json()
+        try:
+            return r.json()
+        except ValueError as e:
+            raise LlmError("LLM 응답이 JSON이 아님") from e
 
 
 class AnthropicClient(_HttpClient):
@@ -121,7 +129,51 @@ class OpenAIClient(_HttpClient):
             raise LlmError("LLM 응답 형식이 예상과 다름") from e
 
 
-_PROVIDERS: dict[str, type[_HttpClient]] = {"anthropic": AnthropicClient, "openai": OpenAIClient}
+class GeminiClient(_HttpClient):
+    """Google Gemini API (generateContent). 키는 URL이 아니라 x-goog-api-key 헤더로 보낸다 (로그에 남지 않게).
+
+    maxOutputTokens는 두지 않는다. 생각(thinking) 모델은 생각 토큰도 이 한도에 넣어 세서, 한도를 낮게 두면
+    JSON이 중간에 잘린다. 응답 길이는 시간 제한(TIMEOUT_S)과 부르는 쪽의 시간 예산이 막는다.
+    """
+
+    URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+    @property
+    def model_version(self) -> str:
+        return f"gemini/{self.model}"
+
+    def complete(self, prompt, *, images=(), system=None, temperature=1.0) -> str:
+        parts: list[dict] = [{"inline_data": {"mime_type": _media_type(b), "data": _b64(b)}} for b in images]
+        parts.append({"text": prompt})
+        body: dict = {
+            "contents": [{"role": "user", "parts": parts}],
+            "generationConfig": {"temperature": temperature},
+        }
+        if system:
+            body["system_instruction"] = {"parts": [{"text": system}]}
+        url = self.URL.format(model=self.model.removeprefix("models/"))
+        data = self._post(url, {"x-goog-api-key": self.api_key}, body)
+        candidates = data.get("candidates") or []
+        if not candidates:
+            reason = (data.get("promptFeedback") or {}).get("blockReason", "후보 없음")
+            raise LlmError(f"LLM이 응답을 내지 않음: {reason}")
+        cand = candidates[0]
+        # 생각 요약(thought: true)은 답이 아니다
+        text = "".join(
+            p.get("text", "") for p in (cand.get("content") or {}).get("parts") or [] if not p.get("thought")
+        )
+        if not text:
+            raise LlmError(f"LLM 응답이 비어 있음: {cand.get('finishReason', '이유 모름')}")
+        if cand.get("finishReason") == "MAX_TOKENS":
+            raise LlmError("LLM 응답이 길이 한도에서 잘림")
+        return text
+
+
+_PROVIDERS: dict[str, type[_HttpClient]] = {
+    "gemini": GeminiClient,
+    "anthropic": AnthropicClient,
+    "openai": OpenAIClient,
+}
 
 
 def get_client() -> LlmClient | None:
