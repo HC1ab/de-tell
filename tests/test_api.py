@@ -212,7 +212,17 @@ def test_upload_rejects_bad_zip_before_queue(client, data, code):
 def _fake_pipeline_result(snapshot):
     from worker.contracts.diagnosis import Diagnosis, PatternLevel
     from worker.contracts.guards import GuardKind, GuardResult
-    from worker.contracts.tokens import Cause, CauseType, Change, CssPatch, TokenPlan, TokenSet, Variant
+    from worker.contracts.tokens import (
+        Cause,
+        CauseType,
+        Change,
+        CssPatch,
+        Suggestion,
+        SuggestionKind,
+        TokenPlan,
+        TokenSet,
+        Variant,
+    )
     from worker.pipeline import PipelineResult, VariantResult
 
     variants = []
@@ -229,6 +239,18 @@ def _fake_pipeline_result(snapshot):
                     after=f"#00000{i}",
                 )
             ],
+            suggestions=[  # 제안은 1안에만 (#38)
+                Suggestion(
+                    signal="S17",
+                    kind=SuggestionKind.COPY,
+                    selector="h2",
+                    text="가장 안전하고 빠르게",
+                    match="가장 안전하고 빠르게",
+                    message="구체적인 사실로 바꿔 보세요",
+                )
+            ]
+            if i == 0
+            else [],
         )
         preserved = label != "bold"  # 과감 안은 보존 검증 실패 → 숨김
         variants.append(
@@ -331,6 +353,11 @@ def test_restyle_flow(client, restyle_fakes):
         }
     ]
     assert first["model_version"] == "fake-model"
+    # 고치지 않고 제안만 하는 것 (#38): 워커가 저장한 suggestions.json을 그대로 돌려준다
+    assert [(x["signal"], x["kind"], x["text"]) for x in first["suggestions"]] == [
+        ("S17", "copy", "가장 안전하고 빠르게")
+    ]
+    assert listed[1]["suggestions"] == []  # 제안이 없던 안은 파일도 없다
     css = client.get(first["files"]["patch"])
     assert (
         css.status_code == 200

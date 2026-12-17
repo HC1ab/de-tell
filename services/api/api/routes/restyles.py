@@ -19,7 +19,7 @@ from common.queue import RESULT_TTL_S
 from worker.contracts.diagnosis import SignalDelta
 from worker.contracts.selection import Selection
 from worker.contracts.style import StyleVector
-from worker.contracts.tokens import InlineEdit, Variant
+from worker.contracts.tokens import InlineEdit, Suggestion, Variant
 
 router = APIRouter(tags=["restyles"])
 
@@ -87,6 +87,11 @@ class RestyleOut(BaseModel):
     style_vector: StyleVector | None
     guards: list[GuardOut]
     changes: list[ChangeOut]
+    suggestions: list[Suggestion] = Field(
+        default_factory=list,
+        description="고치지 않고 제안만 하는 것 (#38: S17 상투 문구·출처 없는 수치, S08 라벨 삭제, S14·S15·배치). "
+        "결과 파일과 함께 24시간 뒤 지워지면 빈 목록",
+    )
     files: RestyleFiles
     prompt_version: str
     model_version: str
@@ -102,6 +107,15 @@ def _reference(r: m.Restyle) -> ReferenceOut | None:
     g = next((g for g in r.guard_checks if g.kind == "reference"), None)
     metrics = g.result.details.get("metrics") if g else None
     return ReferenceOut.model_validate(metrics) if metrics else None
+
+
+def _suggestions(r: m.Restyle) -> list[Suggestion]:
+    """워커가 저장한 suggestions.json. 제안이 없던 안이나 지워진 결과는 파일이 없다."""
+    try:
+        raw = storage.get_object(storage.result_key(str(r.project_id), str(r.id), "suggestions.json"))
+    except Exception:
+        return []
+    return [Suggestion.model_validate(x) for x in json.loads(raw)]
 
 
 def _out(r: m.Restyle) -> RestyleOut:
@@ -125,6 +139,7 @@ def _out(r: m.Restyle) -> RestyleOut:
             for g in r.guard_checks
         ],
         changes=[ChangeOut.model_validate(c, from_attributes=True) for c in r.changes],
+        suggestions=_suggestions(r),
         files=RestyleFiles(
             patch=f"{base}/patch.css", desktop=f"{base}/desktop.png", mobile=f"{base}/mobile.png"
         ),
