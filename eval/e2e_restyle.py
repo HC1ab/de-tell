@@ -2,7 +2,7 @@
 
 실제 사이트를 수집하고 3안을 만들어, 3안 생성(파이프라인 전체)이 3분(FR-12) 안에 끝나는지 본다.
 수집은 앞 단계(FR-01, 60초 제한)라 따로 재서 함께 적는다 (end_to_end_s = 수집 + 생성).
-DB·큐 없이 워커 함수만 부른다. LLM 설정(LLM_PROVIDER·LLM_MODEL·LLM_API_KEY)이 필요하다.
+DB·큐 없이 워커 함수만 부른다. LLM 설정(LLM_PROVIDER·LLM_MODEL·LLM_API_KEY: 환경 변수 또는 실행 폴더의 .env)이 필요하다.
 
     python eval/e2e_restyle.py --sites ai01 ai30          # datasets/tuning_sites.csv의 id
     python eval/e2e_restyle.py https://example.com
@@ -17,7 +17,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -25,7 +24,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SITES = ROOT / "datasets" / "tuning_sites.csv"
 LIMIT_S = 180.0  # FR-12 '3분 안에 3안'
-LLM_ENV = ("LLM_PROVIDER", "LLM_MODEL", "LLM_API_KEY")
 
 
 def summarize(
@@ -98,12 +96,13 @@ def run(urls: list[str], fake_plan: float | None) -> list[dict]:
     from worker.collector.render import Renderer
     from worker.collector.snapshot import capture_url
     from worker.contracts.selection import Selection
+    from worker.llm import get_client
 
     if fake_plan is not None:
         pipeline.plan_tokens = _fake_planner(fake_plan)
         planner = f"fake({fake_plan:g}s)"
-    elif all(os.environ.get(k) for k in LLM_ENV):
-        planner = f"{os.environ['LLM_PROVIDER']}/{os.environ['LLM_MODEL']}"
+    elif get_client() is not None:  # 환경 변수 또는 지금 폴더의 .env (common.settings)
+        planner = get_client().model_version
     else:
         sys.exit("LLM 설정이 없습니다 (LLM_PROVIDER·LLM_MODEL·LLM_API_KEY). 시간만 보려면 --fake-plan 15")
 
