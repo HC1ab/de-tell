@@ -465,9 +465,20 @@ def test_restyle_reference_recollects_and_returns_metrics(client, restyle_fakes,
     assert listed[0]["reference"] == metrics and listed[1]["reference"] is None
 
 
-def test_restyle_not_ready_is_reported(client, monkeypatch):
+@pytest.mark.parametrize(
+    "exc, code",
+    [
+        (NotImplementedError, "NOT_READY"),  # LLM 설정 없음·stub 단계
+        ("plan_error", "PLAN_FAILED"),  # 1회차 토큰 계획이 쓸 수 있는 안을 못 냄
+    ],
+)
+def test_restyle_failure_is_reported(client, monkeypatch, exc, code):
     from worker import pipeline
     from worker.collector import render
+    from worker.planner.plan import PlanError
+
+    if exc == "plan_error":
+        exc = PlanError
 
     class NoBrowser:
         def __init__(self, **kw): ...
@@ -477,14 +488,14 @@ def test_restyle_not_ready_is_reported(client, monkeypatch):
         def __exit__(self, *a): ...
 
     def not_yet(*a, **k):
-        raise NotImplementedError
+        raise exc
 
     monkeypatch.setattr(render, "Renderer", NoBrowser)
     monkeypatch.setattr(pipeline, "restyle", not_yet)
     pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
     job = client.post(f"/api/projects/{pid}/restyles", json={}).json()["job"]
     j = client.get(job["url"]).json()
-    assert j["status"] == "failed" and j["error"]["code"] == "NOT_READY"
+    assert j["status"] == "failed" and j["error"]["code"] == code
 
 
 def test_result_files_gone_after_purge(client, restyle_fakes, db):

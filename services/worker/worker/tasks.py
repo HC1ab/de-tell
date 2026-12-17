@@ -153,6 +153,7 @@ def restyle_project(selection_id: str) -> dict:
     from worker import pipeline
     from worker.collector.render import Renderer
     from worker.contracts.selection import Locks, Selection
+    from worker.planner.plan import PlanError
 
     with session_scope() as s:
         sel = s.get(m.Selection, uuid.UUID(selection_id))
@@ -190,6 +191,14 @@ def restyle_project(selection_id: str) -> dict:
     except NotImplementedError:
         # 개발 중: 아직 stub인 단계가 있다. 화면 연동 때 원인을 알 수 있게 (INTERNAL 대신)
         report_error("NOT_READY", "3안 생성 기능이 아직 준비 중입니다.")
+        raise
+    except PlanError:
+        # 1회차 토큰 계획에서 재요청 후에도 쓸 수 있는 안이 없음 (다시 뽑기 회차는 직전 안을 유지해 여기로 오지 않는다)
+        report_error(
+            "PLAN_FAILED",
+            "이번에는 3안을 만들지 못했습니다.",
+            "같은 선택으로 다시 시도하거나 색감·프리셋을 바꿔 보세요.",
+        )
         raise
 
     report_progress("저장 중", 97)
