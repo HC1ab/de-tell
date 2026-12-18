@@ -432,8 +432,13 @@ def _parse(reply: str) -> list[dict]:
     return variants
 
 
-def _message(ctx: _Context, want: dict[str, int], keep: list[Variant], retry_axes, errors) -> str:
-    """want: 뽑을 안 라벨 → 결과 자리."""
+CRITIQUE_NOTE = "디자이너 시각의 비평(#55). 참고만 한다: 위 규칙·프리셋·대비가 언제나 먼저다"
+
+
+def _message(
+    ctx: _Context, want: dict[str, int], keep: list[Variant], retry_axes, errors, critiques=None
+) -> str:
+    """want: 뽑을 안 라벨 → 결과 자리. critiques: 자리 → 그 안의 직전 화면 비평 (planner.critique)."""
     task = {
         "labels": list(want),
         "keep": {v.label: {r.value: x for r, x in v.tokens.items()} for v in keep},
@@ -445,6 +450,10 @@ def _message(ctx: _Context, want: dict[str, int], keep: list[Variant], retry_axe
         },
         "previous_errors": {label: errs for label, errs in errors.items() if label in want},
     }
+    critique = {label: critiques[pos] for label, pos in want.items() if critiques and critiques.get(pos)}
+    if critique:
+        task["critique"] = critique
+        task["critique_note"] = CRITIQUE_NOTE
     return json.dumps({**ctx.payload, "task": task}, ensure_ascii=False)
 
 
@@ -458,6 +467,7 @@ def plan_tokens(
     fixed: list[dict[TokenRole, str]] | None = None,
     previous: TokenPlan | None = None,
     retry_variants: list[int] | None = None,
+    critiques: dict[int, list[dict]] | None = None,
     client: LlmClient | None = None,
 ) -> TokenPlan:
     """3안(보수적·균형·과감)을 순서대로 돌려준다. 계약은 worker.pipeline 머리말 (#92).
@@ -465,6 +475,7 @@ def plan_tokens(
     fixed: 안별 참고 반영 고정 토큰 (reference.blend.blend_variants). 이 값은 바꾸지 않고 나머지 축만 벌린다
     previous·retry_variants: 다시 뽑기. retry_variants(0부터) 안만 새로 뽑고 나머지는 previous 그대로 둔다.
         새 안은 남은 안과 retry_axes 축에서 달라야 한다. 다시 뽑기에 실패한 안은 직전 안을 그대로 둔다
+    critiques: 다시 뽑을 안(자리)별 직전 화면 비평 (planner.critique, #55). 참고 입력으로만 보낸다
     client: 테스트용. 없으면 공용 클라이언트(worker.llm.get_client)
     """
     client = client or get_client()
@@ -494,7 +505,7 @@ def plan_tokens(
             break
         try:
             reply = client.complete(
-                _message(ctx, missing, keep, retry_axes, errors),
+                _message(ctx, missing, keep, retry_axes, errors, critiques),
                 system=system,
                 temperature=cfg["temperature"],
             )

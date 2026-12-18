@@ -11,11 +11,12 @@
 ## 단계 계약 (#92-1)
 - `bind_tokens(tree, locks) → TokenSet`, `build_patch(tree, original, variant, locks) → CssPatch` (#25)
 - `blend_variants(original, dna, selection) → list[BlendVariant]` (#41): 안별 고정 토큰·쌓기 수·원본 유지율·참고 반영률
-- `plan_tokens(diagnosis, selection, original, dna, retry_axes, *, fixed, previous, retry_variants) → TokenPlan` (#26)
+- `plan_tokens(diagnosis, selection, original, dna, retry_axes, *, fixed, previous, retry_variants, critiques) → TokenPlan` (#26)
   - `fixed`: 안별(순서대로) 고정 토큰 값. planner는 바꾸지 않는다. 파이프라인이 한 번 더 덮어써서 보장한다
   - `previous`·`retry_variants`: 다시 뽑기일 때 직전 계획과 다시 뽑을 안 번호(0부터). planner는 3안을 모두 돌려주되
     `retry_variants`가 아닌 안은 직전 것을 그대로 둔다 (파이프라인이 직전 안으로 덮어써서 보장).
     남은 안과 달라지도록 `retry_axes` 축을 벌린다
+  - `critiques`: 다시 뽑을 안별 직전 화면의 비전 비평 (#55, 설정 critique.enabled). 참고 입력일 뿐 통과 여부에는 쓰지 않는다
 - `apply_rules(tree, diagnosis, patch, selection, only) → CssPatch` (#38)
 - `check_diversity(vectors, color_fixed, *, accent_colors, fixed_axes, stack_counts)` (#42)
 - `check_reference(vector, dna, patched, reference_tree, *, original, preservation, strength)` (#44)
@@ -65,6 +66,8 @@ from worker.guards.diversity import check_diversity, style_vector
 from worker.guards.preserve import check_preservation
 from worker.guards.reference import check_reference
 from worker.guards.regate import DIAGNOSIS_KEY, regate
+from worker.llm import get_client
+from worker.planner import critique as crit
 from worker.planner.plan import plan_tokens
 from worker.reference.blend import BlendVariant, blend_variants
 from worker.rules.apply import apply_rules
@@ -118,6 +121,7 @@ class VariantResult:
     diagnosis_after: Diagnosis | None = None
     reference: ReferenceMetrics | None = None
     plan_round: int = 1  # 이 안을 마지막으로 뽑은 회차
+    critique: crit.Critique | None = None  # 다시 뽑기 전에 받은 비전 비평 (#55). 통과 여부에는 쓰지 않는다
 
     @property
     def visible(self) -> bool:
@@ -184,6 +188,25 @@ class _Clock:
             return True
         self.skipped.append(what)
         return False
+
+
+def _critique(results: list[VariantResult], todo: list[int], clock: _Clock) -> dict[int, list[dict]] | None:
+    """다시 뽑을 안의 수정 후 화면을 비전 LLM에 비평받는다 (#55). 실패·시간 부족이면 비평 없이 간다."""
+    client = get_client()
+    out: dict[int, list[dict]] = {}
+    for i in todo:
+        r = results[i]
+        cap = r.captures.get("desktop")
+        if client is None or cap is None or not clock.can_afford(clock.estimate("critique"), "critique"):
+            break
+        t = time.monotonic()
+        remaining = [s.id for s in r.diagnosis_after.signals] if r.diagnosis_after else []
+        got = crit.critique_variant(cap.screenshot, r.patched.get("desktop", cap.tree), remaining, client)
+        clock.sample("critique", clock.lap("critique", t))
+        if got is not None:
+            r.critique, marks = got
+            out[i] = r.critique.for_planner(marks)
+    return out or None
 
 
 def _fixed_axes(selection: Selection) -> list[str]:
@@ -346,6 +369,7 @@ def restyle(
     fixed_axes = _fixed_axes(selection)
     retry_axes: list[str] | None = None
     retry: set[int] | None = None  # None = 3안 모두
+    critiques: dict[int, list[dict]] | None = None
     results: list[VariantResult] = []
     plan: TokenPlan | None = None
     rounds = 0
@@ -355,7 +379,7 @@ def restyle(
         new = plan_tokens(
             diagnosis, selection, original, dna, retry_axes=retry_axes,
             fixed=[b.tokens for b in blends] if blends else None,
-            previous=plan, retry_variants=sorted(retry) if retry is not None else None,
+            previous=plan, retry_variants=sorted(retry) if retry is not None else None, critiques=critiques,
         )  # fmt: skip
         clock.sample("plan", clock.lap("plan", t))
         plan = _merge_plan(new, plan, retry, blends)
@@ -370,6 +394,7 @@ def restyle(
             )  # fmt: skip
             built.plan_round = rounds
             if i < len(results):
+                built.critique = results[i].critique  # 이 안을 다시 뽑을 때 참고한 비평
                 results[i] = built
             else:
                 results.append(built)
@@ -426,6 +451,7 @@ def restyle(
         if dna is not None:
             blends = _blend(original, dna, selection, strengths)
         retry = retry_next
+        critiques = _critique(results, sorted(retry), clock) if crit.enabled() else None
         retry_axes = failed_axes or None  # 걸린 축만 다시 뽑는다 (사용자가 고른 값은 planner가 유지)
 
     report("정리 중", 95)
