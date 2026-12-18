@@ -157,8 +157,8 @@ def inline_declarations(style_attr: str) -> dict[str, InlineDecl]:
 
 def _inline_sources(prop: str) -> tuple[str, ...]:
     """이 계산 속성에 값을 주는 인라인 선언 이름 (축약형 포함)."""
-    if prop == "background-color":
-        return ("background", "background-color")
+    if prop.startswith("background-"):  # background-color·image·clip 등은 'background' 줄임형으로도 정해진다
+        return ("background", prop)
     if prop == "font-family":
         return ("font", "font-family")
     if prop == "border-radius":

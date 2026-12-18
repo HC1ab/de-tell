@@ -307,3 +307,19 @@ def test_reapply_keeps_one_import_per_font(renderer):
     p2 = apply_rules(tree, d, p1, Selection(), only={"S05"})
     imports = [line for line in p2.css.splitlines() if line.startswith("@import")]
     assert imports and len(imports) == len(set(imports))
+
+
+def test_inline_background_gradient_is_replaced_in_style_attribute(renderer):
+    """인라인 style="background: linear-gradient(...)"는 스타일시트로 못 덮어 style 속성 값을 바꾼다 (ai30에서 S02가 남던 경우)."""
+    html = _page(
+        ".btn{display:inline-block;padding:10px;color:#fff}",
+        "".join(
+            f'<section style="background:linear-gradient(160deg,#7c3aed,#2563eb);padding:20px">'
+            f'<a class="btn" href="#{i}">시작</a></section>'
+            for i in range(3)
+        ),
+    )
+    s0, s1, patch, before, after = _fix(renderer, html, "S02")
+    assert s0 > 0 and s1 == 0
+    assert {e.property for e in patch.inline} >= {"background-image", "background-color"}
+    assert _preserved(before, after)
