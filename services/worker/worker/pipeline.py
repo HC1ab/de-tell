@@ -68,6 +68,7 @@ from worker.guards.regate import DIAGNOSIS_KEY, regate
 from worker.planner.plan import plan_tokens
 from worker.reference.blend import BlendVariant, blend_variants
 from worker.rules.apply import apply_rules
+from worker.rules.strength import for_strength
 from worker.signals.base import diagnose
 from worker.tokens.bind import bind_tokens
 from worker.tokens.patch import build_patch
@@ -269,6 +270,7 @@ def _build_variant(
 ) -> VariantResult:
     """reserve_s: 이번 회차에 아직 만들 안들의 1회차 시간. 보정 회차는 이 시간을 남길 수 있을 때만 돈다."""
     start = t = time.monotonic()
+    variant = for_strength(variant, selection.strength)  # 약이면 색·글꼴 토큰만 (#54)
     patch = build_patch(desktop, original, variant, selection.locks)
     patch = apply_rules(desktop, diagnosis, patch, selection)
     clock.lap("patch", t)
@@ -298,8 +300,11 @@ def _build_variant(
             break
         # 남은 '없앨 수 있는' P0 신호의 규칙만 다시 적용 (8절 5단계)
         t = time.monotonic()
-        res.patch = apply_rules(desktop, diagnosis, res.patch, selection, only=set(gate.retry_signals))
+        fixed = apply_rules(desktop, diagnosis, res.patch, selection, only=set(gate.retry_signals))
         clock.lap("patch", t)
+        if fixed.css == res.patch.css and fixed.inline == res.patch.inline:
+            break  # 더 적용할 규칙이 없다 (약 강도 등). 같은 패치를 다시 렌더하지 않는다
+        res.patch = fixed
     return res
 
 

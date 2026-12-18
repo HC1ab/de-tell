@@ -122,7 +122,8 @@ def stages(monkeypatch):
 
     def apply_rules(tree, diagnosis, patch, selection, only=None):
         calls["rules"].append(only)
-        return patch
+        # 실제 규칙처럼 다시 적용할 때마다 패치가 늘어난다 (같으면 파이프라인이 보정을 멈춘다)
+        return patch.model_copy(update={"css": patch.css + f"/* rules {sorted(only or [])} */"})
 
     def regate(patched, selection):
         calls["regate"] += 1
@@ -204,6 +205,43 @@ def test_regate_gives_up_after_three_rounds(stages, monkeypatch):
     r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
     assert all(v.fix_rounds == pipeline.MAX_FIX_ROUNDS for v in r.variants)
     assert r.remaining_signals == ["S09"]  # 화면에 남은 신호와 이유를 보여 준다
+
+
+def test_regate_stops_when_rules_change_nothing(stages, monkeypatch):
+    """더 적용할 규칙이 없으면(약 강도 등) 같은 패치를 다시 렌더하지 않는다."""
+    monkeypatch.setattr(
+        pipeline,
+        "regate",
+        lambda p, s: GuardResult(kind=GuardKind.REGATE, passed=False, retry_signals=["S09"]),
+    )
+    monkeypatch.setattr(pipeline, "apply_rules", lambda tree, diagnosis, patch, selection, only=None: patch)
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
+    assert all(v.fix_rounds == 1 for v in r.variants)
+
+
+def test_light_strength_keeps_only_color_and_font_tokens(stages, monkeypatch):
+    seen = []
+    real = pipeline.build_patch
+
+    def build_patch(tree, original, variant, locks):
+        seen.append(set(variant.tokens))
+        return real(tree, original, variant, locks)
+
+    def plan_tokens(*a, **kw):
+        plan = _plan()
+        cause = [Cause(type=CauseType.SIGNAL, id="S12")]
+        for v in plan.variants:
+            v.tokens[TokenRole.RADIUS_CARD] = "4px"
+            v.causes[TokenRole.RADIUS_CARD] = cause
+        return plan
+
+    monkeypatch.setattr(pipeline, "plan_tokens", plan_tokens)
+    monkeypatch.setattr(pipeline, "build_patch", build_patch)
+    pipeline.restyle(SNAP, Selection(strength="light"), renderer=FakeRenderer())
+    assert seen and all(roles == {TokenRole.PRIMARY} for roles in seen)  # 모서리 토큰은 빠졌다
+    seen.clear()
+    pipeline.restyle(SNAP, Selection(strength="medium"), renderer=FakeRenderer())
+    assert seen and all(TokenRole.RADIUS_CARD in roles for roles in seen)
 
 
 def test_diversity_failure_redraws_failed_axes(stages, monkeypatch):

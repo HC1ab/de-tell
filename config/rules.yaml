@@ -75,3 +75,9 @@ S15:
 S16:
   # 같은 등장 효과를 첫 섹션에만 남기고 나머지에서 끈다
   keep_first: true
+
+strength:   # 수정 강도 (7절, FR-11, #54). selection.strength: light · medium(MVP 기본) · strong
+  light_token_groups: [color, font]   # 약: 이 토큰만 바꾸고 규칙은 쓰지 않는다
+  grid_px: 8                # 강: 안쪽 여백을 이 격자로 맞춘다 (C06 '4px 격자에서 벗어난 간격'과 같은 생각)
+  max_delta_px: 8           # 강: 여백은 이만큼까지만 바꾼다 (7절 ±8px)
+  card_min_texts: 2         # 강: 글 요소가 이만큼 있는 카드만 안쪽을 왼쪽 정렬

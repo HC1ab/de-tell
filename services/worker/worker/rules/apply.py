@@ -1,7 +1,8 @@
 """신호별 수정 규칙 적용 (PRD 8절 '신호별 수정 규칙' 표). 담당: #38
 
 토큰 치환으로 해결되지 않는 신호를 규칙으로 처리해 패치에 덧붙인다. 규칙은 신호마다 rules/sNN_*.py에 있다.
-- 수정 강도는 '중'으로 고정한다 (7절, MVP): 색·글꼴 + 모서리·그림자·테두리·아이콘, 히어로 텍스트 정렬, 반복 모션
+- 수정 강도(7절, #54): 약은 규칙 없음(토큰도 색·글꼴만, rules/strength.py), 중(MVP 기본)은 신호별 규칙,
+  강은 중 + 여백 미세 조정·카드 안 정렬 (신호와 짝이 없어 원인은 사용자 선택 'strength')
 - 배치 신호(S09·S10)는 배치를 바꾸지 않고 정렬·대비·강조 처리로만 푼다
 - 문구는 고치지 않는다. S17(그리고 S08 라벨 삭제, S14 통계 배너, S15 이모지)은 CssPatch.suggestions에 제안만 낸다
 - 재진단 게이트(#37)가 남은 신호의 규칙만 다시 적용할 수 있게 `only`를 받는다. 다시 적용할 때마다 그 신호의
@@ -18,9 +19,10 @@ import re
 
 from worker.collector.schema import StyleTree
 from worker.contracts.diagnosis import Diagnosis, SignalScore
-from worker.contracts.selection import Selection
+from worker.contracts.selection import Selection, Strength
 from worker.contracts.tokens import Cause, CauseType, Change, CssPatch, InlineEdit
 from worker.rules.base import Decl, RuleContext, RuleOutput, registry
+from worker.rules.strength import STRONG_CAUSE, STRONG_MARK, strong_rules
 from worker.signals.base import load_config as load_signal_config
 from worker.tokens.bind import locked_ids
 from worker.tokens.patch import boost
@@ -99,6 +101,74 @@ def _render(decls: list[Decl]) -> list[str]:
     return lines
 
 
+class _Builder:
+    """패치에 규칙 출력을 하나씩 합친다. 같은 속성은 다시 쓰지 않고, 인라인 값·잠근 하위 요소를 함께 챙긴다."""
+
+    def __init__(self, tree: StyleTree, patch: CssPatch, selection: Selection):
+        self.tree, self.patch = tree, patch
+        self.imports = [line.rstrip("\n") for line in _IMPORT.findall(patch.css)]
+        self.body = _IMPORT.sub("", patch.css)
+        self.changes = list(patch.changes)
+        self.inline = list(patch.inline)
+        self.suggestions = list(patch.suggestions)
+        self._seen = {(s.signal, s.kind, s.selector, s.match) for s in self.suggestions}
+        self.locked = locked_ids(tree, selection.locks.selectors) if selection.locks.selectors else set()
+        self.blocks: list[str] = []
+
+    def current(self) -> CssPatch:
+        return CssPatch(
+            css=self.patch.css, changes=self.changes, inline=self.inline, suggestions=self.suggestions
+        )
+
+    def add(self, out: RuleOutput, cause: Cause, mark: str) -> None:
+        kept: list[Decl] = []
+        for d in out.decls:
+            key = (d.target, d.property)
+            if not d.state:
+                existing = [c for c in self.changes if (c.selector, c.property) == key]
+                if existing:
+                    if not d.override or any(c.after == d.value for c in existing):
+                        continue
+                    self.changes = [c for c in self.changes if (c.selector, c.property) != key]
+                    self.inline = [e for e in self.inline if (e.selector, e.property) != key]
+                self.changes.append(
+                    Change(
+                        cause=cause, selector=d.target, property=d.property, before=d.before, after=d.value
+                    )
+                )
+                node = self.tree.by_selector(d.selector)
+                if (
+                    d.pseudo is None
+                    and node is not None
+                    and (dec := inline_decl(node, d.property)) is not None
+                ):
+                    self.inline.append(
+                        InlineEdit(
+                            selector=d.selector, property=d.property, value=d.value, important=dec.important
+                        )
+                    )
+            kept.append(d)
+        kept += _pin_locked(self.tree, kept, self.locked)
+        for s in out.suggestions:
+            k = (s.signal, s.kind, s.selector, s.match)
+            if k not in self._seen:
+                self._seen.add(k)
+                self.suggestions.append(s)
+        for line in out.imports:
+            if line not in self.imports:
+                self.imports.append(line)
+        if kept:
+            self.blocks.append("\n".join([mark, *_render(kept)]))
+
+    def build(self) -> CssPatch:
+        if not self.blocks and len(self.suggestions) == len(self.patch.suggestions):
+            return self.patch
+        css = "".join(line + "\n" for line in self.imports) + self.body
+        if self.blocks:
+            css = css.rstrip("\n") + ("\n" if css.strip() else "") + "\n".join(self.blocks) + "\n"
+        return CssPatch(css=css, changes=self.changes, inline=self.inline, suggestions=self.suggestions)
+
+
 def apply_rules(
     tree: StyleTree,
     diagnosis: Diagnosis,
@@ -106,75 +176,24 @@ def apply_rules(
     selection: Selection,
     only: set[str] | None = None,
 ) -> CssPatch:
-    """patch에 규칙을 더한 새 패치. only가 있으면 그 신호 ID들의 규칙만."""
-    imports = [line.rstrip("\n") for line in _IMPORT.findall(patch.css)]
-    body = _IMPORT.sub("", patch.css)
-    changes = list(patch.changes)
-    inline = list(patch.inline)
-    suggestions = list(patch.suggestions)
-    seen_suggestions = {(s.signal, s.kind, s.selector, s.match) for s in suggestions}
-    locked = locked_ids(tree, selection.locks.selectors) if selection.locks.selectors else set()
+    """patch에 규칙을 더한 새 패치. only가 있으면 그 신호 ID들의 규칙만.
 
-    blocks: list[str] = []
+    수정 강도(#54, 7절): 약이면 규칙을 쓰지 않는다(토큰만). 강이면 첫 적용 때 여백 미세 조정·카드 안 정렬을 더한다.
+    """
+    if selection.strength == Strength.LIGHT:
+        return patch
+    b = _Builder(tree, patch, selection)
     for signal in sorted(diagnosis.signals, key=lambda s: s.id):
         if only is not None and signal.id not in only:
             continue
         if signal.strength <= 0:
             continue
         round_ = applied_rounds(patch.css, signal.id) + 1
-        current = CssPatch(css=patch.css, changes=changes, inline=inline, suggestions=suggestions)
-        out = fix_signal(signal.id, tree, signal, current, selection, round_)
-
-        kept: list[Decl] = []
-        for d in out.decls:
-            key = (d.target, d.property)
-            if not d.state:
-                existing = [c for c in changes if (c.selector, c.property) == key]
-                if existing:
-                    if not d.override or any(c.after == d.value for c in existing):
-                        continue
-                    changes = [c for c in changes if (c.selector, c.property) != key]
-                    inline = [e for e in inline if (e.selector, e.property) != key]
-                changes.append(
-                    Change(
-                        cause=Cause(type=CauseType.SIGNAL, id=signal.id),
-                        selector=d.target,
-                        property=d.property,
-                        before=d.before,
-                        after=d.value,
-                    )
-                )
-                node = tree.by_selector(d.selector)
-                if (
-                    d.pseudo is None
-                    and node is not None
-                    and (dec := inline_decl(node, d.property)) is not None
-                ):
-                    inline.append(
-                        InlineEdit(
-                            selector=d.selector, property=d.property, value=d.value, important=dec.important
-                        )
-                    )
-            kept.append(d)
-        kept += _pin_locked(tree, kept, locked)
-
-        for s in out.suggestions:
-            k = (s.signal, s.kind, s.selector, s.match)
-            if k not in seen_suggestions:
-                seen_suggestions.add(k)
-                suggestions.append(s)
-        for line in out.imports:
-            if line not in imports:
-                imports.append(line)
-        if kept:
-            blocks.append("\n".join([marker(signal.id, round_), *_render(kept)]))
-
-    if not blocks and len(suggestions) == len(patch.suggestions):
-        return patch
-    css = "".join(line + "\n" for line in imports) + body
-    if blocks:
-        css = css.rstrip("\n") + ("\n" if css.strip() else "") + "\n".join(blocks) + "\n"
-    return CssPatch(css=css, changes=changes, inline=inline, suggestions=suggestions)
+        out = fix_signal(signal.id, tree, signal, b.current(), selection, round_)
+        b.add(out, Cause(type=CauseType.SIGNAL, id=signal.id), marker(signal.id, round_))
+    if selection.strength == Strength.STRONG and only is None and STRONG_MARK not in patch.css:
+        b.add(strong_rules(tree, selection), Cause(type=CauseType.USER_CHOICE, id=STRONG_CAUSE), STRONG_MARK)
+    return b.build()
 
 
 def _pin_locked(tree: StyleTree, decls: list[Decl], locked: set[int]) -> list[Decl]:
