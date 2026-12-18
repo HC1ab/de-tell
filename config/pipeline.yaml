@@ -21,10 +21,23 @@ reference_recollect_timeout_s: 20
 
 # 토큰 계획 (planner #26, PRD 9절). 프롬프트는 prompts/<prompt>.md. 12/9 동결 (#40)
 planner:
-  prompt: token_plan.v1
+  prompt: token_plan.v2      # v1은 12/9 기준선. v2는 12/18 버려지는 이유 보고 고침 (prompts/token_plan.v2.md)
   temperature: 1.0         # 3안을 벌리려고 1.0. 튜닝 대상
   max_retries: 2           # 스키마·범위 검사 실패 시 재요청 (14.9절). 그래도 실패한 안은 버린다
   contrast_min: 4.5        # 본문 대비 (8절 7단계)
   contrast_pairs:          # [글자, 바탕] 둘 다 있을 때만 잰다
     - [color.text, color.background]
     - [color.text, color.surface]
+  candidate_accent_chroma_min: 0.08   # 후보 강조색을 허용 구간으로 옮길 때 최소 채도 (회색이면 계열이 안 드러남)
+  # OKLCH 색상각 → 색 이름 (대략). 강조색 허용 구간을 모델에 색 이름으로도 알려 준다 [시작, 끝, 이름]
+  hue_names:                # 12/18 대표색으로 잼: 빨강 29°, 주황 56°, 노랑 98°, 초록 147°, 청록 183°, 하늘 233°, 파랑 263°, 보라 302°, 분홍 354°
+    - [0, 15, 분홍]
+    - [15, 45, 빨강·다홍]
+    - [45, 80, 주황·갈색]
+    - [80, 120, 노랑·황토]
+    - [120, 165, 연두·초록]
+    - [165, 205, 청록]
+    - [205, 245, 하늘색]
+    - [245, 270, 파랑·남색]
+    - [270, 330, 보라·인디고]
+    - [330, 360, 자주·분홍]

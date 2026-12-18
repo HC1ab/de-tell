@@ -114,7 +114,7 @@ def test_three_variants_with_versions_and_causes():
     client = FakeClient("```json\n" + ALL3 + "\n```")
     plan = plan_tokens(DIAG, SEL, ORIGINAL, client=client)
     assert [v.label for v in plan.variants] == ["conservative", "balanced", "bold"]
-    assert plan.prompt_version == "token_plan.v1" and plan.model_version == "fake/m1"
+    assert plan.prompt_version == planner._cfg()["prompt"] and plan.model_version == "fake/m1"
     assert plan.violations == []
     v = plan.variants[0]
     assert v.tokens[R.FONT_HEADING] == "Gowun Batang, serif"  # 대체 글꼴을 붙여 CSS 값으로
@@ -133,12 +133,18 @@ def test_request_carries_inputs_and_prompt():
     assert set(p["cause_ids"]) == {"S01", "S05", "preset"}
     assert p["preset"]["id"] == "local_shop"
     assert p["palette_candidates"] and p["font_pool"] and p["avoid"]["cliches"]
-    assert call["system"] == load_prompt("token_plan.v1")
+    assert call["system"] == load_prompt(planner._cfg()["prompt"])
+    assert p["cause_names"] == {
+        "S01": "보라·인디고 주색",
+        "S05": "기본 글꼴만",
+        "preset": p["cause_names"]["preset"],
+    }
 
 
-def test_prompt_has_no_concrete_color_or_font_examples():
+@pytest.mark.parametrize("version", ["token_plan.v1", "token_plan.v2"])
+def test_prompt_has_no_concrete_color_or_font_examples(version):
     """9절: 프롬프트 본문에 구체 색값·글꼴명 예시를 넣지 않는다 (입력 데이터로만)."""
-    body = load_prompt("token_plan.v1")
+    body = load_prompt(version)
     assert not re.search(r"#[0-9a-fA-F]{6}\b|rgba?\(|oklch\(", body)
     fonts = [f["family"] for f in planner.load_yaml("fonts.yaml")["pool"]] + [
         "Inter",
@@ -148,8 +154,9 @@ def test_prompt_has_no_concrete_color_or_font_examples():
     assert not [f for f in fonts if f in body]
 
 
-def test_prompt_file_keeps_license_notice():
-    text = (planner.get_settings().config_dir.parent / "prompts" / "token_plan.v1.md").read_text(
+@pytest.mark.parametrize("version", ["token_plan.v1", "token_plan.v2"])
+def test_prompt_file_keeps_license_notice(version):
+    text = (planner.get_settings().config_dir.parent / "prompts" / f"{version}.md").read_text(
         encoding="utf-8"
     )
     assert "Apache License 2.0" in text and "바꾼 점" in text
@@ -276,3 +283,66 @@ def test_locked_color_selection_skips_hue_range():
         DIAG, sel, ORIGINAL, client=FakeClient(_reply(blue, _variant("balanced"), _variant("bold")))
     )
     assert plan.variants[0].tokens[R.ACCENT] == "#2563eb"
+
+
+# ── 강조색 범위·후보·재요청 안내 (#40) ──
+
+
+def test_accent_range_sent_as_degrees_and_names():
+    client = FakeClient(ALL3)
+    plan_tokens(DIAG, SEL, ORIGINAL, client=client)
+    acc = client.calls[0]["prompt"]["preset"]["accent_hue"]
+    assert acc["allowed_degrees"] == [[20, 100]]  # 따뜻한 동네 가게
+    assert "주황·갈색" in acc["allowed_names"] and "하늘색" not in acc["allowed_names"]
+
+
+def test_palette_candidates_accent_inside_preset_range():
+    client = FakeClient(ALL3)
+    plan_tokens(DIAG, SEL, ORIGINAL, client=client)
+    cands = client.calls[0]["prompt"]["palette_candidates"]
+    hues = [planner.oklch_raw(c["color.accent"])[2] for c in cands]
+    assert hues and all(20 <= h <= 100 for h in hues)
+    assert len({round(h) for h in hues}) == len(hues)  # 후보끼리 구간 안에서 벌린다
+
+
+def _accent_violations(original: TokenSet, accent: str, primary: str) -> list[str]:
+    """테크 미니멀(원본 ±25°)에서 이 강조색을 낸 안이 accent_hue로 걸린 기록 (다른 축 위반은 상관없음)."""
+    v = _variant("conservative", tokens={"color.accent": accent, "color.primary": primary})
+    reply = _reply(v, {**v, "label": "balanced"}, {**v, "label": "bold"})
+    try:
+        plan = plan_tokens(
+            DIAG, Selection(preset=Preset.TECH_MINIMAL), original, client=FakeClient(reply, reply, reply)
+        )
+        violations = plan.violations
+    except PlanError as e:
+        violations = [str(e)]
+    return [m for m in violations if "accent_hue" in m]
+
+
+def test_purple_original_has_no_relative_anchor():
+    """원본 강조색이 보라(S01)면 '원본 ±N°' 프리셋이 보라 근처를 강요하지 않는다."""
+    assert _accent_violations(ORIGINAL, "#14b8a6", "#0f766e") == []
+    client = FakeClient(ALL3, ALL3, ALL3)
+    with pytest.raises(PlanError):  # ALL3은 테크 미니멀의 다른 축(글꼴·온도)에 걸린다. 입력만 본다
+        plan_tokens(DIAG, Selection(preset=Preset.TECH_MINIMAL), ORIGINAL, client=client)
+    assert client.calls[0]["prompt"]["preset"]["accent_hue"]["allowed"] == "제한 없음"
+
+
+def test_non_purple_original_keeps_relative_anchor():
+    green = ORIGINAL.model_copy(deep=True)
+    green.tokens[R.ACCENT].value = "#16a34a"
+    green.tokens[R.PRIMARY].value = "#15803d"
+    assert _accent_violations(green, "#2563eb", "#1d4ed8")  # 초록 원본 ±25° 밖의 파랑
+
+
+def test_retry_tells_dropped_values():
+    """값이 빠져 안이 버려지면 그 이유(원인 없음 등)도 다시 요청할 때 알린다."""
+    dark = _variant(
+        "conservative",
+        tokens={"color.background": "#101418", "color.text": "#f4efe6"},
+        causes={"color.text": ["S04"]},  # 진단되지 않은 신호 → 글자색이 빠지고 대비 미달
+    )
+    client = FakeClient(_reply(dark, _variant("balanced"), _variant("bold")), ALL3)
+    plan_tokens(DIAG, SEL, ORIGINAL, client=client)
+    errs = client.calls[1]["prompt"]["task"]["previous_errors"]["conservative"]
+    assert any("대비" in e for e in errs) and any("color.text: 원인 없음" in e for e in errs)

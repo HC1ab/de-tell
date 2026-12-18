@@ -10,6 +10,11 @@ LLM은 TokenPlan JSON만 낸다. 스키마·잠금·프리셋 범위를 벗어�
 검사 두 단계 (9절 '벗어난 값은 버린다', 14.9절)
 - 값 하나만 버림: 모르는 역할, 잠근·고정 토큰, 형식이 틀린 값, 글꼴 풀 밖의 글꼴, 원인이 없거나 모르는 원인
 - 안 전체를 다시 요청: JSON·스키마 오류, 바뀐 토큰 없음, 본문 대비 미달, 프리셋 범위 밖
+- 다시 요청할 때는 안을 버린 이유와 함께 버린 값의 이유(원인 없음 등)도 알려 준다. 값 하나가 빠지면
+  짝이 맞던 색(글자·면)이 어긋나 대비 미달로 번지기 때문이다 (#40)
+
+강조색 범위: 모델은 #hex에서 OKLCH 색상각을 계산하지 못하므로, 허용 구간을 각도와 색 이름으로 함께 보낸다.
+원본 강조색이 보라·인디고면 '원본 ±N°' 기준을 두지 않는다 (presets.accent_anchor).
 
 '누구에게나 나올 기본값'과 비교해 고치는 단계(8절 1단계)는 출력 형식 안의 generic → revision → tokens 순서로 한 번에 받는다
 (호출 한 번으로 시간 예산 estimate_s.plan 안에 둔다). 효과는 튜닝(#40)에서 별도 호출 방식과 비교한다.
@@ -23,6 +28,8 @@ from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
+from coloraide import Color
+
 from common.settings import get_settings
 from worker.contracts.diagnosis import Diagnosis
 from worker.contracts.dna import StyleDna
@@ -32,11 +39,11 @@ from worker.contracts.tokens import Cause, CauseType, Token, TokenPlan, TokenRol
 from worker.guards.cliche import user_axes
 from worker.guards.diversity import style_vector
 from worker.llm import LlmClient, LlmError, get_client
-from worker.presets import PresetRange, load_presets, recommend
+from worker.presets import PresetRange, accent_anchor, load_presets, recommend
 from worker.tokens.palette import variant_palettes
 from worker.utils.color import contrast, to_hex
 from worker.utils.config import load_yaml
-from worker.utils.style_axes import font_families
+from worker.utils.style_axes import font_families, oklch_raw
 
 R = TokenRole
 LABELS = ("conservative", "balanced", "bold")
@@ -84,6 +91,7 @@ class _Context:
     cause_ids: set[str]
     user_fixed_axes: set[str]
     pool: dict[str, dict]  # 소문자 family → fonts.yaml pool 항목
+    accent_anchor: float | None = None  # relative 프리셋의 기준 색상각. None이면 기준 없음
     payload: dict = field(default_factory=dict)  # LLM에 보내는 입력 (task 제외)
 
 
@@ -117,8 +125,42 @@ def _user_cause_ids(selection: Selection) -> set[str]:
     return ids
 
 
-def _palette_candidates(selection: Selection, original: TokenSet) -> list[dict[str, str]]:
-    """색 역할 후보 (팔레트 엔진 #15: S01 밖, 본문 대비 통과). LLM은 써도 되고 방향에 맞게 바꿔도 된다."""
+def _in_hues(h: float, ranges: list[tuple[float, float]]) -> bool:
+    return any((lo <= h <= hi) if lo <= hi else (h >= lo or h <= hi) for lo, hi in ranges)
+
+
+def _fit_accents(
+    cands: list[dict[str, str]], allowed: list[tuple[float, float]] | None
+) -> list[dict[str, str]]:
+    """후보 강조색을 프리셋 허용 구간 안으로 옮긴다 (밝기·채도 유지, 후보마다 구간 안 다른 자리).
+
+    팔레트 엔진은 프리셋을 모르고 강조색을 돌려서, 그대로 주면 모델이 범위 밖 색을 베껴 안이 버려진다 (#40).
+    """
+    if not allowed:
+        return cands
+    out = []
+    for i, cand in enumerate(cands):
+        acc = cand.get(R.ACCENT.value)
+        o = oklch_raw(acc) if acc else None
+        if o is None or (o[2] is not None and _in_hues(o[2], allowed)):
+            out.append(cand)
+            continue
+        lo, hi = allowed[i % len(allowed)]
+        width = (hi - lo) % 360 or 360
+        hue = (lo + width * (i + 0.5) / len(cands)) % 360  # 후보끼리 구간 안에서 벌린다
+        new = Color("oklch", [o[0], max(o[1], _cfg()["candidate_accent_chroma_min"]), hue])
+        out.append(
+            {**cand, R.ACCENT.value: new.convert("srgb").fit(method="oklch-chroma").to_string(hex=True)}
+        )
+    return out
+
+
+def _palette_candidates(
+    selection: Selection, original: TokenSet, allowed: list[tuple[float, float]] | None = None
+) -> list[dict[str, str]]:
+    """색 역할 후보 (팔레트 엔진 #15: S01 밖, 본문 대비 통과). LLM은 써도 되고 방향에 맞게 바꿔도 된다.
+
+    강조색은 프리셋 허용 구간(allowed) 안으로 옮겨서 준다."""
     locked = {r: t.value for r, t in original.tokens.items() if t.locked and r.value.startswith("color.")}
     brand = original.tokens.get(R.PRIMARY)
     try:
@@ -130,7 +172,46 @@ def _palette_candidates(selection: Selection, original: TokenSet) -> list[dict[s
         )
     except ValueError:  # 원본 색을 해석할 수 없을 때. 후보 없이 LLM이 정한다
         return []
-    return [{r.value: c for r, c in p.colors.items()} for p in palettes]
+    return _fit_accents([{r.value: c for r, c in p.colors.items()} for p in palettes], allowed)
+
+
+def _hue_names(ranges: list[tuple[float, float]]) -> list[str]:
+    """색상각 구간에 걸치는 색 이름 (pipeline.yaml planner.hue_names). 모델이 각도 대신 색 이름으로 맞추게."""
+    names: list[str] = []
+    for lo, hi in ranges:
+        span = [(lo, hi)] if lo <= hi else [(lo, 360.0), (0.0, hi)]
+        for nlo, nhi, name in _cfg()["hue_names"]:
+            if any(a < nhi and nlo < b for a, b in span) and name not in names:
+                names.append(name)
+    return names
+
+
+def _accent_payload(preset: PresetRange, anchor: float | None, original_hue: float) -> dict:
+    allowed = preset.allowed_hues(anchor)
+    out: dict = {"original_accent_hue": round(original_hue)}
+    if allowed is None:
+        out["allowed"] = "제한 없음"
+        if preset.accent_hue.relative is not None:
+            out["note"] = (
+                "원본 강조색이 보라·인디고(AI 기본값)라 원본 기준을 두지 않는다. 보라·인디고만 피한다"
+            )
+        return out
+    out["allowed_degrees"] = [[round(lo), round(hi)] for lo, hi in allowed]
+    out["allowed_names"] = _hue_names(allowed)
+    return out
+
+
+def _cause_names(diagnosis: Diagnosis, selection: Selection) -> dict[str, str]:
+    """원인 ID → 이름. 여기 없는 ID(이 사이트에서 진단되지 않은 신호 등)는 원인으로 받지 않는다."""
+    out = {s.id: s.name for s in diagnosis.signals if s.strength > 0}
+    out["preset"] = "사용자가 고른(또는 추천된) 프리셋 방향"
+    if selection.mood:
+        out["mood"] = "사용자가 고른 색감"
+    if selection.main_color:
+        out["main_color"] = "사용자가 넣은 메인 색"
+    for a in selection.reference_attrs:
+        out[f"reference.{a.value}"] = f"참고 디자인의 {a.value}"
+    return out
 
 
 def _avoid() -> dict:
@@ -151,6 +232,8 @@ def _context(
 ) -> _Context:
     vec = style_vector(original)
     preset = _resolve_preset(selection, vec)
+    accent_tok = original.tokens.get(R.ACCENT) or original.tokens.get(R.PRIMARY)
+    anchor = accent_anchor(accent_tok.value if accent_tok else None, vec.accent_hue if accent_tok else None)
     found = [s for s in diagnosis.signals if s.strength > 0]
     pool = {f["family"].lower(): f for f in load_yaml("fonts.yaml").get("pool") or []}
     ctx = _Context(
@@ -162,6 +245,7 @@ def _context(
         cause_ids={s.id for s in found} | _user_cause_ids(selection),
         user_fixed_axes=_fixed_axes(selection) | user_axes(selection),
         pool=pool,
+        accent_anchor=anchor,
     )
     ctx.payload = {
         "roles": [r.value for r in TokenRole],
@@ -179,8 +263,7 @@ def _context(
             "id": preset.id.value,
             "name": preset.name,
             "description": preset.description,
-            "accent_hue": preset.accent_hue.model_dump(exclude_defaults=True),
-            "original_accent_hue": round(vec.accent_hue),
+            "accent_hue": _accent_payload(preset, anchor, vec.accent_hue),
             "temperature": [t.value for t in preset.temperature],
             "font_class": [c.value for c in preset.font_class],
             "radius_grade": [int(g) for g in preset.radius],
@@ -192,9 +275,10 @@ def _context(
         "font_pool": [
             {"family": f["family"], "class": f["class"], "width": f.get("width")} for f in pool.values()
         ],
-        "palette_candidates": _palette_candidates(selection, original),
+        "palette_candidates": _palette_candidates(selection, original, preset.allowed_hues(anchor)),
         "avoid": _avoid(),
         "cause_ids": sorted(ctx.cause_ids),
+        "cause_names": _cause_names(diagnosis, selection),
     }
     return ctx
 
@@ -327,7 +411,7 @@ def _preset_errors(ctx: _Context, tokens: TokenSet) -> list[str]:
     vec = style_vector(tokens)
     bad = [
         a
-        for a in ctx.preset.violations(vec, ctx.original_vector.accent_hue)
+        for a in ctx.preset.violations(vec, ctx.accent_anchor)
         if a not in ctx.user_fixed_axes and a != "density"  # 여백 밀도는 MVP에서 토큰이 없다
     ]
     return [f"프리셋 '{ctx.preset.name}' 범위 밖: {', '.join(bad)}"] if bad else []
@@ -429,7 +513,7 @@ def plan_tokens(
                 got[label] = checked.variant
                 errors.pop(label, None)
             else:
-                errors[label] = checked.errors
+                errors[label] = checked.errors + checked.dropped
             violations += [f"{attempt + 1}회 {label}: {m}" for m in checked.errors + checked.dropped]
 
     if retrying:

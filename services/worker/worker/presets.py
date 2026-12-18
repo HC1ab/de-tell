@@ -3,6 +3,9 @@
 - 범위 정의는 config/presets.yaml
 - 프리셋을 고르지 않으면 recommend()의 1순위를 쓴다. 규칙: 업종 키워드 + 원본 팔레트 온도
 - in_range()는 planner(#26)가 LLM 결과를 범위로 검사할 때, 다양성 가드(#42)가 다시 뽑을 범위를 알 때 쓴다
+- '원본 강조색 ±N°'(relative) 프리셋은 원본 브랜드색을 살리려는 것이다. 원본 강조색이 보라·인디고(S01)면
+  살릴 브랜드색이 아니라 AI 기본값이므로 기준을 두지 않는다 (accent_anchor). 그러지 않으면 'S01을 없애라'와
+  '보라 근처에 머물러라'가 부딪혀 모든 안이 버려진다 (#40, 12/18 측정)
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from pydantic import BaseModel, Field
 from worker.collector.schema import StyleTree
 from worker.contracts.selection import Preset
 from worker.contracts.style import Density, FontClass, RadiusGrade, ShadowGrade, StyleVector, Temperature
+from worker.utils.color import hue_in
 from worker.utils.config import load_yaml
 from worker.utils.palette import tree_palette
 from worker.utils.style_axes import hue_distance, palette_temperature
@@ -37,6 +41,16 @@ class HueRange(BaseModel):
         return any((lo <= hue <= hi) if lo <= hi else (hue >= lo or hue <= hi) for lo, hi in self.ranges)
 
 
+def accent_anchor(original_accent: str | None, original_hue: float | None) -> float | None:
+    """relative 범위의 기준 색상각. 원본 강조색이 없거나 보라·인디고(S01 판정 기준)면 None (기준 없음)."""
+    if original_accent is None or original_hue is None:
+        return None
+    p = load_yaml("signals.yaml")["signals"]["S01"]["params"]
+    if hue_in(original_accent, p["hue_min"], p["hue_max"], p["chroma_min"]):
+        return None
+    return original_hue
+
+
 class PresetRange(BaseModel):
     id: Preset
     name: str
@@ -48,6 +62,15 @@ class PresetRange(BaseModel):
     shadow: list[ShadowGrade]
     density: list[Density]
     industries: list[str] = Field(default_factory=list)
+
+    def allowed_hues(self, original_hue: float | None) -> list[tuple[float, float]] | None:
+        """강조색이 들어가야 할 색상각 구간. None이면 제한 없음."""
+        if self.accent_hue.any or (self.accent_hue.relative is not None and original_hue is None):
+            return None
+        if self.accent_hue.relative is not None:
+            r = self.accent_hue.relative
+            return [((original_hue - r) % 360, (original_hue + r) % 360)]
+        return list(self.accent_hue.ranges)
 
     def violations(self, v: StyleVector, original_hue: float | None = None) -> list[str]:
         """범위를 벗어난 축 이름. 비어 있으면 범위 안."""
