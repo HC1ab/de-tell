@@ -145,7 +145,7 @@ def test_each_viewport_uses_its_own_final_url(snap):
     seen = {}
 
     class Spy(Renderer):
-        def render_html(self, html, base_url, viewport, css=""):
+        def render_html(self, html, base_url, viewport, css="", inline=None):
             seen[viewport.name] = base_url
 
     mobile = snap.captures["mobile"]

@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 from typing import NamedTuple
 
-from worker.collector.schema import StyleNode
-from worker.utils.color import is_visible
+from worker.collector.schema import StyleNode, StyleTree
+from worker.utils.color import flatten, is_visible, parse
 
 _PX = re.compile(r"^(-?\d+(?:\.\d+)?)px$")
 _LENGTH = re.compile(r"-?\d+(?:\.\d+)?px")
@@ -132,3 +132,74 @@ def is_card_like(node: StyleNode, child_count: int) -> bool:
     )
     has_shadow = s.get("box-shadow", "none") != "none"
     return child_count >= 2 and (has_bg or has_border or has_shadow)
+
+
+class InlineDecl(NamedTuple):
+    value: str
+    important: bool
+
+
+def inline_declarations(style_attr: str) -> dict[str, InlineDecl]:
+    """인라인 style 속성 → {속성 이름(소문자): 선언}. 같은 속성이 여러 번이면 마지막 것 (브라우저와 같음)."""
+    out: dict[str, InlineDecl] = {}
+    for decl in split_top_level(style_attr or "", ";"):
+        name, sep, value = decl.partition(":")
+        if not sep or not name.strip():
+            continue
+        value = value.strip()
+        important = bool(re.search(r"!\s*important\s*$", value, re.IGNORECASE))
+        if important:
+            value = re.sub(r"\s*!\s*important\s*$", "", value, flags=re.IGNORECASE)
+        name = name.strip()
+        out[name if name.startswith("--") else name.lower()] = InlineDecl(value, important)
+    return out
+
+
+def _inline_sources(prop: str) -> tuple[str, ...]:
+    """이 계산 속성에 값을 주는 인라인 선언 이름 (축약형 포함)."""
+    if prop.startswith("background-"):  # background-color·image·clip 등은 'background' 줄임형으로도 정해진다
+        return ("background", prop)
+    if prop == "font-family":
+        return ("font", "font-family")
+    if prop == "border-radius":
+        return ("border-radius",) + tuple(
+            f"border-{v}-{h}-radius" for v in ("top", "bottom") for h in ("left", "right")
+        )
+    m = re.fullmatch(r"border-(top|right|bottom|left)-color", prop)
+    if m:
+        side = m.group(1)
+        return ("border", "border-color", f"border-{side}", prop)
+    return (prop,)
+
+
+def inline_decl(node: StyleNode, prop: str) -> InlineDecl | None:
+    """요소의 인라인 style이 이 속성 값을 정하면 그 선언 (축약형이면 축약형 선언). 없으면 None."""
+    style = node.attrs.get("style")
+    if not style:
+        return None
+    decls = inline_declarations(style)
+    found = [decls[name] for name in _inline_sources(prop) if name in decls]
+    if not found:
+        return None
+    return InlineDecl(found[-1].value, any(d.important for d in found))
+
+
+def page_background(tree: StyleTree, node: StyleNode) -> str:
+    """요소 뒤에 실제로 보이는 배경색 (불투명 #rrggbb). 불투명 배경을 만날 때까지 조상을 올라가 합성한다.
+
+    배경 이미지·그라데이션은 보지 않는다. 아무 배경도 없으면 브라우저 기본 캔버스(흰색).
+    """
+    layers: list[str] = []
+    cur: StyleNode | None = node
+    while cur is not None:
+        bg = cur.styles.get("background-color", "")
+        c = parse(bg) if bg else None
+        if c is not None and c.alpha() > 0:
+            layers.append(bg)
+            if c.alpha() >= 1:
+                break
+        cur = tree.nodes[cur.parent] if cur.parent is not None else None
+    out = "white"
+    for bg in reversed(layers):
+        out = flatten(bg, out).to_string(hex=True)
+    return out

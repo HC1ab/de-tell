@@ -4,7 +4,9 @@
   // budgetMs를 넘기면 멈춘다 (요소가 아주 많은 페이지에서 수집 제한 시간을 지키려고, #113)
   const end = performance.now() + (budgetMs || 30000);
   const SKIP = new Set(["head", "script", "style", "noscript", "template", "meta", "link", "title", "base"]);
-  const ATTR_KEEP = new Set(["id", "class", "role", "href", "src", "alt", "type"]);
+  // style은 인라인 스타일을 패치가 덮을 수 없어 속성값을 바꿔야 하는지 판단할 때 쓴다 (#25)
+  const ATTR_KEEP = new Set(["id", "class", "role", "href", "src", "alt", "type", "style"]);
+  const ATTR_MAX = { style: 4000 };
   const sx = window.scrollX;
   const sy = window.scrollY;
   const round = (v) => Math.round(v * 10) / 10;
@@ -39,7 +41,8 @@
     const out = {};
     for (const a of el.attributes) {
       if (ATTR_KEEP.has(a.name) || a.name.startsWith("aria-") || a.name.startsWith("data-aos")) {
-        out[a.name] = a.value.length > 500 ? a.value.slice(0, 500) : a.value;
+        const max = ATTR_MAX[a.name] || 500;
+        out[a.name] = a.value.length > max ? a.value.slice(0, max) : a.value;
       }
     }
     return out;

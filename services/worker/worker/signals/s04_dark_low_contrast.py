@@ -13,31 +13,14 @@
 - 본문이 min_text_chars자보다 적으면 판정하지 않는다 (한 글자짜리 페이지가 100%로 잡혔다)
 """
 
-from worker.collector.schema import StyleNode, StyleTree
+from worker.collector.schema import StyleNode
 from worker.contracts.diagnosis import SignalResult
 from worker.signals.base import CheckContext, register
 from worker.utils.color import contrast, flatten, parse, to_oklch
+from worker.utils.css import page_background
 
 _BODY_TAGS = frozenset({"p", "li", "dd", "td", "blockquote", "figcaption"})
 _NOT_BODY_TAGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6", "a", "button", "label", "nav", "code", "pre"})
-
-
-def _page_background(tree: StyleTree, node: StyleNode) -> str:
-    """요소 뒤에 실제로 보이는 배경색 (불투명 #rrggbb). 불투명 배경을 만날 때까지 조상을 올라가 합성한다."""
-    layers: list[str] = []
-    cur: StyleNode | None = node
-    while cur is not None:
-        bg = cur.styles.get("background-color", "")
-        c = parse(bg) if bg else None
-        if c is not None and c.alpha() > 0:
-            layers.append(bg)
-            if c.alpha() >= 1:
-                break
-        cur = tree.nodes[cur.parent] if cur.parent is not None else None
-    out = "white"  # 아무 배경도 없으면 브라우저 기본 캔버스
-    for bg in reversed(layers):
-        out = flatten(bg, out).to_string(hex=True)
-    return out
 
 
 def _visible_text(n: StyleNode) -> bool:
@@ -62,7 +45,7 @@ def check(ctx: CheckContext) -> SignalResult:
 
     dark: list[tuple[StyleNode, str]] = []
     for n in texts:
-        bg = _page_background(ctx.tree, n)
+        bg = page_background(ctx.tree, n)
         if to_oklch(bg).l <= p["bg_lightness_max"]:
             dark.append((n, bg))
     dark_len = sum(len(n.text) for n, _ in dark)

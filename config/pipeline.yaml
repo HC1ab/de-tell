@@ -18,3 +18,13 @@ estimate_s:
 # 참고 페이지 트리 (참고 가드 #44의 에셋·배치 검사용). 참고 스냅샷은 저장하지 않고 생성 때 데스크톱만 다시 수집한다.
 # 실패하거나 시간을 넘기면 트리 없이 진행한다 (스타일 거리 검사만).
 reference_recollect_timeout_s: 20
+
+# 토큰 계획 (planner #26, PRD 9절). 프롬프트는 prompts/<prompt>.md. 12/9 동결 (#40)
+planner:
+  prompt: token_plan.v1
+  temperature: 1.0         # 3안을 벌리려고 1.0. 튜닝 대상
+  max_retries: 2           # 스키마·범위 검사 실패 시 재요청 (14.9절). 그래도 실패한 안은 버린다
+  contrast_min: 4.5        # 본문 대비 (8절 7단계)
+  contrast_pairs:          # [글자, 바탕] 둘 다 있을 때만 잰다
+    - [color.text, color.background]
+    - [color.text, color.surface]

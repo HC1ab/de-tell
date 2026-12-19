@@ -167,16 +167,16 @@ def report(runs: dict[str, list[dict]]) -> str:
 
 
 def record_from_results(
-    site: str, condition: str, selection, snapshot, results, elapsed: float, plan=None
+    site: str, condition: str, selection, snapshot, results, elapsed: float, plan=None, before=None
 ) -> dict:
-    """파이프라인 결과(VariantResult 목록) → RunRecord."""
+    """파이프라인 결과(VariantResult 목록) → RunRecord. before는 파이프라인이 낸 수정 전 진단 (없으면 다시 진단)."""
     from worker.guards.diversity import style_vector
     from worker.presets import load_presets
     from worker.signals.base import diagnose
     from worker.tokens.bind import bind_tokens
 
     desktop = snapshot.captures["desktop"].tree
-    before = diagnose(desktop, snapshot.captures["mobile"].tree, locked=selection.locks.selectors)
+    before = before or diagnose(desktop, snapshot.captures["mobile"].tree, locked=selection.locks.selectors)
     original = bind_tokens(desktop, selection.locks)
     preset = load_presets().get(selection.preset) if selection.preset else None
     locked_roles = {role: t.value for role, t in original.tokens.items() if t.locked}
@@ -198,6 +198,9 @@ def record_from_results(
                 "choice_violations": choice_v,
                 "removable_before": before.removable_score,
                 "removable_after": r.diagnosis_after.removable_score if r.diagnosis_after else None,
+                # 13절 '신호 점수 감소' (#48)
+                "total_before": before.total_score,
+                "total_after": r.diagnosis_after.total_score if r.diagnosis_after else None,
                 "style_vector": vec.model_dump(mode="json"),
                 "combo": f"{selection.preset or '-'}|{selection.mood or '-'}|{vec.font_class.value}",
             }
@@ -207,7 +210,8 @@ def record_from_results(
         "condition": condition,
         "prompt_version": getattr(plan, "prompt_version", None),
         "model_version": getattr(plan, "model_version", None),
-        "plan_valid": True,
+        "plan_valid": not getattr(plan, "violations", None),  # 재요청·값 버림이 한 번도 없었나 (#26)
+        "plan_violations": list(getattr(plan, "violations", None) or []),
         "elapsed_s": round(elapsed, 1),
         "original_vector": style_vector(original).model_dump(mode="json"),
         "variants": variants,
@@ -217,6 +221,7 @@ def record_from_results(
 def run(only: list[str] | None, version: str) -> Path:
     import yaml
 
+    from worker.collector.render import Renderer
     from worker.collector.snapshot import capture_url
     from worker.contracts.selection import Selection
     from worker.pipeline import restyle
@@ -241,8 +246,19 @@ def run(only: list[str] | None, version: str) -> Path:
                 sel = Selection(**(cond.get("selection") or {}))
                 t0 = time.monotonic()
                 try:
-                    results = restyle(snap, sel)
-                    rec = record_from_results(s["id"], name, sel, snap, results, time.monotonic() - t0)
+                    with Renderer() as renderer:  # 워커(tasks.restyle_project)와 같이 안·보정 회차마다 재사용
+                        res = restyle(snap, sel, renderer=renderer)
+                    rec = record_from_results(
+                        s["id"],
+                        name,
+                        sel,
+                        snap,
+                        res.variants,
+                        time.monotonic() - t0,
+                        plan=res.plan,
+                        before=res.diagnosis,
+                    )
+                    rec["timed_out"], rec["skipped"], rec["timings"] = res.timed_out, res.skipped, res.timings
                 except Exception as e:  # noqa: BLE001
                     rec = {"site": s["id"], "condition": name, "error": repr(e)}
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")

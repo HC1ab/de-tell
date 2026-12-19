@@ -59,3 +59,20 @@ def test_shadows_authored_token_format():
     s = css.shadows("inset 0 0 0 1px #e5e7eb, 2px 2px black")
     assert s[0].inset and s[0].spread == 1 and s[0].color == "#e5e7eb"
     assert s[1].color == "black" and s[1].blur == 0
+
+
+def test_inline_declarations_and_shorthands():
+    from worker.utils.css import inline_decl, inline_declarations
+
+    d = inline_declarations("Background: url(a;b.png) #fff; color: red !IMPORTANT; --Brand: #6d28d9; bad")
+    assert d["background"].value == "url(a;b.png) #fff" and not d["background"].important
+    assert d["color"].value == "red" and d["color"].important
+    assert "--Brand" in d and "bad" not in d
+
+    class N:
+        attrs = {"style": "border: 1px solid #ddd; border-radius: 8px; font: 14px Georgia"}
+
+    assert inline_decl(N, "border-left-color").value == "1px solid #ddd"
+    assert inline_decl(N, "border-radius").value == "8px"
+    assert inline_decl(N, "font-family").value == "14px Georgia"
+    assert inline_decl(N, "background-color") is None

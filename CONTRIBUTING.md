@@ -16,7 +16,7 @@
 | 생성·LLM | #14 | `signals/s05_*.py` ~ `s08_*.py` |
 | | #25 | `tokens/bind.py`, `tokens/patch.py` |
 | | #26 | `planner/plan.py`, `prompts/` |
-| | #38 | `rules/apply.py` |
+| | #38 | `rules/sNN_*.py` (신호당 하나), `rules/apply.py`, `config/rules.yaml` |
 | 추출·가드 | #16 | `signals/s01_*.py` ~ `s04_*.py` |
 | | #17 | `config/presets.yaml`, `fonts.yaml`, `cliches.yaml` |
 | | #28 | `guards/preserve.py` |

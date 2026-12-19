@@ -133,3 +133,49 @@ def test_preview_escapes_url_and_css():
     preview = files["preview.html"].decode()
     assert "<script>alert(1)</script>" not in preview and "&quot;" in preview
     assert preview.count("</style>") == 1  # 패치 안의 '</style'이 태그를 끊지 않음
+
+
+def test_inline_values_are_listed_not_written_into_user_files():
+    """인라인 style 값은 사용자 파일을 고치지 않고 README·json으로 안내, 미리보기에만 반영한다 (#25)."""
+    from worker.contracts.tokens import InlineEdit
+    from worker.export import INLINE_FILE
+
+    edits = [
+        InlineEdit(selector="html > body > a", property="background-color", value="#1f6f5c"),
+        InlineEdit(selector="#x|y", property="color", value="#222222", important=True),
+    ]
+    files = _open(
+        build_export(
+            ExportInput(
+                kind="zip",
+                label="균형",
+                css=CSS,
+                tokens=TOKENS,
+                upload_zip=_zip({"index.html": SOURCE.encode()}),
+                inline=edits,
+            )
+        )
+    )
+    assert files["site/index.html"] == insert_patch_link(SOURCE.encode())  # 원본은 링크 한 줄만
+    assert b"!important" not in files["detell-patch.css"]
+    assert json.loads(files[INLINE_FILE])[1] == {
+        "selector": "#x|y",
+        "property": "color",
+        "value": "#222222",
+        "important": True,
+    }
+    readme = files["README.md"].decode()
+    assert "직접 고칠 곳" in readme and "`html > body > a` | `background-color` | `#1f6f5c`" in readme
+    assert "#x\\|y" in readme  # 표가 깨지지 않게
+
+    url = _open(
+        build_export(ExportInput(kind="url", label="균형", css=CSS, tokens=TOKENS, dom=SOURCE, inline=edits))
+    )
+    preview = url["preview.html"].decode()
+    assert "html > body > a { background-color: #1f6f5c !important; }" in preview
+    assert url["detell-patch.css"].decode() == CSS
+
+
+def test_no_inline_section_without_inline_values():
+    files = _open(build_export(ExportInput(kind="url", label="균형", css=CSS, tokens=TOKENS, dom=SOURCE)))
+    assert "직접 고칠 곳" not in files["README.md"].decode() and "detell-inline.json" not in files

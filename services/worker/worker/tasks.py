@@ -211,6 +211,20 @@ def restyle_project(selection_id: str) -> dict:
                 v.patch.css.encode("utf-8"),
                 "text/css; charset=utf-8",
             )
+            if v.patch.inline:  # 패치로 못 덮는 인라인 값 (내보내기 README 안내용, #25)
+                storage.put_object(
+                    storage.result_key(project_id, rid, "inline.json"),
+                    json.dumps([e.model_dump() for e in v.patch.inline], ensure_ascii=False).encode("utf-8"),
+                    "application/json",
+                )
+            if v.patch.suggestions:  # 고치지 않고 제안만 하는 것 (상투 문구 대안·라벨 삭제 등, #38)
+                storage.put_object(
+                    storage.result_key(project_id, rid, "suggestions.json"),
+                    json.dumps(
+                        [e.model_dump(mode="json") for e in v.patch.suggestions], ensure_ascii=False
+                    ).encode("utf-8"),
+                    "application/json",
+                )
             storage.put_object(
                 storage.result_key(project_id, rid, "tokens.json"),
                 json.dumps(v.tokens.to_dtcg(), ensure_ascii=False).encode("utf-8"),
