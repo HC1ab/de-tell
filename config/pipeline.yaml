@@ -21,7 +21,7 @@ reference_recollect_timeout_s: 20
 
 # 토큰 계획 (planner #26, PRD 9절). 프롬프트는 prompts/<prompt>.md. 12/9 동결 (#40)
 planner:
-  prompt: token_plan.v2      # v1은 12/9 기준선. v2는 12/18 버려지는 이유 보고 고침 (prompts/token_plan.v2.md)
+  prompt: token_plan.v3      # v1 12/9 기준선, v2 12/18 버려지는 이유 고침, v3 12/19 안마다 다른 추천 프리셋 (prompts/)
   temperature: 1.0         # 3안을 벌리려고 1.0. 튜닝 대상
   max_retries: 2           # 스키마·범위 검사 실패 시 재요청 (14.9절). 그래도 실패한 안은 버린다
   contrast_min: 4.5        # 본문 대비 (8절 7단계)
@@ -29,6 +29,9 @@ planner:
     - [color.text, color.background]
     - [color.text, color.surface]
   candidate_accent_chroma_min: 0.08   # 후보 강조색을 허용 구간으로 옮길 때 최소 채도 (회색이면 계열이 안 드러남)
+  candidate_delta_e_margin: 4   # 안별 후보 강조색끼리 CIEDE2000이 다양성 가드 기준(guards.yaml) + 이만큼 되게 벌린다
+  candidate_lightness_steps: [0, -0.1, 0.1, -0.15, 0.15]   # 색상각만으로 모자라면 강조색 밝기(OKLCH L)도 이만큼 바꿔 본다
+  candidate_tint_chroma: [0.01, 0.02, 0.035]   # 후보 중립색을 프리셋 온도로 물들일 때 시도할 채도 (작은 것부터)
   # OKLCH 색상각 → 색 이름 (대략). 강조색 허용 구간을 모델에 색 이름으로도 알려 준다 [시작, 끝, 이름]
   hue_names:                # 12/18 대표색으로 잼: 빨강 29°, 주황 56°, 노랑 98°, 초록 147°, 청록 183°, 하늘 233°, 파랑 263°, 보라 302°, 분홍 354°
     - [0, 15, 분홍]
