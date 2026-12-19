@@ -1,7 +1,8 @@
 // API 없이 화면을 만들 때 쓰는 가짜 서버 (NEXT_PUBLIC_MOCK=1). 응답 모양은 생성 타입으로 묶어 API가 바뀌면 타입 오류가 난다.
 // 작업 id에 시작 시각을 넣어 상태를 저장하지 않는다 (새로고침해도 이어짐).
 // URL에 'fail'이 들어가면 수집이 실패한다 (FR-01 'HTML 업로드' 안내 확인용). zip 이름에 'nohtml'이 들어가면 업로드가 거부된다.
-import type { Diagnosis, Job, JobRef, Project, ProjectCreated, Signal } from "./api.ts";
+import type { Diagnosis, Job, JobRef, Project, ProjectCreated, Restyle, Signal } from "./api.ts";
+import type { PresetsOut, RestyleStarted } from "./direction.ts";
 import type { StyleDnaOut, StyleDnaPatch } from "./reference.ts";
 
 export const MOCK_JOB_MS = 2000;
@@ -12,12 +13,15 @@ const STEPS: Record<string, [string, number][]> = {
   fail: [["페이지 수집 중", 10]],
   diagnose: [["스타일 트리 읽는 중", 10], ["신호 판정 중", 40], ["저장 중", 90]],
   reference: [["참고 페이지 수집 중", 10], ["스타일 추출 중", 70]],
+  restyle: [["원본 불러오는 중", 2], ["3안 토큰 계획 중", 20], ["패치 적용·미리보기 찍는 중", 55], ["보존 검증 중", 80], ["저장 중", 97]],
 };
+const SELECTION_ID = "00000000-0000-4000-8000-000000000030";
 const DNA_ID = "00000000-0000-4000-8000-000000000020";
 const RESULTS: Record<string, Record<string, unknown>> = {
   collect: { project_id: PROJECT_ID },
   diagnose: { project_id: PROJECT_ID },
   reference: { style_dna_id: DNA_ID },
+  restyle: { selection_id: SELECTION_ID },
 };
 
 const reply = (body: unknown, status = 200) =>
@@ -114,6 +118,86 @@ function diagnosis(): Diagnosis {
     pattern_count: hits.length,
     pattern_level: hits.length >= 4 ? "high" : hits.length >= 2 ? "medium" : "low",
     signals: SIGNALS,
+    verdict: {
+      looks_ai: true,
+      nearest: "lovable",
+      distances: { gamma: 0.61, replit: 0.48, lovable: 0.31, designer: 0.72 },
+      evidence: hits.slice(0, 3).map((s) => s.id),
+      evidence_names: hits.slice(0, 3).map((s) => s.name),
+    },
+  };
+}
+
+// config/presets.yaml과 같은 값 (추천 순위·이유만 목업)
+const PRESETS: PresetsOut = {
+  recommended: "tech_minimal",
+  presets: (
+    [
+      ["tech_minimal", "테크 미니멀", "원본 브랜드색을 살린 절제된 산세리프", { relative: 25 }, ["sans"], [0, 1], ["제목·본문에 'AI·자동화·플랫폼'", "원본 팔레트가 차가운 쪽"]],
+      ["editorial", "에디토리얼", "잡지처럼 글꼴 대비가 크고 장식이 적은 지면", { relative: 40 }, ["serif"], [0], ["원본 팔레트가 차가운 쪽"]],
+      ["brutalism", "브루탈리즘", "모서리 없는 굵은 경계와 날것의 대비", { any: true }, ["sans", "display"], [0], []],
+      ["retro_poster", "레트로 포스터", "강한 원색과 굵은 제목 글꼴, 평평한 면", { ranges: [[15, 75], [180, 230]] }, ["display", "serif"], [0, 1], []],
+      ["local_shop", "따뜻한 동네 가게", "따뜻한 색과 둥근 모서리의 친근한 가게", { ranges: [[20, 100]] }, ["sans", "serif", "handwriting"], [1, 2], []],
+      ["handmade", "손맛 핸드메이드", "흙색·초록 계열과 손글씨 느낌의 공방", { ranges: [[20, 160]] }, ["handwriting", "serif"], [1, 2], []],
+    ] as const
+  ).map(([id, name, description, accent_hue, font_class, radius, reasons], i) => ({
+    id, name, description, ranges: { accent_hue, font_class, radius }, rank: i + 1, reasons: [...reasons],
+  })),
+};
+
+const LABELS = ["conservative", "balanced", "bold"] as const;
+const delta = (id: string, before: number, after: number) => {
+  const s = SIGNALS.find((x) => x.id === id)!;
+  return { id, name: s.name, grade: s.grade, group: s.group, weight: s.weight, strength_before: s.strength, strength_after: after,
+    score_before: before, score_after: Math.round(s.weight * after * 10) / 10 };
+};
+const guard = (kind: string, passed = true, reasons: string[] = []) => ({ kind, passed, attempts: passed ? 1 : 3, reasons });
+const change = (cause_id: string, selector: string, property: string, before: string, after: string) =>
+  ({ cause_type: /^S\d+$/.test(cause_id) ? "signal" : "user_choice", cause_id, selector, property, before, after });
+
+// 3안: 보수적은 글꼴을 그대로 둬서 S05가 남고, 과감은 배경까지 바꾼다 (public/mock/after-*.svg 그림과 맞춤)
+function restyle(variant: 1 | 2 | 3): Restyle {
+  const primary = ["#3d5a80", "#c8553d", "#e9b949"][variant - 1];
+  const font = variant === 1 ? null : variant === 2 ? "Gowun Batang, serif" : "Black Han Sans, sans-serif";
+  const before = Object.fromEntries(SIGNALS.map((x) => [x.id, x.score]));
+  const signals = [
+    delta("S01", before.S01, 0),
+    delta("S02", before.S02, variant === 1 ? 0.5 : 0),
+    delta("S05", before.S05, font ? 0 : 1),
+    delta("S10", before.S10, variant === 3 ? 0.25 : 0.5),
+  ];
+  const changes = [
+    change("S01", "html > body > header > a", "background-color", "rgb(99, 102, 241)", primary),
+    change("S01", "html > body > section:nth-of-type(1) > a", "background-color", "rgb(99, 102, 241)", primary),
+    change("S02", "html > body > section:nth-of-type(1) > h1", "background-image", "linear-gradient(135deg, #6366f1, #a855f7)", "none"),
+    ...(font ? [change("S05", "html > body", "font-family", "Inter, sans-serif", font)] : []),
+    change("S10", "html > body > section:nth-of-type(2) > div:nth-of-type(1)", "border-radius", "16px", variant === 3 ? "0px" : "4px"),
+    ...(variant > 1 ? [change("preset", "html > body", "background-color", "rgb(11, 11, 18)", variant === 2 ? "#f4efe6" : "#1f2a24")] : []),
+  ];
+  const id = `00000000-0000-4000-8000-00000000004${variant}`;
+  return {
+    id,
+    selection_id: SELECTION_ID,
+    variant,
+    label: LABELS[variant - 1],
+    visible: true,
+    score_after: Math.round(signals.reduce((a, x) => a + x.score_after, 0) * 10) / 10,
+    signals,
+    remaining_signals: font ? [] : ["S05"],
+    reference: variant === 2 ? { strength: 60, stack: 2, retention: 0.72, reflection: 0.41, different_axes: 3 } : null,
+    token_plan: { label: LABELS[variant - 1], probability: [0.5, 0.3, 0.2][variant - 1], tokens: { "color.primary": primary }, causes: { "color.primary": [{ type: "signal", id: "S01" }] } },
+    style_vector: null,
+    guards: [
+      guard("preservation"),
+      font ? guard("regate") : guard("regate", false, ["S05 기본 글꼴만 사용: 보수적 안은 글꼴을 바꾸지 않아 3회 보정 뒤에도 남았습니다."]),
+      guard("diversity"),
+      guard("cliche"),
+      ...(variant === 2 ? [guard("reference")] : []),
+    ],
+    changes,
+    files: { patch: "", desktop: `/mock/after-${variant}-desktop.svg`, mobile: `/mock/after-${variant}-mobile.svg` },
+    prompt_version: "mock",
+    model_version: "mock",
   };
 }
 
@@ -187,6 +271,16 @@ export async function mockFetch(path: string, init?: RequestInit): Promise<Respo
       return reply(dna);
     }
   }
+  if (method === "GET" && p.startsWith("/presets")) return reply(PRESETS);
+  if (method === "POST" && /^\/projects\/[^/]+\/restyles$/.test(p)) {
+    const started: RestyleStarted = { selection_id: SELECTION_ID, job: jobRef("restyle") };
+    return reply(started, 202);
+  }
+  if (method === "GET" && (m = /^\/selections\/([^/]+)\/restyles$/.exec(p))) {
+    if (m[1] !== SELECTION_ID) return error(404, "NOT_FOUND", "선택을 찾을 수 없습니다.");
+    return reply({ selection_id: SELECTION_ID, restyles: [restyle(1), restyle(2), restyle(3)] });
+  }
+  if (method === "GET" && (m = /^\/restyles\/[^/]+4([123])$/.exec(p))) return reply(restyle(Number(m[1]) as 1 | 2 | 3));
   if ((m = /^\/projects\/([^/]+)(\/\w+)?$/.exec(p))) {
     if (method === "GET" && !m[2]) return reply(project(true));
     if (method === "POST" && m[2] === "/diagnose") return reply(jobRef("diagnose"), 202);

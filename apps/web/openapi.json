@@ -381,11 +381,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "보존 검증을 통과하지 못한 안도 포함 (디버깅용)",
+              "description": "숨긴 안(보존 검증 또는 참고 디자인 가드에 실패한 안)도 포함 (디버깅용)",
               "default": false,
               "title": "Include Hidden"
             },
-            "description": "보존 검증을 통과하지 못한 안도 포함 (디버깅용)"
+            "description": "숨긴 안(보존 검증 또는 참고 디자인 가드에 실패한 안)도 포함 (디버깅용)"
           }
         ],
         "responses": {
@@ -850,6 +850,153 @@
           }
         }
       }
+    },
+    "/api/restyles/{restyle_id}/shares": {
+      "post": {
+        "tags": [
+          "shares"
+        ],
+        "summary": "Create Share",
+        "description": "전후 비교 공유 링크를 만든다. 결과 화면의 '공유' 버튼에서 동의를 받은 뒤 부른다.",
+        "operationId": "create_share_api_restyles__restyle_id__shares_post",
+        "parameters": [
+          {
+            "name": "restyle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Restyle Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shares/{share_id}": {
+      "get": {
+        "tags": [
+          "shares"
+        ],
+        "summary": "Get Share",
+        "description": "공유 페이지 데이터. 로그인 없이 열람.",
+        "operationId": "get_share_api_shares__share_id__get",
+        "parameters": [
+          {
+            "name": "share_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Share Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shares/{share_id}/{name}": {
+      "get": {
+        "tags": [
+          "shares"
+        ],
+        "summary": "Get Share Image",
+        "operationId": "get_share_image_api_shares__share_id___name__get",
+        "parameters": [
+          {
+            "name": "share_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Share Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "image/png": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1020,6 +1167,17 @@
             },
             "type": "array",
             "title": "Signals"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Verdict"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'AI 같다' 판정 (가장 가까운 기준점, #110). 신호 점수와 따로 보여 준다. 판정 전 진단이면 null"
           }
         },
         "type": "object",
@@ -1562,6 +1720,59 @@
         ],
         "title": "ReferenceCreate"
       },
+      "ReferenceOut": {
+        "properties": {
+          "strength": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength",
+            "description": "이 안에 최종 적용한 반영 강도 (참고 가드가 낮췄으면 낮춘 값)"
+          },
+          "stack": {
+            "type": "integer",
+            "title": "Stack",
+            "description": "반영한 속성 수"
+          },
+          "retention": {
+            "type": "number",
+            "title": "Retention",
+            "description": "원본 유지율 0~1"
+          },
+          "reflection": {
+            "type": "number",
+            "title": "Reflection",
+            "description": "참고 반영률 0~1"
+          },
+          "different_axes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Different Axes",
+            "description": "참고 디자인과 다른 스타일 축 수 (6축 중)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "strength",
+          "stack",
+          "retention",
+          "reflection",
+          "different_axes"
+        ],
+        "title": "ReferenceOut",
+        "description": "참고 디자인 반영 표시값 (FR-18·26). 참고 디자인을 쓰지 않았으면 응답에서 null."
+      },
       "RestyleFiles": {
         "properties": {
           "patch": {
@@ -1631,7 +1842,46 @@
           "visible": {
             "type": "boolean",
             "title": "Visible",
-            "description": "보존 검증을 통과했는가. False면 화면에 보여 주지 않는다"
+            "description": "보존 검증(과 참고 디자인을 썼다면 참고 가드)을 통과했는가. False면 화면에 보여 주지 않는다"
+          },
+          "score_after": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score After",
+            "description": "수정 후 신호 점수 0~100 (재진단 게이트가 같은 검사기로 다시 판정). 수정 전 점수는 GET .../diagnosis"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/SignalDelta"
+            },
+            "type": "array",
+            "title": "Signals",
+            "description": "신호별 수정 전후 강도·점수 (#114). 전후 모두 0인 신호는 빠진다. 이름·등급은 진단과 같다"
+          },
+          "remaining_signals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Remaining Signals",
+            "description": "3회 보정 뒤에도 남은 '없앨 수 있는' P0 신호 ID (재진단 게이트). 이유는 guards[kind=regate].reasons"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "참고 디자인 반영 지표 (FR-18·26)"
           },
           "token_plan": {
             "$ref": "#/components/schemas/Variant"
@@ -1679,6 +1929,7 @@
           "variant",
           "label",
           "visible",
+          "score_after",
           "token_plan",
           "style_vector",
           "guards",
@@ -1791,6 +2042,130 @@
           2
         ],
         "title": "ShadowGrade"
+      },
+      "ShareCreate": {
+        "properties": {
+          "consent": {
+            "type": "boolean",
+            "title": "Consent",
+            "description": "'공유를 위해 전후 스크린샷을 30일 동안 보관하는 데 동의합니다' (FR-22)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "consent"
+        ],
+        "title": "ShareCreate"
+      },
+      "ShareImages": {
+        "properties": {
+          "before": {
+            "type": "string",
+            "title": "Before"
+          },
+          "after": {
+            "type": "string",
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "before",
+          "after"
+        ],
+        "title": "ShareImages"
+      },
+      "ShareOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "conservative·balanced·bold"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "images": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ShareImages"
+            },
+            "type": "object",
+            "title": "Images",
+            "description": "뷰포트별 전후 스크린샷 주소 (desktop·mobile)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "created_at",
+          "expires_at",
+          "images"
+        ],
+        "title": "ShareOut"
+      },
+      "SignalDelta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "grade": {
+            "$ref": "#/components/schemas/Grade"
+          },
+          "group": {
+            "$ref": "#/components/schemas/FixGroup"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight"
+          },
+          "strength_before": {
+            "type": "number",
+            "title": "Strength Before"
+          },
+          "strength_after": {
+            "type": "number",
+            "title": "Strength After"
+          },
+          "score_before": {
+            "type": "number",
+            "title": "Score Before"
+          },
+          "score_after": {
+            "type": "number",
+            "title": "Score After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "grade",
+          "group",
+          "weight",
+          "strength_before",
+          "strength_after",
+          "score_before",
+          "score_after"
+        ],
+        "title": "SignalDelta",
+        "description": "한 안의 신호별 수정 전후 (#114). 3안 비교 화면이 그대로 그린다."
       },
       "SignalOut": {
         "properties": {
@@ -2332,6 +2707,95 @@
         ],
         "title": "Variant",
         "description": "토큰 계획의 한 안. LLM은 이 모양의 JSON만 낸다 (CSS를 직접 쓰지 않음, 9절)."
+      },
+      "Verdict": {
+        "properties": {
+          "looks_ai": {
+            "type": "boolean",
+            "title": "Looks Ai"
+          },
+          "nearest": {
+            "type": "string",
+            "title": "Nearest",
+            "description": "가장 가까운 기준점: gamma·replit·lovable·designer"
+          },
+          "distances": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Distances",
+            "description": "기준점별 거리 (작을수록 비슷)"
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence",
+            "description": "가장 가까운 빌더의 'AI 티' 신호 중 이 사이트에 있는 것 (설명용, 신호·후보 ID)"
+          },
+          "evidence_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Names",
+            "description": "evidence와 같은 순서의 한글 신호 이름 (예전에 저장된 판정에는 없어 빈 목록)"
+          },
+          "detected_builder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Builder",
+            "description": "주소·배지로 확인한 빌더. 모르면 None"
+          },
+          "builder_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Builder Score",
+            "description": "확인한 빌더 전용 프로필 점수 0~100"
+          },
+          "builder_threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Builder Threshold",
+            "description": "그 빌더 전용 기준점. 점수가 이 이상이면 그 빌더 기준으로도 AI 같다"
+          },
+          "candidates": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Candidates",
+            "description": "후보 신호 강도 (C01~C08, 점수 미포함)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "looks_ai",
+          "nearest",
+          "distances"
+        ],
+        "title": "Verdict",
+        "description": "'AI 같다' 판정 (가장 가까운 기준점 방식, #110). 신호 점수(0~100)와 따로 보여 준다.\n\n사이트의 신호·후보 강도를 빌더 기준점(Gamma·Replit·Lovable)과 디자이너 기준점 중 가장 가까운 쪽으로 보낸다.\n가장 가까운 게 빌더면 AI 같다. 기준점 값은 config/builder_profiles.yaml (eval/builder_thresholds.py --write)."
       }
     }
   }

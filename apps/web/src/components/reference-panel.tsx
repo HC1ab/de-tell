@@ -19,6 +19,7 @@ import {
 } from "@/lib/reference.ts";
 import { useJob } from "@/lib/use-job.ts";
 import { FileDrop } from "./file-drop";
+import { StageSection } from "./landing/stage";
 import { Button, ErrorBox, inputClass, JobProgress, Tag } from "./ui";
 
 /** 3안 생성(#33)에 넘길 참고 디자인 선택. dnaId는 사용자가 추출 결과를 확정했을 때만 채운다 */
@@ -107,15 +108,13 @@ export function ReferencePanel({
   const allowed = allowedStrengths(value.attrs);
 
   return (
-    <section aria-labelledby="ref-title" className="space-y-6">
-      <header>
-        <h2 id="ref-title" className="text-2xl font-light tracking-tight">
-          참고 디자인 <span className="text-sm font-normal text-ink/70">(선택)</span>
-        </h2>
-        <p className="mt-1 text-sm text-ink/70">
-          마음에 드는 사이트의 색·글꼴·모양만 내 사이트에 섞습니다. 결과는 항상 &lsquo;내 사이트 + 고른 스타일 속성&rsquo;입니다.
-        </p>
-      </header>
+    <StageSection
+      id="ref-title"
+      n="04"
+      title="참고 디자인"
+      optional
+      lead={<>마음에 드는 사이트의 색·글꼴·모양만 내 사이트에 섞습니다. 결과는 항상 &lsquo;내 사이트 + 고른 스타일 속성&rsquo;입니다.</>}
+    >
 
       {/* 1. 입력 */}
       <div className="space-y-3">
@@ -186,7 +185,7 @@ export function ReferencePanel({
 
       {/* 2. 추출 결과 확인·수정·확정 */}
       {dna && draft && (
-        <div className="space-y-5 rounded-3xl border border-line bg-surface p-6">
+        <div className="space-y-5 border-t border-line pt-8">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h3 className="font-medium">추출 결과</h3>
@@ -202,7 +201,7 @@ export function ReferencePanel({
               <legend className="mb-2 text-sm font-medium">팔레트</legend>
               <ul className="flex flex-wrap gap-3">
                 {draft.palette.map((c, i) => (
-                  <li key={i} className="w-28 rounded-xl border border-line bg-paper p-2 text-xs">
+                  <li key={i} className="w-28 rounded-xl border border-line bg-surface/60 p-2 text-xs">
                     <label className="block">
                       <span className="sr-only">{c.role} 색</span>
                       <input
@@ -347,14 +346,14 @@ export function ReferencePanel({
 
       {/* 3. 반영 속성·강도: 확정한 뒤에만 */}
       {confirmed && (
-        <div className="space-y-5 rounded-3xl border border-line bg-surface p-6">
+        <div className="space-y-5 border-t border-line pt-8">
           <fieldset>
             <legend className="mb-2 text-sm font-medium">가져올 속성 (여러 개 고를 수 있음)</legend>
             <div className="grid gap-2 sm:grid-cols-3">
               {ATTRS.map((a) => (
                 <label
                   key={a.id}
-                  className="flex cursor-pointer gap-2.5 rounded-2xl border border-line bg-paper p-3.5 text-sm has-checked:border-ink has-checked:ring-1 has-checked:ring-ink"
+                  className="flex cursor-pointer gap-2.5 rounded-2xl border border-line bg-surface/60 p-3.5 text-sm has-checked:border-ink has-checked:ring-1 has-checked:ring-ink"
                 >
                   <input
                     type="checkbox"
@@ -415,6 +414,6 @@ export function ReferencePanel({
         </p>
         <p>결과가 참고 사이트와 너무 비슷하면 반영 강도를 낮춰 다시 만듭니다. 이 검사는 베끼기 위험을 줄이는 장치이며 법률 자문이 아닙니다.</p>
       </aside>
-    </section>
+    </StageSection>
   );
 }

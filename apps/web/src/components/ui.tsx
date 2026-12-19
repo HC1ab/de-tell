@@ -1,14 +1,13 @@
-// 서비스 화면 공통 부품. 네이티브 요소를 그대로 써서 키보드 조작과 포커스 표시를 유지한다 (PRD 13절 접근성).
+// 입력·단계 화면 공통 부품 (랜딩 틀의 .theme-dark 색 변수로 검정 톤). 네이티브 요소를 그대로 써서 키보드 조작과 포커스 표시를 유지한다 (PRD 13절 접근성).
 import Link from "next/link";
 import type { ComponentProps } from "react";
 import type { ApiError, Job } from "@/lib/api.ts";
 
 const btn =
   "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
-// accent는 화면마다 하나뿐인 주요 행동에만 (진단 시작, 다음 단계)
+// 주요 행동은 primary(검은 바탕에서 흰 알약). 코랄 버튼은 검은 바탕에서 흰 글자가 되어 대비가 모자라 두지 않는다
 const variants = {
   primary: "bg-ink text-paper hover:bg-ink/85",
-  accent: "bg-coral text-ink hover:bg-coral/85",
   secondary: "border border-ink/25 text-ink hover:border-ink/60",
 };
 
@@ -20,15 +19,6 @@ export function Button({ variant = "primary", className = "", ...props }: Compon
 
 export function LinkButton({ variant = "primary", className = "", ...props }: ComponentProps<typeof Link> & { variant?: Variant }) {
   return <Link className={`${btn} ${variants[variant]} ${className}`} {...props} />;
-}
-
-export function PageTitle({ children, lead }: { children: React.ReactNode; lead?: React.ReactNode }) {
-  return (
-    <header className="mb-10 max-w-3xl">
-      <h1 className="text-4xl font-light leading-[1.15] tracking-tight sm:text-5xl">{children}</h1>
-      {lead && <p className="mt-4 text-base leading-relaxed text-ink/70">{lead}</p>}
-    </header>
-  );
 }
 
 /** 작업 진행률. 화면 읽기 프로그램이 바뀐 단계를 읽도록 aria-live */

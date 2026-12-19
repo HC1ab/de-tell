@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { api, type ProjectCreated } from "@/lib/api.ts";
+import { missingKey } from "@/lib/diagnosis.ts";
 import { checkZip, normalizeUrl } from "@/lib/input.ts";
 import { useJob } from "@/lib/use-job.ts";
 import { Button, ErrorBox, inputClass, JobProgress } from "@/components/ui";
@@ -25,7 +26,10 @@ export default function InputPage() {
     setPhase("collect");
     run(async () => {
       const { project, job } = await create();
-      await wait(job.url);
+      const collected = await wait(job.url);
+      // zip에 없어 못 불러온 파일은 진단 화면에서 알린다 (collect_zip_project 결과)
+      const missing = collected.result?.missing_files;
+      if (Array.isArray(missing) && missing.length) sessionStorage.setItem(missingKey(project.id), JSON.stringify(missing));
       setPhase("diagnose");
       const diagnose = await api.startDiagnosis(project.id);
       await wait(diagnose.url);
