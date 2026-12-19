@@ -4,7 +4,8 @@
 배치·로고·이미지·문구는 가져오지 않는다 (StyleDna에 필드가 없음).
 
 - 색: 계산된 스타일의 면적 기준 대표색 5~6개와 역할 (worker.utils.palette)
-- 글꼴: 제목(h1~h3) font-family 분류 + 같은 분류의 무료 글꼴 후보 (유료 글꼴 파일은 가져오지 않음)
+- 글꼴: 제목(h1~h3) font-family 분류 + 같은 분류의 무료 글꼴 후보 (유료 글꼴 파일은 가져오지 않음).
+  참고 페이지가 무료 풀의 글꼴을 쓰면 그 글꼴이 1순위, 나머지는 한 줄짜리 인라인 글자 상자로 잰 한글 폭이 가까운 순
 - 모양: 카드형 요소·버튼의 모서리 중앙값 → 등급, 카드형 요소 중 그림자가 있는 비율과 그림자 크기 → 등급
 - 여백 밀도: 섹션 세로 안쪽 여백의 중앙값 → 등급 (MVP는 표시만)
 기준값은 config/style.yaml (palette, dna, radius, shadow, density).
@@ -12,6 +13,7 @@
 
 from __future__ import annotations
 
+import re
 from statistics import median
 
 from worker.collector.schema import StyleNode, StyleTree
@@ -24,12 +26,15 @@ from worker.utils.palette import tree_palette
 from worker.utils.style_axes import (
     density_grade,
     font_class,
+    font_key,
     free_font_candidates,
+    pool_family,
     radius_grade,
     shadow_grade,
 )
 
 _HEADINGS = ("h1", "h2", "h3")
+_HANGUL = re.compile(r"[가-힣]")
 
 
 def _shape_nodes(tree: StyleTree) -> tuple[list[StyleNode], list[StyleNode]]:
@@ -53,6 +58,31 @@ def _heading_font(tree: StyleTree) -> str:
     return src[0].styles["font-family"] if src else ""
 
 
+def _hangul_width(tree: StyleTree, family: str, cfg: dict) -> float | None:
+    """제목 글꼴의 한글 글자 폭 / font-size (fonts.yaml width와 같은 단위). 제목 글꼴 표본이 없으면 페이지의 한글 글꼴.
+
+    블록 요소의 상자는 줄 폭이라 못 쓰고, 자식 없는 display:inline 한 줄 상자만 잰다 (자간·좌우 안쪽 여백은 뺀다).
+    """
+    target = font_key(first_font(family))
+    same, other = [], []
+    for n in tree.nodes:
+        s = n.styles
+        if not (n.visible and n.text and s.get("display") == "inline") or tree.children(n.id):
+            continue
+        hangul = len(_HANGUL.findall(n.text))
+        if hangul < 2 or hangul < cfg["font_width_hangul_ratio"] * len(n.text.replace(" ", "")):
+            continue
+        size = px(s.get("font-size", ""))
+        if not size or n.bbox.h > 2 * size:  # 여러 줄이면 상자 폭이 글자 폭이 아님
+            continue
+        pad = sum(px(s.get(k, "0px")) or 0.0 for k in ("padding-left", "padding-right"))
+        spacing = (px(s.get("letter-spacing", "0px")) or 0.0) * len(n.text)
+        width = (n.bbox.w - pad - spacing) / (size * len(n.text))
+        (same if font_key(first_font(s.get("font-family", ""))) == target else other).append(width)
+    picked = same if len(same) >= cfg["font_width_min_samples"] else other
+    return round(median(picked), 3) if len(picked) >= cfg["font_width_min_samples"] else None
+
+
 def extract_from_tree(tree: StyleTree) -> StyleDna:
     cfg = load_yaml("style.yaml")["dna"]
 
@@ -62,11 +92,15 @@ def extract_from_tree(tree: StyleTree) -> StyleDna:
 
     family = _heading_font(tree)
     fclass = font_class(family) if family else None
-    candidates = (
-        free_font_candidates(fclass, exclude=[first_font(family)], limit=cfg["font_candidates"])
-        if fclass
-        else []
-    )
+    candidates: list[str] = []
+    if fclass:
+        own = pool_family(family)  # 참고 페이지가 쓰는 무료 글꼴이면 그대로 쓰는 게 가장 가깝다
+        candidates = ([own] if own else []) + free_font_candidates(
+            fclass,
+            exclude=[own] if own else [],
+            near_width=_hangul_width(tree, family, cfg),
+            limit=cfg["font_candidates"] - (1 if own else 0),
+        )
 
     cards, buttons = _shape_nodes(tree)
     radii = [r for n in cards + buttons if (r := radius(n)) is not None]

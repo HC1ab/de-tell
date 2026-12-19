@@ -1,6 +1,7 @@
 # 무료 한글 글꼴 풀 (PRD 14.6절)과 글꼴 분류표.
 #
 # pool: 추천·교체 후보. 무료 라이선스(OFL 등)만 넣는다 (13절 법적 안전).
+#   같은 분류 안의 순서가 기본 추천 순서다 (참고 글꼴의 폭을 모를 때·스크린샷 참고). 무난한 것을 앞에 둔다
 #   class: serif · sans · display · handwriting (스타일 벡터 글꼴 분류, 14.7절)
 #   width: 한글 문장의 평균 글자 폭 / font-size, latin_width: 영문 문장 기준
 #          보존 검증 실패를 줄이려고 원본과 폭이 비슷한 글꼴을 먼저 고른다.
@@ -46,13 +47,6 @@ pool:
     source: https://fonts.google.com/noto/specimen/Noto+Serif+KR
     width: 0.97
     latin_width: 0.51
-  - family: Gowun Dodum
-    class: sans
-    license: OFL-1.1
-    weights: [400]
-    source: https://fonts.google.com/specimen/Gowun+Dodum
-    width: 0.926
-    latin_width: 0.456
   - family: IBM Plex Sans KR
     class: sans
     license: OFL-1.1
@@ -74,6 +68,13 @@ pool:
     source: https://fonts.google.com/specimen/Nanum+Gothic
     width: 0.952
     latin_width: 0.502
+  - family: Gowun Dodum
+    class: sans
+    license: OFL-1.1
+    weights: [400]
+    source: https://fonts.google.com/specimen/Gowun+Dodum
+    width: 0.926
+    latin_width: 0.456
   - family: Black Han Sans
     class: display
     license: OFL-1.1
