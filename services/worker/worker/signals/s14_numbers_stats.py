@@ -8,6 +8,8 @@
 - 통계: 한 줄에 놓인 형제 stat_row_min개 이상이 모두 '큰 숫자(stat_font_min_px 이상) + 짧은 라벨'일 때.
   항목 글이 stat_item_max_chars보다 길면 설명이 붙은 카드라 통계 배너로 보지 않는다 (#23)
   숫자 뒤 단위는 한글 1~3자까지 받는다 ('0줄', '3개월')
+- 글자 채움이 완전 투명한 번호는 보이지 않으므로 세지 않는다 (수정 규칙 #38이 번호를 이렇게 숨긴다.
+  자리와 접근성 트리는 남는다). 글자 그라데이션(background-clip: text)은 투명 채움이라도 보이므로 센다
 """
 
 import re
@@ -15,10 +17,21 @@ import re
 from worker.collector.schema import StyleNode
 from worker.contracts.diagnosis import SignalResult
 from worker.signals.base import CheckContext, register
-from worker.utils.css import px
+from worker.utils.color import is_visible
+from worker.utils.css import has_gradient, px
 
 _STEP = re.compile(r"^0([1-9])\.?$")
 _STAT = re.compile(r"^[+~]?[\d][\d,.]*\s*(%|\+|x|K|M|B|[가-힣]{1,3})*\s*\+?$", re.I)
+
+
+def _shown(n: StyleNode) -> bool:
+    """글자가 화면에 그려지는가: 채움색(-webkit-text-fill-color, 없으면 color)이 투명이 아니거나 글자 그라데이션."""
+    s = n.styles
+    fill = s.get("-webkit-text-fill-color") or s.get("color", "")
+    if not fill or is_visible(fill):
+        return True
+    clip = s.get("background-clip", "") + s.get("-webkit-background-clip", "")
+    return "text" in clip and has_gradient(s.get("background-image", ""))
 
 
 def _steps(ctx: CheckContext, min_font: float) -> list[StyleNode]:
@@ -26,7 +39,7 @@ def _steps(ctx: CheckContext, min_font: float) -> list[StyleNode]:
     for n in ctx.nodes():
         m = _STEP.match(n.text.strip())
         big = (px(n.styles.get("font-size", "0px")) or 0) >= min_font
-        if m and big and not any(a.tag == "ol" for a in ctx.ancestors(n)):
+        if m and big and _shown(n) and not any(a.tag == "ol" for a in ctx.ancestors(n)):
             found.setdefault(int(m.group(1)), n)
     return [found[i] for i in (1, 2, 3)] if {1, 2, 3} <= found.keys() else []
 

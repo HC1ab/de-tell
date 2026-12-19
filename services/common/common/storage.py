@@ -7,7 +7,7 @@
 | `originals/{project_id}/{viewport}/page.html·styles.json·screenshot.png` | 수집 원본 | 24시간 (PRD 13절) |
 | `originals/{project_id}/upload.zip` | 업로드한 zip (#9) | 24시간 |
 | `shared/{share_id}/before-desktop.png·after-desktop.png·…` | 공유 링크용 전후 스크린샷 (#52, 동의받은 것만) | 30일 |
-| `results/{project_id}/{restyle_id}/patch.css·inline.json·tokens.json·desktop.png·mobile.png·export.zip` | 생성한 안·내보내기 (#35, #36). inline.json은 인라인 값이 있을 때만 (#25) | 24시간 (원본 복사본이 들어 있어 원본과 함께) |
+| `results/{project_id}/{restyle_id}/patch.css·inline.json·suggestions.json·tokens.json·desktop.png·mobile.png·export.zip` | 생성한 안·내보내기 (#35, #36). inline.json은 인라인 값이 있을 때만 (#25), suggestions.json은 제안이 있을 때만 (#38) | 24시간 (원본 복사본이 들어 있어 원본과 함께) |
 
 24시간 삭제는 worker.cleanup이 하고(정확한 시각), 버킷 수명 규칙은 놓친 파일을 잡는 안전망이다 (일 단위).
 """

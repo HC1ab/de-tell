@@ -7,6 +7,9 @@
 - 섹션마다 등장 효과 표식을 모은다: animation-name, data-aos 값, class_patterns에 걸리는 클래스,
   높이 block_min_px 이상 블록의 opacity·transform·all transition (transition_min_s 이상)
 - 같은 표식을 가진 섹션이 min_sections개 이상이면 해당
+- data-aos·클래스 표식은 움직임을 명시적으로 끈 요소(animation-name: none이고 transition-property: none)에서는
+  세지 않는다. 수정 규칙(#38)이 효과를 끄면 속성·클래스는 남아도 더는 반복 모션이 아니다.
+  브라우저 기본 transition-property는 all이라 CSS가 없는 표식은 그대로 센다
 - JS로 인라인 스타일만 바꾸는 애니메이션(framer-motion 등)은 계산된 스타일에 흔적이 없어 잡지 못한다
 """
 
@@ -41,14 +44,20 @@ def _sections(ctx: CheckContext, min_count: int) -> list[StyleNode]:
     return [k for k in kids if k.bbox.h >= _SECTION_MIN_H]
 
 
+def _motion_off(s: dict[str, str]) -> bool:
+    no_animation = all(x.strip() in ("", "none") for x in s.get("animation-name", "none").split(","))
+    return no_animation and s.get("transition-property", "all").strip() == "none"
+
+
 def _marks(n: StyleNode, p: dict) -> set[str]:
     s, out = n.styles, set()
+    moves = not _motion_off(s)
     for name in s.get("animation-name", "none").split(","):
         if name.strip() not in ("", "none"):
             out.add(f"animation:{name.strip()}")
-    if aos := n.attrs.get("data-aos"):
+    if moves and (aos := n.attrs.get("data-aos")):
         out.add(f"aos:{aos}")
-    for cls in n.attrs.get("class", "").split():
+    for cls in n.attrs.get("class", "").split() if moves else []:
         if any(pat in cls.lower() for pat in p["class_patterns"]):
             out.add(f"class:{cls}")
     if n.bbox.h >= p["block_min_px"]:

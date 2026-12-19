@@ -105,9 +105,35 @@ class InlineEdit(BaseModel):
     important: bool = Field(False, description="원본 인라인 선언이 !important였으면 그대로 유지")
 
 
+class SuggestionKind(StrEnum):
+    """CSS로 고치지 않고 사용자에게 제안만 하는 것 (7절 '콘텐츠는 제안만', 8절 신호별 수정 규칙)."""
+
+    COPY = "copy"  # S17 상투 문구 → 대안 문장
+    UNSOURCED_NUMBER = "unsourced_number"  # S17 출처 없는 수치 (표시만)
+    REMOVE_LABEL = "remove_label"  # S08 제목 위 눈썹 라벨 삭제
+    STAT_BANNER = "stat_banner"  # S14 통계 배너
+    EMOJI = "emoji"  # S15 이모지 아이콘 교체
+    LAYOUT = "layout"  # S10 등 배치를 바꾸면 나아지는 경우 (FR-25)
+
+
+class Suggestion(BaseModel):
+    """제안 한 건. 페이지는 바꾸지 않는다."""
+
+    signal: str = Field(description="원인 신호 ID (S17 등)")
+    kind: SuggestionKind
+    selector: str
+    text: str = Field("", description="해당 원문 (문장·라벨). 없으면 빈 문자열")
+    match: str = Field("", description="걸린 표현 (상투 문구·수치)")
+    message: str = Field(description="사람이 읽는 제안 한 줄")
+    alternatives: list[str] = Field(default_factory=list, description="대안 문장 (LLM 판정을 켜면 채운다)")
+
+
 class CssPatch(BaseModel):
     """원본 위에 덮어쓰는 스타일시트. 빼면 원본으로 돌아온다 (7절)."""
 
     css: str
     changes: list[Change] = Field(default_factory=list)
     inline: list[InlineEdit] = Field(default_factory=list, description="스타일시트로 덮을 수 없는 인라인 값")
+    suggestions: list[Suggestion] = Field(
+        default_factory=list, description="고치지 않고 제안만 하는 것 (수정 규칙 #38이 채운다)"
+    )
