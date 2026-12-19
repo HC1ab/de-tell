@@ -37,3 +37,6 @@ export function boxesFor(tree: StyleTree, selectors: string[]): { boxes: { selec
 }
 
 export const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** zip 수집에서 빠진 파일 목록을 입력 화면에서 진단 화면으로 넘기는 sessionStorage 키 */
+export const missingKey = (projectId: string) => `detell:missing:${projectId}`;

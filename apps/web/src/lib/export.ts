@@ -45,6 +45,7 @@ export function bundleFiles(kind: string, expired: boolean): { name: string; hel
     { name: "SKILL.md", help: "AI 빌더용 규칙 파일. 새 페이지를 만들 때 함께 넘기면 같은 스타일을 유지합니다" },
     { name: "DESIGN.md", help: "디자인 규칙과 바로 붙여 쓰는 CSS 변수" },
     { name: "README.md", help: "적용 방법" },
+    { name: "detell-inline.json", help: "태그에 직접 적힌 스타일이라 패치로 못 덮는 값. 있을 때만 들어 있으며 README 안내대로 직접 고칩니다" },
     ...(expired
       ? []
       : kind === "zip"

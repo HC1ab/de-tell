@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError, type Diagnosis, type Project, type Signal } from "@/lib/api.ts";
-import { boxesFor, fmt, GRADE, GROUP, LEVEL, splitSignals, type StyleTree } from "@/lib/diagnosis.ts";
+import { boxesFor, missingKey, fmt, GRADE, GROUP, LEVEL, splitSignals, type StyleTree } from "@/lib/diagnosis.ts";
 import { ScreenshotView } from "@/components/screenshot-view";
 import { StageTitle } from "@/components/landing/stage";
 import { ErrorBox, LinkButton, Tag } from "@/components/ui";
@@ -27,10 +27,14 @@ export default function DiagnosisPage() {
   const [viewport, setViewport] = useState<Viewport>("desktop");
   const [trees, setTrees] = useState<Partial<Record<Viewport, StyleTree | "error">>>({});
   const [picked, setPicked] = useState<string | null>(null);
+  const [missing, setMissing] = useState<string[]>([]);
 
   useEffect(() => {
     Promise.all([api.getDiagnosis(id), api.getProject(id)]).then(
-      ([diagnosis, project]) => setData({ diagnosis, project }),
+      ([diagnosis, project]) => {
+        setData({ diagnosis, project });
+        setMissing(JSON.parse(sessionStorage.getItem(missingKey(id)) ?? "[]"));
+      },
       (e) => setError(toApiError(e)),
     );
   }, [id]);
@@ -70,6 +74,19 @@ export default function DiagnosisPage() {
         <Stat label="패턴 개수" value={`${d.pattern_count}개`} unit={`${LEVEL[d.pattern_level]}`} />
         <Stat label="없앨 수 있는 점수" value={fmt(d.removable_score)} unit="스타일 수정으로" />
       </section>
+      {missing.length > 0 && (
+        <details className="mt-[4vh] rounded-2xl border border-line bg-surface/60 p-4 text-sm">
+          <summary className="cursor-pointer">
+            <span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-coral align-middle" />
+            zip에 없어 불러오지 못한 파일 {missing.length}개. 화면이 원본과 다르면 이 파일을 넣어 다시 올려 주세요.
+          </summary>
+          <ul className="mt-2 space-y-0.5 break-all font-mono text-xs text-ink/70">
+            {missing.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       {d.verdict && <VerdictLine v={d.verdict} />}
       <p className="mt-[3vh] max-w-3xl text-sm text-ink/55">
         점수는 AI 도구의 기본값에 얼마나 가까운지를 잰 것이며 디자인 품질 점수가 아닙니다. 신호는 고르지 않은 기본값의 흔적일 뿐
