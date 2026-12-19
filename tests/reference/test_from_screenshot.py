@@ -67,7 +67,11 @@ def test_deterministic_and_multiple_images():
     assert _near(a, TEAL).area > 0.2
 
 
-def test_dna_without_llm_leaves_font_and_shape_empty():
+def test_dna_without_llm_leaves_font_and_shape_empty(monkeypatch):
+    # judge=None이면 공용 설정(.env)의 LLM을 찾는다. 로컬 .env에 키가 있어도 실제로 부르지 않게 비운다
+    from common.settings import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_provider", "")
     dna = extract_from_screenshots([SHOT], judge=None)
     assert dna.source == DnaSource.SCREENSHOT
     assert dna.font_class is None and dna.radius is None and dna.shadow is None
