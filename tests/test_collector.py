@@ -139,3 +139,48 @@ def test_timeout(_browser):
         capture_url(FIXTURE, allow_private=True, timeout_s=0.001, browser=_browser)
     assert e.value.code == "TIMEOUT"
     assert e.value.hint
+
+
+# ───────────────────────── 리다이렉트·DNS로 내부 주소에 닿는 경우 ─────────────────────────
+
+
+@pytest.fixture
+def local_site():
+    """127.0.0.1에서 /a(→/b로 302)와 /b를 내려 주는 서버."""
+    import http.server
+    import threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/a":
+                self.send_response(302)
+                self.send_header("Location", "/b")
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write("<h1>내부 서비스 응답</h1>".encode())
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield srv.server_port
+    srv.shutdown()
+
+
+@pytest.mark.parametrize("path", ["/a", "/b"])
+def test_response_from_private_address_is_blocked(_browser, monkeypatch, local_site, path):
+    """주소 검사(route 핸들러)는 통과했는데 실제로 접속한 서버가 내부 주소면 수집을 멈춘다.
+    리다이렉트는 route 핸들러를 거치지 않고, DNS 답은 검사 뒤에 바뀔 수 있다."""
+    import worker.collector.snapshot as snap_mod
+
+    monkeypatch.setattr(snap_mod, "validate_url", lambda url, **kw: url)
+    monkeypatch.setattr(snap_mod._PublicOnlyGuard, "__call__", lambda self, route: route.continue_())
+    with pytest.raises(CollectError) as e:
+        capture_url(
+            f"http://127.0.0.1:{local_site}{path}", timeout_s=30, browser=_browser, viewports=(DESKTOP,)
+        )
+    assert e.value.code == "BLOCKED_ADDRESS"

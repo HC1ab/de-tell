@@ -163,8 +163,10 @@ class Renderer:
             service_workers="block",
         )
         try:
+            guard = _PublicOnlyGuard()
             if not self.allow_private:
-                ctx.route("**/*", _PublicOnlyGuard())
+                ctx.route("**/*", guard)
+                guard.watch(ctx)
             if self.site is not None:
                 ctx.route(self.site.pattern, self.site.handle)
             page = ctx.new_page()
@@ -190,6 +192,7 @@ class Renderer:
             except PlaywrightTimeout:
                 pass
             page.evaluate(_SETTLE_JS, {"waitMs": 3000})
+            guard.check()  # 저장한 HTML이 부르는 하위 리소스가 내부 주소로 가면 결과로 쓰지 않는다
             tree = extract_tree(page, viewport, base_url or "about:blank")
             shot = page.screenshot(full_page=True, type="png", timeout=_ms(deadline))
             return ViewportCapture(viewport=viewport, html=page.content(), tree=tree, screenshot=shot)
