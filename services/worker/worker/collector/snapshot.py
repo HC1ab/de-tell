@@ -104,6 +104,34 @@ class _PublicOnlyGuard:
         self._cache: dict[str, bool] = {}
         # 메인 프레임 이동(리다이렉트·meta refresh·location 변경)을 막았으면 그 주소. 수집을 실패로 끝내는 데 쓴다
         self.blocked_navigation: str | None = None
+        # 요청 주소는 공개였는데 실제로 접속한 서버가 내부 주소였던 응답. 리다이렉트는 route 핸들러를 거치지 않아서,
+        # 공개 주소가 302로 내부 주소로 넘기거나 DNS 답이 바뀌어도 여기서 잡는다 (SSRF)
+        self.private_response: str | None = None
+
+    def watch(self, ctx) -> None:
+        ctx.on("response", self._on_response)
+
+    def _on_response(self, response) -> None:
+        if self.private_response:
+            return
+        try:
+            addr = response.server_addr()
+        except Exception:  # noqa: BLE001  # 응답이 이미 닫힌 경우 등. 서버 주소를 모르면 판정하지 않는다
+            return
+        if not addr or not addr.get("ipAddress"):  # 캐시·route가 직접 답한 응답
+            return
+        try:
+            public = host_is_public(addr["ipAddress"].split("%")[0].strip("[]"))
+        except (ValueError, socket.gaierror, UnicodeError):
+            return
+        if not public:
+            self.private_response = response.url
+
+    def check(self) -> None:
+        if self.blocked_navigation or self.private_response:
+            raise CollectError(
+                "BLOCKED_ADDRESS", "페이지가 내부망·로컬 주소로 이동하려 해서 수집을 멈췄습니다."
+            )
 
     def __call__(self, route: Route) -> None:
         parts = urlsplit(route.request.url)
@@ -232,6 +260,7 @@ def _capture_viewport(
         guard = _PublicOnlyGuard()
         if not allow_private:
             ctx.route("**/*", guard)
+            guard.watch(ctx)
         if site is not None:  # 나중에 등록한 라우트가 먼저 돈다: zip 주소는 여기서 답하고 나머지는 위 가드로
             ctx.route(site.pattern, site.handle)
         page = ctx.new_page()
@@ -282,10 +311,7 @@ def _capture_viewport(
 
         # 공개 페이지가 meta refresh·스크립트로 내부 주소로 넘어가려 하면 가드가 막고 브라우저는 오류 페이지를 띄운다.
         # 오류 페이지를 수집 결과로 저장하지 않게 여기서 실패로 끝낸다.
-        if guard.blocked_navigation:
-            raise CollectError(
-                "BLOCKED_ADDRESS", "페이지가 내부망·로컬 주소로 이동하려 해서 수집을 멈췄습니다."
-            )
+        guard.check()
         if page.url.startswith("chrome-error://"):
             raise CollectError("NAVIGATION_FAILED", "페이지가 열 수 없는 주소로 이동했습니다.")
 
