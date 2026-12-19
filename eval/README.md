@@ -13,3 +13,10 @@ python eval/signal_eval.py score > data/eval/report.md
 
 라벨(`datasets/labels/*.csv`)이 없어도 집단(AI·디자이너) 기준 지표는 나온다. 정밀도·재현율과 일치도는 라벨이 들어온 사이트만.
 테스트 사이트 20개(#5)는 넣지 않는다 (PRD 14.9절).
+
+| `e2e_restyle.py` | 실제 사이트 수집 → 3안 생성이 3분(FR-12) 안에 끝나는지, 단계별 시간·가드 결과 | #35, #50 |
+
+```bash
+python eval/e2e_restyle.py --sites ai01 ai30             # LLM 설정(.env) 필요. 사이트당 2~3분
+python eval/e2e_restyle.py --sites ai01 --fake-plan 15   # LLM 없이 시간만: 고정 계획 + 15초 지연 (다시 뽑기를 끝까지 도는 최악 쪽)
+```

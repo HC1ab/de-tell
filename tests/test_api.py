@@ -212,7 +212,17 @@ def test_upload_rejects_bad_zip_before_queue(client, data, code):
 def _fake_pipeline_result(snapshot):
     from worker.contracts.diagnosis import Diagnosis, PatternLevel
     from worker.contracts.guards import GuardKind, GuardResult
-    from worker.contracts.tokens import Cause, CauseType, Change, CssPatch, TokenPlan, TokenSet, Variant
+    from worker.contracts.tokens import (
+        Cause,
+        CauseType,
+        Change,
+        CssPatch,
+        Suggestion,
+        SuggestionKind,
+        TokenPlan,
+        TokenSet,
+        Variant,
+    )
     from worker.pipeline import PipelineResult, VariantResult
 
     variants = []
@@ -229,6 +239,18 @@ def _fake_pipeline_result(snapshot):
                     after=f"#00000{i}",
                 )
             ],
+            suggestions=[  # 제안은 1안에만 (#38)
+                Suggestion(
+                    signal="S17",
+                    kind=SuggestionKind.COPY,
+                    selector="h2",
+                    text="가장 안전하고 빠르게",
+                    match="가장 안전하고 빠르게",
+                    message="구체적인 사실로 바꿔 보세요",
+                )
+            ]
+            if i == 0
+            else [],
         )
         preserved = label != "bold"  # 과감 안은 보존 검증 실패 → 숨김
         variants.append(
@@ -331,6 +353,11 @@ def test_restyle_flow(client, restyle_fakes):
         }
     ]
     assert first["model_version"] == "fake-model"
+    # 고치지 않고 제안만 하는 것 (#38): 워커가 저장한 suggestions.json을 그대로 돌려준다
+    assert [(x["signal"], x["kind"], x["text"]) for x in first["suggestions"]] == [
+        ("S17", "copy", "가장 안전하고 빠르게")
+    ]
+    assert listed[1]["suggestions"] == []  # 제안이 없던 안은 파일도 없다
     css = client.get(first["files"]["patch"])
     assert (
         css.status_code == 200
@@ -438,9 +465,20 @@ def test_restyle_reference_recollects_and_returns_metrics(client, restyle_fakes,
     assert listed[0]["reference"] == metrics and listed[1]["reference"] is None
 
 
-def test_restyle_not_ready_is_reported(client, monkeypatch):
+@pytest.mark.parametrize(
+    "exc, code",
+    [
+        (NotImplementedError, "NOT_READY"),  # LLM 설정 없음·stub 단계
+        ("plan_error", "PLAN_FAILED"),  # 1회차 토큰 계획이 쓸 수 있는 안을 못 냄
+    ],
+)
+def test_restyle_failure_is_reported(client, monkeypatch, exc, code):
     from worker import pipeline
     from worker.collector import render
+    from worker.planner.plan import PlanError
+
+    if exc == "plan_error":
+        exc = PlanError
 
     class NoBrowser:
         def __init__(self, **kw): ...
@@ -450,14 +488,14 @@ def test_restyle_not_ready_is_reported(client, monkeypatch):
         def __exit__(self, *a): ...
 
     def not_yet(*a, **k):
-        raise NotImplementedError
+        raise exc
 
     monkeypatch.setattr(render, "Renderer", NoBrowser)
     monkeypatch.setattr(pipeline, "restyle", not_yet)
     pid = client.post("/api/projects", json={"url": "https://example.com"}).json()["project"]["id"]
     job = client.post(f"/api/projects/{pid}/restyles", json={}).json()["job"]
     j = client.get(job["url"]).json()
-    assert j["status"] == "failed" and j["error"]["code"] == "NOT_READY"
+    assert j["status"] == "failed" and j["error"]["code"] == code
 
 
 def test_result_files_gone_after_purge(client, restyle_fakes, db):
