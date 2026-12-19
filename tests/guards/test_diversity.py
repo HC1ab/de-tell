@@ -127,6 +127,17 @@ def test_color_fixed_counts_reference_stack():
     assert check_diversity(vs, color_fixed=True, stack_counts=[1, 2, 3]).passed
 
 
+def test_identical_vectors_pass_on_stack_but_are_reported():
+    """세 속성을 모두 고르면 쌓기 수만으로 통과한다. 스타일 벡터가 똑같은 쌍은 지표용으로 남긴다 (#117)."""
+    vs = [_vec(font=FontClass.SANS), _vec(font=FontClass.SANS), _vec(font=FontClass.SERIF)]
+    r = check_diversity(
+        vs, color_fixed=True, stack_counts=[1, 2, 3], fixed_axes={"font_class", "radius", "shadow"}
+    )
+    assert r.passed and r.details["identical_pairs"] == [[0, 1]]
+    spread = [_vec(font=FontClass.SANS), _vec(font=FontClass.SERIF), _vec(font=FontClass.DISPLAY)]
+    assert check_diversity(spread, color_fixed=True, stack_counts=[1, 2, 3]).details["identical_pairs"] == []
+
+
 def test_all_axes_fixed_cannot_spread():
     r = check_diversity([_vec(), _vec()], color_fixed=True, fixed_axes={"font_class", "radius", "shadow"})
     assert not r.passed and "벌릴 수 없음" in r.reasons[0]

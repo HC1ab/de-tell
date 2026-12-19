@@ -545,6 +545,24 @@ def test_budget_skips_fix_rounds_before_variants(stages, monkeypatch):
     assert "fix_round" in r.skipped
 
 
+def test_diversity_failure_without_free_axes_does_not_redraw(stages, monkeypatch):
+    """다시 뽑을 축이 없으면(전부 사용자가 정한 축) 다시 뽑지 않는다. 실패는 기록에 남는다 (#117)."""
+    monkeypatch.setattr(
+        pipeline,
+        "check_diversity",
+        lambda vectors, color_fixed, **kw: GuardResult(
+            kind=GuardKind.DIVERSITY, passed=False, reasons=["벌릴 수 없음"], retry_axes=[]
+        ),
+    )
+    seen = []
+    monkeypatch.setattr(
+        pipeline, "plan_tokens", lambda *a, **kw: (seen.append(kw["retry_variants"]), _plan())[1]
+    )
+    r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
+    assert seen == [None] and r.plan_rounds == 1
+    assert all(not v.guard(GuardKind.DIVERSITY).passed for v in r.variants)
+
+
 def test_budget_skips_plan_round_when_short(stages, monkeypatch):
     monkeypatch.setattr(
         pipeline,

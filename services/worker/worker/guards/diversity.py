@@ -92,7 +92,10 @@ def check_diversity(
 
     accent_colors: 안별 강조색 (#rrggbb). 기본 규칙의 CIEDE2000 검사에 쓴다. 없으면 그 검사는 건너뛴다
     fixed_axes: 사용자가 정해서 바꿀 수 없는 축 (예: 참고 글꼴을 고르면 font_class). 다시 뽑을 축에서 뺀다
-    stack_counts: 안별 참고 속성 쌓기 수 (세 속성을 모두 고른 경우). 색 고정 시 축 하나로 센다
+    stack_counts: 안별 참고 속성 쌓기 수 (세 속성을 모두 고른 경우). 색 고정 시 축 하나로 센다.
+        세 속성을 모두 고르면 남는 축이 이것 하나라 쌓기 수가 다르면 늘 통과한다. 참고 속성을 쌓아서 3안을 벌리는 것이
+        PRD 10.2절의 설계이고, 참고 값이 원본과 같은 축은 벌릴 방법이 없어서 이대로 두기로 했다 (#117).
+        대신 스타일 벡터가 똑같은 쌍은 details.identical_pairs로 남긴다
     """
     cfg = load_yaml("guards.yaml")["diversity"]
     if len(vectors) < 2:
@@ -133,6 +136,10 @@ def _color_fixed_rule(vectors, cfg, fixed_axes, stack_counts) -> GuardResult:
         for vals, n in zip(values, stack_counts, strict=True):
             vals[STACK_AXIS] = n
     details: dict = {"rule": "color_fixed", "free_axes": free, "pairs": []}
+    # 쌓기 수만 달라서 통과한 쌍 중 스타일 벡터가 똑같은 것. 통과 여부는 바꾸지 않고 지표(#48)에서 따로 센다 (#117)
+    details["identical_pairs"] = [
+        [i, j] for i, j in combinations(range(len(vectors)), 2) if vectors[i] == vectors[j]
+    ]
     if not free:
         return GuardResult(
             kind=GuardKind.DIVERSITY,

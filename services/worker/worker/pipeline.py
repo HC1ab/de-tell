@@ -390,7 +390,8 @@ def restyle(
         )
         retry_next: set[int] = set()
         failed_axes = list(diversity.retry_axes)
-        if not diversity.passed:
+        if not diversity.passed and diversity.retry_axes:
+            # 다시 뽑을 축이 없으면(전부 사용자가 정한 축) 다시 뽑아도 달라질 게 없다. 실패는 기록에 남기고 회차를 아낀다 (#117)
             target = diversity.details.get("retry_variant")
             retry_next |= {target} if isinstance(target, int) else set(range(len(results)))
         for i, r in enumerate(results):
