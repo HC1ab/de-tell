@@ -60,6 +60,8 @@ dna:
   card_width_max_ratio: 0.9   # 화면 폭의 이 비율 이상인 블록은 카드가 아니라 섹션 띠
   shadow_share_min: 0.3       # 카드형 요소 중 그림자가 있는 비율이 이보다 낮으면 '그림자 없음'
   font_candidates: 3          # 무료 대체 글꼴 후보 수
+  font_width_min_samples: 3   # 한글 폭을 잴 한 줄 인라인 글자 상자 수. 모자라면 폭 순서 없이 풀 순서
+  font_width_hangul_ratio: 0.8  # 표본 글자 중 한글 비율 (영문·숫자가 섞이면 폭이 달라짐)
 
 screenshot:
   # 스크린샷 대표색 (#30). 장마다 이 픽셀 수로 줄여 합친다

@@ -15,6 +15,9 @@ preservation:   # #28, FR-16 (7절)
   # 문서 높이의 이 비율 이상인 큰 블록(main 등)은 한 단계 더 쪼갠다
   wrapper_ratio: 0.5
   expand_ratio: 0.5
+  # 화면 넓이의 이 비율보다 작은 블록과 화면 밖 블록은 섹션으로 세지 않는다
+  # (Gamma의 화면 밖 글자 측정용 요소, Lovable 배지처럼 떠 있는 작은 요소가 감싸개 건너뛰기를 막지 않게)
+  section_min_area_ratio: 0.02
   # 비교할 원소 속성 (텍스트는 항상 비교)
   compare_attrs: [src, href, alt, srcset, poster]
 

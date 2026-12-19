@@ -36,6 +36,22 @@ def test_sections_skip_wrappers_and_split_main(trees):
     assert [s.attrs.get("id") or s.tag for s in secs] == ["top", "hero", "menu", "visit", "footer"]
 
 
+def test_sections_ignore_offscreen_helpers_and_small_badges(tree_from_html):
+    """Gamma의 화면 밖 글자 측정용 요소, 떠 있는 작은 배지가 감싸개 건너뛰기를 막지 않는다."""
+    html = """<style>body{margin:0} section{height:600px} pre{margin:0}</style>
+    <pre id="m1" style="position:absolute;top:-500px;width:10px;height:10px"></pre>
+    <pre id="m2" style="position:absolute;top:-500px;width:10px;height:10px"></pre>
+    <div id="__next"><div id="app">
+      <header id="top" style="height:80px">가게</header>
+      <section id="a">첫 섹션</section><section id="b">둘째 섹션</section>
+      <footer id="f" style="height:120px">끝</footer>
+    </div></div>
+    <aside id="badge" style="position:fixed;right:8px;bottom:8px;width:140px;height:24px">배지</aside>"""
+    for mobile in (False, True):
+        secs = find_sections(tree_from_html(html, mobile=mobile))
+        assert [s.attrs.get("id") for s in secs] == ["top", "a", "b", "f"]
+
+
 def test_color_and_font_weight_patch_passes(trees):
     patch = "#hero a{background:#1f6f5c!important} h1,h2,h3{color:#2b2118} body{background:#fbf7f0}"
     r = check_preservation(trees(), trees(patch))

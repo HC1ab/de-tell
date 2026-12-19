@@ -116,6 +116,7 @@ class VariantResult:
     vector: StyleVector | None = None
     fix_rounds: int = 0
     diagnosis_after: Diagnosis | None = None
+    dropped_fonts: list[str] = field(default_factory=list)  # 보존 검증을 통과시키려고 뺀 글꼴 토큰 (#118)
     reference: ReferenceMetrics | None = None
     plan_round: int = 1  # 이 안을 마지막으로 뽑은 회차
 
@@ -255,7 +256,59 @@ def _merge_plan(
     return plan.model_copy(update={"variants": variants})
 
 
+_FONT_ROLES = (TokenRole.FONT_HEADING, TokenRole.FONT_BODY)
+
+
 def _build_variant(
+    renderer,
+    snapshot: Snapshot,
+    baseline: dict[str, StyleTree],
+    desktop: StyleTree,
+    original: TokenSet,
+    diagnosis: Diagnosis,
+    selection: Selection,
+    variant: Variant,
+    clock: _Clock,
+    reserve_s: float = 0.0,
+) -> VariantResult:
+    """한 안을 만든다. 글꼴을 바꾼 안이 보존 검증에서 떨어지면 글꼴만 빼고 한 번 더 만든다 (#118).
+
+    글꼴을 바꾸면 줄바꿈이 달라져 섹션 위치가 움직인다. 실제 웹 글꼴로 제목 글꼴만 바꿔 본 16건 중 5건이 떨어졌고,
+    어느 글꼴이 안전한지는 폭만으로 정해지지 않았다. 안을 숨기는 것보다 글꼴을 빼고 보여 주는 편이 낫다.
+    사용자가 참고 글꼴을 골랐으면(고정 토큰) 그 선택을 바꾸지 않는다."""
+    res = _build_once(
+        renderer, snapshot, baseline, desktop, original, diagnosis, selection, variant, clock, reserve_s
+    )
+    fonts = [r for r in _FONT_ROLES if r in variant.tokens]
+    preserve = res.guard(GuardKind.PRESERVATION)
+    if (
+        not fonts
+        or preserve is None
+        or preserve.passed
+        or RefAttr.FONT in selection.reference_attrs
+        or clock.over
+        or not clock.can_afford(clock.estimate("variant"), "font_fallback")
+    ):
+        return res
+    plain = variant.model_copy(
+        update={
+            "tokens": {k: v for k, v in variant.tokens.items() if k not in fonts},
+            "causes": {k: v for k, v in variant.causes.items() if k not in fonts},
+        }
+    )
+    if not plain.tokens:
+        return res
+    retry = _build_once(
+        renderer, snapshot, baseline, desktop, original, diagnosis, selection, plain, clock, reserve_s
+    )
+    again = retry.guard(GuardKind.PRESERVATION)
+    if again is None or not again.passed:
+        return res
+    retry.dropped_fonts = [r.value for r in fonts]
+    return retry
+
+
+def _build_once(
     renderer,
     snapshot: Snapshot,
     baseline: dict[str, StyleTree],

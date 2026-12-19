@@ -622,3 +622,70 @@ def test_redrawn_variant_gets_its_own_diagnosis_after(stages, monkeypatch):
     )
     r = pipeline.restyle(SNAP, Selection(), renderer=FakeRenderer())
     assert [v.diagnosis_after.total_score for v in r.variants] == [1, 2, 4]
+
+
+def _font_plan() -> TokenPlan:
+    plan = _plan()
+    bold = plan.variants[2].model_copy(
+        update={
+            "tokens": {**plan.variants[2].tokens, TokenRole.FONT_HEADING: "Gowun Dodum, sans-serif"},
+            "causes": {
+                **plan.variants[2].causes,
+                TokenRole.FONT_HEADING: [Cause(type=CauseType.SIGNAL, id="S05")],
+            },
+        }
+    )
+    return plan.model_copy(update={"variants": [*plan.variants[:2], bold]})
+
+
+def _font_sensitive(stages, monkeypatch):
+    """글꼴이 들어간 패치는 보존 검증에서 떨어지는 가짜 단계."""
+    monkeypatch.setattr(pipeline, "plan_tokens", lambda *a, **kw: _font_plan())
+    monkeypatch.setattr(
+        pipeline,
+        "build_patch",
+        lambda tree, original, variant, locks: CssPatch(
+            css=":root{--font:x}" if TokenRole.FONT_HEADING in variant.tokens else ":root{--p:x}"
+        ),
+    )
+    monkeypatch.setattr(
+        pipeline,
+        "check_preservation",
+        lambda base, patched: GuardResult(kind=GuardKind.PRESERVATION, passed=not stages["font_patch"]),
+    )
+
+
+def test_font_variant_failing_preservation_is_rebuilt_without_font(stages, monkeypatch):
+    """글꼴을 바꾼 안이 보존 검증에서 떨어지면 글꼴을 빼고 다시 만들어 보여 준다 (#118)."""
+    renderer = FakeRenderer()
+    state = {"font_patch": False}
+    _font_sensitive(state, monkeypatch)
+    orig_render = renderer.render
+
+    def render(snapshot, patch=None):
+        state["font_patch"] = bool(patch and "--font" in patch.css)
+        return orig_render(snapshot, patch)
+
+    renderer.render = render
+    r = pipeline.restyle(SNAP, Selection(), renderer=renderer)
+    bold = r.variants[2]
+    assert bold.visible and bold.dropped_fonts == ["font.heading"]
+    assert TokenRole.FONT_HEADING not in bold.variant.tokens
+    assert all(v.dropped_fonts == [] for v in r.variants[:2])
+
+
+def test_user_chosen_reference_font_is_never_dropped(stages, monkeypatch):
+    renderer = FakeRenderer()
+    state = {"font_patch": False}
+    _font_sensitive(state, monkeypatch)
+    orig_render = renderer.render
+
+    def render(snapshot, patch=None):
+        state["font_patch"] = bool(patch and "--font" in patch.css)
+        return orig_render(snapshot, patch)
+
+    renderer.render = render
+    r = pipeline.restyle(
+        SNAP, Selection(reference_attrs=[RefAttr.FONT], reference_strength=60), renderer=renderer
+    )
+    assert not r.variants[2].visible and r.variants[2].dropped_fonts == []

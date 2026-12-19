@@ -37,26 +37,49 @@ def _visible_children(tree: StyleTree, node: StyleNode) -> list[StyleNode]:
     return [c for c in tree.children(node.id) if c.visible and _area(c.bbox) > 0]
 
 
-def find_sections(tree: StyleTree, wrapper_ratio: float = 0.5, expand_ratio: float = 0.5) -> list[StyleNode]:
-    """페이지를 이루는 큰 블록(섹션) 목록, 위에서 아래 순서."""
-    body = next((n for n in tree.nodes if n.tag == "body"), None)
-    if body is None:
-        return []
-    node = body
+def _block_children(tree: StyleTree, node: StyleNode, min_area: float) -> list[StyleNode]:
+    """섹션 후보가 될 자식. 화면 밖(측정용 요소 등)이거나 아주 작은 것(떠 있는 배지 등)은 뺀다."""
+    width = tree.page.doc_width or tree.page.viewport.width
+    return [
+        c
+        for c in _visible_children(tree, node)
+        if _area(c.bbox) >= min_area
+        and c.bbox.y + c.bbox.h > 0
+        and c.bbox.x + c.bbox.w > 0
+        and c.bbox.x < width
+    ]
+
+
+def _unwrap(tree: StyleTree, node: StyleNode, wrapper_ratio: float, min_area: float):
+    """자식이 하나뿐인 감싸개(부모 높이의 wrapper_ratio 이상)를 건너뛰고 (마지막 노드, 그 자식들)."""
     while True:
-        kids = _visible_children(tree, node)
+        kids = _block_children(tree, node, min_area)
         if len(kids) == 1 and kids[0].bbox.h >= wrapper_ratio * max(node.bbox.h, 1):
             node = kids[0]
             continue
-        break
+        return node, kids
+
+
+def find_sections(
+    tree: StyleTree, wrapper_ratio: float = 0.5, expand_ratio: float = 0.5, min_area_ratio: float = 0.02
+) -> list[StyleNode]:
+    """페이지를 이루는 큰 블록(섹션) 목록, 위에서 아래 순서.
+
+    min_area_ratio: 화면(뷰포트) 넓이의 이 비율보다 작은 블록은 섹션으로 세지 않는다.
+    """
+    body = next((n for n in tree.nodes if n.tag == "body"), None)
+    if body is None:
+        return []
+    min_area = min_area_ratio * tree.page.viewport.width * tree.page.viewport.height
+    node, kids = _unwrap(tree, body, wrapper_ratio, min_area)
     if not kids:
         return [node]
     doc_h = max(tree.page.doc_height, 1)
     out: list[StyleNode] = []
     for k in kids:
-        sub = _visible_children(tree, k)
-        if k.bbox.h >= expand_ratio * doc_h and len(sub) >= 2:
-            out.extend(sub)  # main처럼 페이지 대부분을 감싼 블록은 한 단계 쪼갠다
+        sub = _unwrap(tree, k, wrapper_ratio, min_area)[1] if k.bbox.h >= expand_ratio * doc_h else []
+        if len(sub) >= 2:
+            out.extend(sub)  # main처럼 페이지 대부분을 감싼 블록은 (감싸개를 건너뛰고) 한 단계 쪼갠다
         else:
             out.append(k)
     return sorted(out, key=lambda n: (n.bbox.y, n.bbox.x))
@@ -123,7 +146,7 @@ def _check_viewport(name: str, orig: StyleTree, patched: StyleTree, cfg: dict) -
         detail["hidden_text"] = hidden[:20]
 
     # 3. 섹션 순서와 섹션별 IoU
-    sections = find_sections(orig, cfg["wrapper_ratio"], cfg["expand_ratio"])
+    sections = find_sections(orig, cfg["wrapper_ratio"], cfg["expand_ratio"], cfg["section_min_area_ratio"])
     order_o = [s.id for s in sections]
     order_p = [s.id for s in sorted((patched.nodes[i] for i in order_o), key=lambda n: (n.bbox.y, n.bbox.x))]
     if order_o != order_p:

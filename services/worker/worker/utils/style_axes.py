@@ -144,6 +144,26 @@ def free_font_candidates(
     return [f["family"] for f in pool][:limit]
 
 
+_WEIGHT_SUFFIX = re.compile(
+    r"(?:thin|extralight|ultralight|light|regular|normal|book|medium|semibold|demibold|extrabold|ultrabold"
+    r"|bold|black|heavy|italic|variable|placeholder)$"
+)
+
+
+def font_key(name: str) -> str:
+    """글꼴 이름 비교용 키. 'IBM Plex Sans KR Regular'·'Pretendardvariable' → 'ibmplexsanskr'·'pretendard'."""
+    key = re.sub(r"[^0-9a-z가-힣]", "", name.lower())
+    while (m := _WEIGHT_SUFFIX.search(key)) and m.start() > 0:
+        key = key[: m.start()]
+    return key
+
+
+def pool_family(font_family: str) -> str | None:
+    """font-family 목록에 무료 글꼴 풀(fonts.yaml pool)의 글꼴이 있으면 그 이름. 굵기 접미사가 붙은 이름도 찾는다."""
+    pool = {font_key(f["family"]): f["family"] for f in load_yaml("fonts.yaml").get("pool") or []}
+    return next((pool[k] for fam in font_families(font_family) if (k := font_key(fam)) in pool), None)
+
+
 # ───────────── 모양 ─────────────
 
 
