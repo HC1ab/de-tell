@@ -32,7 +32,9 @@ const toApiError = (e: unknown) => (e instanceof ApiError ? e : new ApiError("UN
 // 3안 비교 (#45, PRD 5절 6단계): 전후 비교, 신호 점수 전후, 변경 내역, 가드 결과
 export default function ComparePage() {
   const { id } = useParams<{ id: string }>();
-  const query = useSearchParams().get("selection");
+  const params = useSearchParams();
+  const query = params.get("selection");
+  const short = params.has("short");
   // "none": 주소에도 localStorage에도 만든 3안이 없음
   const [data, setData] = useState<{ restyles: Restyle[]; diagnosis: Diagnosis | null; project: Project } | "none" | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -154,6 +156,12 @@ export default function ComparePage() {
           </p>
           {back}
         </div>
+      )}
+      {short && (
+        <p className="mt-4 max-w-3xl text-sm">
+          <span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-coral align-middle" />
+          제한 시간이 모자라 일부 보정 단계를 줄였습니다. 남은 신호가 많으면 방향 고르기에서 다시 만들어 주세요.
+        </p>
       )}
       <p className="mt-4 max-w-3xl text-sm text-ink/70">점수는 AI 도구의 기본값에 얼마나 가까운지를 잰 것이며 디자인 품질 점수가 아닙니다.</p>
 

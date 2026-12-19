@@ -8,11 +8,14 @@ import {
   buildSelection,
   MOODS,
   presetHueConflicts,
+  isS01Color,
   selectionKey,
+  STRENGTHS,
   type ColorChoice,
   type FullTree,
   type PresetId,
   type PresetsOut,
+  type Strength,
 } from "@/lib/direction.ts";
 import { clampStrength } from "@/lib/reference.ts";
 import { useJob } from "@/lib/use-job.ts";
@@ -37,6 +40,7 @@ export default function DirectionPage() {
   const [color, setColor] = useState<ColorChoice>(null);
   const [preset, setPreset] = useState<PresetId | null>(null);
   const [reference, setReference] = useState<ReferenceChoice>(NO_REFERENCE);
+  const [strength, setStrength] = useState<Strength>("medium");
   const [notice, setNotice] = useState("");
   const { job, error, running, run, wait } = useJob();
 
@@ -47,9 +51,10 @@ export default function DirectionPage() {
       setScreenshot(snap.files.screenshot);
       const t = (await api.getStyles(snap.files.styles)) as FullTree;
       setTree(t);
-      // 기본값 '기존 브랜드색 유지' (#32): 1순위 후보를 잠가 둔다
+      // 기본값 '기존 브랜드색 유지' (#32): 1순위 후보를 잠가 둔다.
+      // 보라·인디고(S01)면 잠그지 않는다. 잠그면 S01이 고쳐지지 않고 면적만 줄어든다 (#145, PRD 10.1절)
       const top = brandCandidates(t, 1)[0];
-      if (top) setLocks((l) => ({ ...l, colors: [top.hex] }));
+      if (top && !isS01Color(top.hex)) setLocks((l) => ({ ...l, colors: [top.hex] }));
     }, (e) => setLoadError(toApiError(e)));
     api.getPresets(id).then(setPresets, () => setPresets({ presets: [] }));
   }, [id]);
@@ -78,10 +83,11 @@ export default function DirectionPage() {
 
   const generate = () =>
     run(async () => {
-      const started = await api.startRestyle(id, buildSelection({ lockColors: locks.colors, lockSelectors: locks.selectors, color, preset, reference }));
-      await wait(started.job.url);
+      const started = await api.startRestyle(id, buildSelection({ lockColors: locks.colors, lockSelectors: locks.selectors, color, preset, reference, strength }));
+      const done = await wait(started.job.url);
       localStorage.setItem(selectionKey(id), started.selection_id);
-      router.push(`/projects/${id}/compare?selection=${started.selection_id}`);
+      // 시간이 모자라 보정을 줄였으면 3안 비교에서 알린다 (작업 결과 timed_out)
+      router.push(`/projects/${id}/compare?selection=${started.selection_id}${done.result?.timed_out ? "&short=1" : ""}`);
     });
 
   const refPending = reference.dnaId === null && reference.attrs.length > 0;
@@ -123,6 +129,21 @@ export default function DirectionPage() {
 
       <div className="mt-[8vh]">
       <StageSection id="go-title" n="05" title="3안 만들기" lead="고른 내용을 확인하고 3안을 만듭니다.">
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">수정 강도</legend>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {STRENGTHS.map((s) => (
+              <label
+                key={s.id}
+                className="cursor-pointer rounded-2xl border border-line bg-surface/60 p-3.5 text-sm has-checked:border-ink has-checked:ring-1 has-checked:ring-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+              >
+                <input type="radio" name="strength" className="sr-only" checked={strength === s.id} onChange={() => setStrength(s.id)} />
+                <span className="block font-medium">{s.label}</span>
+                <span className="block text-xs text-ink/70">{s.help}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
           <dt className="text-ink/70">잠금</dt>
           <dd>
@@ -134,6 +155,8 @@ export default function DirectionPage() {
           <dd>{preset ? effective?.name : effective ? `추천 1순위 ${effective.name}` : "추천 1순위"}</dd>
           <dt className="text-ink/70">참고 디자인</dt>
           <dd>{reference.dnaId && reference.attrs.length ? `${reference.attrs.length}개 속성, 강도 ${reference.strength}%` : "쓰지 않음"}</dd>
+          <dt className="text-ink/70">수정 강도</dt>
+          <dd>{STRENGTHS.find((s) => s.id === strength)?.label}</dd>
         </dl>
         <p aria-live="polite" className="text-sm text-ink empty:hidden">
           {notice}
@@ -149,7 +172,15 @@ export default function DirectionPage() {
           <span className="text-xs text-ink/70">최대 4분까지 걸릴 수 있습니다.</span>
         </div>
         {running && <JobProgress job={job} />}
-        {error && <ErrorBox error={error} />}
+        {error && (
+          <ErrorBox error={error}>
+            {error.code !== "NOT_READY" && (
+              <Button variant="secondary" onClick={generate}>
+                다시 시도
+              </Button>
+            )}
+          </ErrorBox>
+        )}
       </StageSection>
       </div>
     </>

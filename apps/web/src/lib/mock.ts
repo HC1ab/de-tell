@@ -118,6 +118,13 @@ function diagnosis(): Diagnosis {
     pattern_count: hits.length,
     pattern_level: hits.length >= 4 ? "high" : hits.length >= 2 ? "medium" : "low",
     signals: SIGNALS,
+    verdict: {
+      looks_ai: true,
+      nearest: "lovable",
+      distances: { gamma: 0.61, replit: 0.48, lovable: 0.31, designer: 0.72 },
+      evidence: hits.slice(0, 3).map((s) => s.id),
+      evidence_names: hits.slice(0, 3).map((s) => s.name),
+    },
   };
 }
 

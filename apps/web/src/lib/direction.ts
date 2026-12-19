@@ -7,6 +7,7 @@ type S = components["schemas"];
 export type Selection = S["Selection"];
 export type Mood = S["Mood"];
 export type PresetId = S["Preset"];
+export type Strength = S["Strength"];
 export type PresetOut = S["PresetOut"];
 export type PresetsOut = S["PresetsOut"];
 export type RestyleStarted = S["RestyleStarted"];
@@ -201,6 +202,13 @@ export function presetHueConflicts(preset: PresetOut, fixed: string[]): string[]
   });
 }
 
+/** 수정 강도 (#54, FR-11, PRD 7절). 범위 설명은 config/rules.yaml strength와 같게 */
+export const STRENGTHS: { id: Strength; label: string; help: string }[] = [
+  { id: "light", label: "약", help: "색과 글꼴만 바꿉니다" },
+  { id: "medium", label: "중", help: "모서리·그림자·테두리·아이콘, 정렬과 모션까지" },
+  { id: "strong", label: "강", help: "중에 더해 여백과 카드 안 글 정렬까지" },
+];
+
 /* ---------- 선택값 묶기 ---------- */
 
 export function buildSelection({
@@ -209,12 +217,14 @@ export function buildSelection({
   color,
   preset,
   reference,
+  strength = "medium",
 }: {
   lockColors: string[];
   lockSelectors: string[];
   color: ColorChoice;
   preset: PresetId | null;
   reference: ReferenceChoice;
+  strength?: Strength;
 }): Selection {
   const useRef = !!reference.dnaId && reference.attrs.length > 0;
   return {
@@ -225,7 +235,7 @@ export function buildSelection({
     reference_dna_id: useRef ? reference.dnaId : null,
     reference_attrs: useRef ? reference.attrs : [],
     reference_strength: useRef ? reference.strength : null,
-    strength: "medium", // 수정 강도는 MVP에서 '중' 고정 (selection.py Strength)
+    strength,
   };
 }
 

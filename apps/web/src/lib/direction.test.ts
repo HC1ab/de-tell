@@ -91,3 +91,9 @@ test("선택값: 확정 안 한 참고 디자인·속성 없는 참고 디자인
   assert.equal(r.mood, null);
   assert.deepEqual([r.reference_dna_id, r.reference_attrs, r.reference_strength], ["d", ["font"], 90]);
 });
+
+test("수정 강도: 기본은 medium, 고르면 그대로 보낸다 (#54)", () => {
+  const base = { lockColors: [], lockSelectors: [], color: null, preset: null, reference: { dnaId: null, attrs: [], strength: 60 as const } };
+  assert.equal(buildSelection(base).strength, "medium");
+  assert.equal(buildSelection({ ...base, strength: "strong" }).strength, "strong");
+});

@@ -8,7 +8,14 @@ const repo = new URL("../../../../", import.meta.url);
 test("글꼴 라이선스 표가 config/fonts.yaml pool과 같다", () => {
   const yaml = readFileSync(new URL("config/fonts.yaml", repo), "utf8");
   const pool = yaml.slice(yaml.indexOf("\npool:"), yaml.indexOf("\nknown:"));
-  const entries = [...pool.matchAll(/- family: (.+)\n\s+class: .+\n\s+license: (.+)\n\s+source: (.+)/g)].map(([, f, l, s]) => [f.trim(), l.trim(), s.trim()]);
+  // 항목마다 필드를 이름으로 찾는다 (weights·width 같은 줄이 늘어도 깨지지 않게)
+  const entries = pool
+    .split(/\n\s+- family: /)
+    .slice(1)
+    .map((b) => {
+      const get = (k: string) => b.match(new RegExp(`\\n\\s+${k}: (.+)`))?.[1].trim();
+      return [b.split("\n")[0].trim(), get("license"), get("source")];
+    });
   assert.ok(entries.length > 0);
   assert.deepEqual(
     entries,

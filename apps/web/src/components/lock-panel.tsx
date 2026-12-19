@@ -37,6 +37,7 @@ export function LockPanel({
   const bySelector = useMemo(() => new Map(tree?.nodes.map((n) => [n.selector, n])), [tree]);
   const lockedNodes = value.selectors.flatMap((s) => bySelector.get(s) ?? []);
   const s01 = value.colors.filter(isS01Color);
+  const topS01 = candidates[0] && isS01Color(candidates[0].hex) && !value.colors.includes(candidates[0].hex);
 
   const toggleColor = (hex: string, on: boolean) =>
     onChange({ ...value, colors: on ? [...value.colors, hex] : value.colors.filter((c) => c !== hex) });
@@ -53,7 +54,7 @@ export function LockPanel({
         <div>
           <h3 className="font-medium">브랜드색</h3>
           <p className="mt-0.5 text-xs text-ink/70">
-            원본에서 가장 넓게 쓰인 색입니다. 기본값은 &lsquo;기존 브랜드색 유지&rsquo;이며, 체크를 풀면 3안이 새 주색을 씁니다.
+            원본에서 가장 넓게 쓰인 색입니다. 기본값은 &lsquo;기존 브랜드색 유지&rsquo;이며, 잠그지 않은 색은 3안이 새 색으로 바꿉니다.
           </p>
         </div>
         {!tree ? (
@@ -92,6 +93,13 @@ export function LockPanel({
           </fieldset>
         )}
         <p aria-live="polite" className="text-sm empty:hidden">
+          {topS01 && (
+            <>
+              <span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-coral align-middle" />
+              주 브랜드색 후보 {candidates[0].hex.toUpperCase()}은 AI 티 신호(S01 보라·인디고 주색)라 기본으로 잠그지 않았습니다.
+              브랜드색이 맞다면 눌러서 잠가 주세요.{" "}
+            </>
+          )}
           {s01.length > 0 && (
             <>
               <span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-coral align-middle" />

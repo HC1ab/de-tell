@@ -14,6 +14,9 @@ const VIEWPORTS: { id: Viewport; label: string }[] = [
   { id: "mobile", label: "모바일" },
 ];
 
+/** 판정 기준점 이름 (config/builder_profiles.yaml) */
+const BUILDER: Record<string, string> = { gamma: "Gamma", replit: "Replit", lovable: "Lovable" };
+
 const toApiError = (e: unknown) => (e instanceof ApiError ? e : new ApiError("UNKNOWN", String(e)));
 
 // 진단 리포트 (#20, FR-04·FR-05, PRD 6.1·6.4절)
@@ -67,6 +70,7 @@ export default function DiagnosisPage() {
         <Stat label="패턴 개수" value={`${d.pattern_count}개`} unit={`${LEVEL[d.pattern_level]}`} />
         <Stat label="없앨 수 있는 점수" value={fmt(d.removable_score)} unit="스타일 수정으로" />
       </section>
+      {d.verdict && <VerdictLine v={d.verdict} />}
       <p className="mt-[3vh] max-w-3xl text-sm text-ink/55">
         점수는 AI 도구의 기본값에 얼마나 가까운지를 잰 것이며 디자인 품질 점수가 아닙니다. 신호는 고르지 않은 기본값의 흔적일 뿐
         AI가 만들었다는 증명이 아닙니다.
@@ -160,6 +164,28 @@ export default function DiagnosisPage() {
         </section>
       </div>
     </>
+  );
+}
+
+// 'AI 같다' 판정 (#110). 신호 점수와 따로 보여 준다
+function VerdictLine({ v }: { v: NonNullable<Diagnosis["verdict"]> }) {
+  const names = v.evidence_names?.length ? v.evidence_names : (v.evidence ?? []);
+  const builder = v.detected_builder ? (BUILDER[v.detected_builder] ?? v.detected_builder) : null;
+  return (
+    <section aria-label="AI 같다 판정" className="mt-[5vh] border-t border-line pt-[3vh] text-sm">
+      <p className="text-lg font-medium">
+        {v.looks_ai && <span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-coral align-middle" />}
+        {v.looks_ai ? "AI 도구로 만든 화면처럼 보입니다" : "디자이너가 만든 화면에 더 가깝습니다"}
+      </p>
+      <p className="mt-1 max-w-3xl text-ink/70">
+        {builder
+          ? `주소나 배지에서 ${builder}로 만든 것을 확인했습니다.`
+          : v.looks_ai
+            ? `${BUILDER[v.nearest] ?? v.nearest}로 만든 사이트들과 가장 비슷합니다.`
+            : "AI 도구 사이트들보다 디자이너 사이트들과 더 비슷합니다."}
+        {v.looks_ai && names.length > 0 && ` 닮은 점: ${names.join(", ")}.`}
+      </p>
+    </section>
   );
 }
 
