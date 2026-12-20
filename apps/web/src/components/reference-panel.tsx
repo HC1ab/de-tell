@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api, ApiError } from "@/lib/api.ts";
+import { ANCHOR_STYLES, ANCHORS } from "@/lib/anchors.ts";
 import { normalizeUrl } from "@/lib/input.ts";
 import {
   allowedStrengths,
@@ -139,6 +140,30 @@ export function ReferencePanel({
         </div>
 
         {mode === "url" ? (
+          <div className="space-y-4">
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">기준점 레퍼런스에서 고르기</legend>
+            <p className="text-xs text-ink/70">미리 모아 둔 디자이너 사이트입니다. 누르면 바로 스타일을 추출합니다.</p>
+            <div className="space-y-1.5">
+              {Object.entries(ANCHOR_STYLES).map(([style, label]) => (
+                <div key={style} className="flex flex-wrap items-center gap-1.5">
+                  <span className="w-24 shrink-0 text-xs text-ink/70">{label}</span>
+                  {ANCHORS.filter((a) => a.style === style).map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      disabled={running}
+                      title={a.hero}
+                      onClick={() => extract(() => api.startReferenceUrl(projectId, a.url))}
+                      className="rounded-full border border-line bg-surface/60 px-3 py-1 text-sm hover:border-ink disabled:opacity-50"
+                    >
+                      {a.name}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </fieldset>
           <form onSubmit={submitUrl} noValidate className="space-y-2">
             <label htmlFor="ref-url" className="block text-sm font-medium">
               참고 사이트 주소
@@ -167,6 +192,7 @@ export function ReferencePanel({
               {urlError}
             </p>
           </form>
+          </div>
         ) : (
           <FileDrop
             title="스크린샷을 끌어다 놓거나 눌러서 고르세요"
