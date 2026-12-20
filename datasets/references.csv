@@ -1,0 +1,13 @@
+ref_id,style,url,name,industry,layout_hero,why,checked,status
+rf01,editorial,https://munhak.com/,문학동네,출판,"상단 로고+메뉴, 풀폭 캐러셀 배너 아래 책 표지 가로 나열","책 표지가 주인공인 여백 큰 지면. 글꼴 대비가 분명함",첫 화면만,ready
+rf02,editorial,https://www.agbook.co.kr/,안그라픽스,출판·디자인,"작은 로고+메뉴 한 줄, 가운데 책 표지 하나만 크게","장식 없이 콘텐츠 하나로 끝나는 지면",첫 화면만,ready
+rf03,local_shop,https://www.beanbrothers.co.kr/,빈브라더스,카페·커피,"화면을 좌우 반으로 나눈 두 개의 큰 면(구독/상품), 가운데 로고 상자","색 면으로 나눈 단순한 첫 화면, 따뜻한 사진",첫 화면만,ready
+rf04,local_shop,https://www.sungsimdang.co.kr/,성심당,베이커리,"검은 상단 바 + 메뉴, 큰 카드 2장이 나란한 캐러셀","동네 가게의 친근한 그림·손글씨 느낌 공지 카드",첫 화면만,ready
+rf05,tech_minimal,https://channel.io/kr,채널톡,SaaS,"좌측 제목+버튼, 우측 인물 사진이 풀폭 배경","절제된 산세리프, 좌 텍스트 우 이미지 정석 구도",첫 화면만,ready
+rf06,tech_minimal,https://sendbird.com/ko,센드버드,SaaS·API,"가운데 제목, 아래 큰 카드 2장 나란히","여백 큰 중앙 정렬 제목과 면 카드",첫 화면만,ready
+rf07,retro_poster,https://www.seouljazz.co.kr/,서울재즈페스티벌,공연·페스티벌,"가운데 정렬 짧은 메뉴 아래 풀폭 포스터 한 장","포스터 한 장이 첫 화면 전체, 평평한 원색 면",첫 화면만,ready
+rf08,retro_poster,https://www.pentaport.co.kr/,인천펜타포트,공연·페스티벌,"검은 상단 바+메뉴 아래 라인업 포스터와 큰 제목 텍스트","강한 제목 글꼴과 포스터 이미지",첫 화면만,ready
+rf09,brutalism,https://workroompress.kr/,워크룸프레스,출판·디자인,"얇은 선으로 칸을 나눈 표지 사진 4열, 그 아래 목록 3열","모서리 없는 가는 선 격자, 장식 없는 날것",첫 화면만,ready
+rf10,brutalism,https://sulki-min.com/,슬기와민,디자인 스튜디오,"회색 바탕에 작은 굵은 텍스트만, 로고도 기호","여백과 텍스트만 남긴 극단적 구성 (첫 화면이 거의 비어 있음)",첫 화면만,ready
+rf11,handmade,,,공방,,"찾지 못함: 접속되고 공방 느낌이 확실한 사이트를 아직 못 구함 (아이디어스·텀블벅은 마켓이라 제외)",,todo
+rf12,handmade,,,공방,,"찾지 못함",,todo
