@@ -6,6 +6,7 @@ import { Scroller } from "./screenshot-view";
 /**
  * 전후 비교 슬라이더 (#45). 수정 후 그림을 수정 전 그림 위에 겹친다: 나누는 선 왼쪽은 수정 전, 오른쪽은 수정 후.
  * 키보드로는 아래 range 입력으로 움직인다. 전체 페이지 스크린샷이라 세로로 스크롤한다.
+ * 레이아웃을 새로 짜면 전후 그림 길이가 달라서, 두 그림을 한 칸에 겹쳐 더 긴 쪽 높이를 쓴다.
  */
 export function BeforeAfter({ before, after, alt, phone = false }: { before: string; after: string; alt: string; phone?: boolean }) {
   const [split, setSplit] = useState(50);
@@ -21,10 +22,10 @@ export function BeforeAfter({ before, after, alt, phone = false }: { before: str
   return (
     <div className="space-y-3">
       <Scroller phone={phone}>
-        <div className="relative">
+        <div className="relative grid">
           {/* eslint-disable-next-line @next/next/no-img-element -- API가 주는 결과 파일이라 최적화 대상이 아님 */}
-          <img src={before} alt={`수정 전: ${alt}`} className="block h-auto w-full" onError={() => setFailed(true)} />
-          <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${split}%)` }}>
+          <img src={before} alt={`수정 전: ${alt}`} className="block h-auto w-full self-start [grid-area:1/1]" onError={() => setFailed(true)} />
+          <div className="self-start [grid-area:1/1]" style={{ clipPath: `inset(0 0 0 ${split}%)` }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- 위와 같음 */}
             <img src={after} alt={`수정 후: ${alt}`} className="block h-auto w-full" onError={() => setFailed(true)} />
           </div>
