@@ -23,20 +23,20 @@ const STEPS = [
   {
     name: "방향 고르기",
     title: "지킬 것은 잠그고, 방향을 고릅니다",
-    text: "브랜드색과 요소를 잠그고, 색감·프리셋·참고 디자인 중에서 원하는 방향을 정합니다.",
-    tags: ["색·요소 잠금", "색감 6종", "프리셋 6종", "참고 디자인"],
+    text: "브랜드색과 요소를 잠그고, 프리셋과 기준점 레퍼런스, 참고 디자인 중에서 원하는 방향을 정합니다.",
+    tags: ["색·요소 잠금", "프리셋 6종", "기준점 레퍼런스", "참고 디자인"],
   },
   {
     name: "3안 생성",
-    title: "배치는 그대로, 서로 다른 3안",
-    text: "색·글꼴·모양만 바꾼 세 가지 안을 만듭니다. 결과는 CSS 패치라서 빼면 원본으로 돌아갑니다.",
-    tags: ["보수적·균형·과감", "CSS 패치", "디자인 토큰"],
+    title: "문구는 그대로, 디자인은 새로 3안",
+    text: "원본 문구만 남기고, 잘 만든 사이트를 기준점 삼아 레이아웃부터 다시 짠 세 가지 안을 만듭니다.",
+    tags: ["레이아웃 재설계", "디자인 원칙", "기준점 레퍼런스"],
   },
   {
     name: "검증",
-    title: "구조가 그대로인지 확인합니다",
-    text: "보존 검증, 재진단, 새 클리셰 검사를 통과한 안만 보여 줍니다. 못 넘으면 고쳐서 다시 만듭니다.",
-    tags: ["보존 검증", "재진단", "클리셰 검사", "참고 디자인 가드"],
+    title: "문구와 AI 티를 다시 확인합니다",
+    text: "문구 보존, 재진단, 새 클리셰 검사를 통과한 안만 보여 줍니다. 못 넘으면 고쳐서 다시 만듭니다.",
+    tags: ["문구 보존", "재진단", "클리셰 검사", "참고 디자인 가드"],
   },
   {
     name: "비교·선택",
@@ -47,8 +47,8 @@ const STEPS = [
   {
     name: "내보내기",
     title: "고친 결과를 가져갑니다",
-    text: "수정한 HTML, CSS 패치, 토큰 JSON으로 내려받아 내 사이트에 바로 씁니다.",
-    tags: ["수정 HTML", "CSS 패치", "토큰 JSON"],
+    text: "고른 안을 HTML과 디자인 토큰으로 내려받아 내 사이트에 씁니다. 내보내기는 Pro 요금제에서 쓸 수 있습니다.",
+    tags: ["수정 HTML", "디자인 토큰", "Pro 요금제"],
   },
 ];
 
@@ -74,7 +74,7 @@ export function HowItWorks() {
     <section ref={ref} id="features" aria-labelledby="features-title" className="relative text-[#fafafa]">
       <div className="relative px-[var(--gutter)] pb-[45vh] pt-[16vh]">
         <h2 id="features-title" className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
-          이렇게 고칩니다
+          How it works
         </h2>
         <p className="mt-[2.2vh] max-w-[52ch] text-[clamp(13px,0.73vw,19px)] text-[#fafafa]/55">
           주소 하나로 시작해 고친 결과를 내려받기까지, 일곱 단계입니다.

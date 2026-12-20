@@ -53,7 +53,7 @@ export function Cases() {
       <div className="sticky top-0 flex h-svh flex-col overflow-hidden">
         <header className="w-full px-[var(--gutter)] pt-[9vh]">
           <h2 id="cases-title" className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
-            AI 티를 벗은 사이트들
+            Sites that lost the AI look
           </h2>
           <p className="mt-[2.2vh] text-[clamp(13px,0.73vw,19px)] text-[#fafafa]/55">실제 사이트를 진단하고 다시 디자인한 결과입니다. 카드가 가운데로 오면 고친 모습으로 바뀝니다.</p>
         </header>

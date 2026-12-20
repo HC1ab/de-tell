@@ -1,17 +1,18 @@
 "use client";
 
 import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, ApiError, exportUrl, type Project, type Restyle } from "@/lib/api.ts";
 import { restyleKey, VARIANT_LABEL } from "@/lib/compare.ts";
 import { fmt } from "@/lib/diagnosis.ts";
 import { bundleFiles, PATCH_LINK, usedFonts } from "@/lib/export.ts";
+import { isPro, PRO_PRICE, subscribePlan } from "@/lib/plan.ts";
 import { StageTitle } from "@/components/landing/stage";
 import { Button, ErrorBox, LinkButton, Tag } from "@/components/ui";
 
 const toApiError = (e: unknown) => (e instanceof ApiError ? e : new ApiError("UNKNOWN", String(e)));
 
-// 내보내기 (#46, FR-20, PRD 13절 법적 안전): 패치·토큰·수정 HTML 묶음, 적용 방법, 글꼴 라이선스
+// 내보내기 (#46, FR-20, PRD 13절 법적 안전): 패치·토큰·수정 HTML 묶음, 적용 방법, 글꼴 라이선스. 내려받기는 프로 요금제에서만 열린다
 export default function ExportPage() {
   const { id } = useParams<{ id: string }>();
   const query = useSearchParams().get("restyle");
@@ -19,6 +20,7 @@ export default function ExportPage() {
   const [data, setData] = useState<{ restyle: Restyle; project: Project } | "none" | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [copied, setCopied] = useState(false);
+  const pro = useSyncExternalStore(subscribePlan, isPro, () => false);
 
   useEffect(() => {
     const restyleId = query ?? localStorage.getItem(restyleKey(id));
@@ -91,20 +93,31 @@ export default function ExportPage() {
                 원본은 24시간 뒤 삭제되어 미리보기·수정한 파일은 묶음에 들어 있지 않습니다. 결과 파일도 함께 지워졌다면 다시 수집해 주세요.
               </p>
             )}
-            <div className="flex flex-wrap items-center gap-3">
-              <a
-                href={exportUrl(r.id)}
-                download={`detell-${r.variant}-${r.label}.zip`}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-paper transition-colors hover:bg-ink/85"
-              >
-                zip 내려받기
-              </a>
-              {r.files.patch && (
-                <a href={r.files.patch} target="_blank" rel="noreferrer" className="text-sm text-ink/70 underline hover:text-ink">
-                  패치 CSS만 열어 보기
+            {pro ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <a
+                  href={exportUrl(r.id)}
+                  download={`detell-${r.variant}-${r.label}.zip`}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-paper transition-colors hover:bg-ink/85"
+                >
+                  zip 내려받기
                 </a>
-              )}
-            </div>
+                {r.files.patch && (
+                  <a href={r.files.patch} target="_blank" rel="noreferrer" className="text-sm text-ink/70 underline hover:text-ink">
+                    패치 CSS만 열어 보기
+                  </a>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3 rounded-2xl border border-line bg-surface/60 p-4">
+                <p className="text-sm">
+                  <span className="font-medium">내보내기는 Pro 요금제에서 쓸 수 있습니다.</span> 진단과 3안 비교는 무료입니다.
+                </p>
+                <LinkButton href={`/pricing?next=${encodeURIComponent(`/projects/${id}/export?restyle=${r.id}`)}`}>
+                  Pro 결제하고 내려받기 · {PRO_PRICE}/월
+                </LinkButton>
+              </div>
+            )}
             <p className="text-xs text-ink/70">결과 파일은 원본과 함께 24시간 뒤 삭제됩니다. 지금 내려받아 두세요.</p>
           </section>
 

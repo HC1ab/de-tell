@@ -45,6 +45,12 @@ body {
     opacity: 0;
   }
 }
+/* 첫 화면 제목 강조(AI·Human): 코랄 그라데이션이 천천히 흐른다 */
+@keyframes shine {
+  to {
+    background-position: 200% 50%;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

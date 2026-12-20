@@ -7,7 +7,7 @@ const plex = IBM_Plex_Sans_KR({ weight: ["300", "400", "500", "600"], subsets: [
 
 export const metadata: Metadata = {
   title: "de-tell",
-  description: "AI로 만든 웹사이트의 틀은 그대로 두고, AI 티 나는 스타일만 고칩니다.",
+  description: "AI로 만든 웹사이트의 AI 티를 진단하고, 문구는 그대로 둔 채 디자인을 새로 짭니다.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
