@@ -102,7 +102,9 @@ export default function ComparePage() {
 
   const before = project.snapshots?.find((s) => s.viewport === viewport)?.files.screenshot;
   const regate = current.guards.find((g) => g.kind === "regate" && !g.passed);
+  // 안별 제안(#143)이 있으면 그것을, 없으면 진단의 제안 신호를 보여 준다
   const suggest = (diagnosis?.signals ?? []).filter((s) => s.group === "suggest" && s.strength > 0);
+  const tips = current.suggestions ?? [];
 
   return (
     <>
@@ -316,7 +318,35 @@ export default function ComparePage() {
             </div>
           </section>
 
-          {suggest.length > 0 && (
+          {tips.length > 0 ? (
+            <section aria-labelledby="suggest-title">
+              <h2 id="suggest-title" className="mb-3 text-sm font-medium">
+                직접 고칠 것 {tips.length}곳
+                <span className="mt-0.5 block font-normal text-ink/70">문구는 자동으로 바꾸지 않습니다. 제안만 드립니다</span>
+              </h2>
+              <ul className="space-y-2">
+                {tips.map((t, i) => (
+                  <li key={i} className="rounded-2xl border border-line bg-surface/60 p-3.5 text-sm">
+                    <span className="font-medium">
+                      <span className="mr-1.5 text-ink/70">{t.signal}</span>
+                      {names[t.signal]}
+                    </span>
+                    {t.text && <span className="mt-1 block text-ink/80">&ldquo;{t.text}&rdquo;</span>}
+                    <span className="mt-1 block">{t.message}</span>
+                    {t.alternatives && t.alternatives.length > 0 && (
+                      <ul className="mt-2 list-disc space-y-0.5 pl-5 text-ink/80">
+                        {t.alternatives.map((a) => (
+                          <li key={a}>{a}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <span className="mt-1.5 block break-all font-mono text-[11px] text-ink/60">{t.selector}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            suggest.length > 0 && (
             <section aria-labelledby="suggest-title">
               <h2 id="suggest-title" className="mb-3 text-sm font-medium">
                 직접 고칠 것
@@ -337,6 +367,7 @@ export default function ComparePage() {
                 ))}
               </ul>
             </section>
+            )
           )}
 
           <div className="flex flex-wrap gap-3 border-t border-line pt-6">
