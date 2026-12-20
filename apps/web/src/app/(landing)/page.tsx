@@ -7,7 +7,7 @@ import { Pricing } from "@/components/landing/pricing";
 export default function Landing() {
   return (
     <main id="main">
-      <h1 className="sr-only">de-tell: AI로 만든 티, 스타일만 덜어냅니다</h1>
+      <h1 className="sr-only">de-tell: Made by AI. Feels Human.</h1>
       <MorphStage />
       <HowItWorks />
       <Cases />
@@ -16,9 +16,9 @@ export default function Landing() {
       <section className="relative overflow-hidden px-[var(--gutter)] pb-[3vh] pt-[18vh]">
         <div className="relative">
           <h2 className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
-            내 사이트에 남은 AI 티,
+            Is your site
             <br />
-            지금 확인해 보세요
+            still AI-looking?
           </h2>
           <div className="mt-[6vh] flex flex-wrap items-center gap-8">
             <Link

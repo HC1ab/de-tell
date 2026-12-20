@@ -6,8 +6,8 @@ import { ease, LANDING_FONT, lerp, scanState, seg, SIGNALS, TIMELINE, type Signa
 import { useSectionFrame } from "@/lib/use-section-frame.ts";
 import { Silk } from "./silk";
 
-// 첫 구간: AI가 만든 듯한 사이트(가상의 Synthra)를 진단하고, 확대·물결 뒤 섬광과 함께
-// 같은 배치에 스타일만 바뀐 화면이 드러난다.
+// 첫 구간: de-tell 소개를 AI 템플릿 모양으로 쓴 화면을 진단하고, 확대·물결 뒤 섬광과 함께
+// 같은 문구가 새로 짠 디자인으로 드러난다. 카드 문구가 곧 de-tell의 강점이다.
 
 const C = {
   night: "#0c0a1f",
@@ -18,22 +18,49 @@ const C = {
 
 // 원본과 고친 모습이 같은 문구를 쓴다 (de-tell은 문구를 바꾸지 않는다)
 const NAV = ["기능", "요금제", "고객 사례"];
-const BADGE = "새로운 AI 기능 출시";
-const TITLE = ["AI로 비즈니스를", "혁신하세요"];
-const SUB = "더 빠르게, 더 스마트하게. 몇 분 만에 모든 것을 자동화하세요.";
-const CTA = "무료로 시작하기";
-const DEMO = "데모 보기";
+const BADGE = "AI 티 신호 17가지로 진단";
+// 고치기 전(보라색) 제목은 한국어 그대로 둔다
+const BEFORE_TITLE = ["AI로 만든 사이트,", "사람이 만든 듯이"];
+// 고친 뒤 제목: 줄마다 [앞, 강조, 뒤]. 강조는 세리프 기울임에 흐르는 코랄 그라데이션
+const TITLE: [string, string, string][] = [
+  ["Made by ", "AI", "."],
+  ["Feels ", "Human", "."],
+];
+const titleLine = ([a, em, b]: [string, string, string], emStyle: CSSProperties) => (
+  <>
+    {a}
+    <em className="not-italic" style={emStyle}>
+      {em}
+    </em>
+    {b}
+  </>
+);
+const AFTER_EM: CSSProperties = {
+  fontFamily: "var(--font-batang), serif",
+  fontStyle: "italic",
+  letterSpacing: "-0.02em",
+  paddingRight: "0.08em", // 기울인 끝 글자가 잘리지 않게
+  backgroundImage: "linear-gradient(100deg, #ff6b5b, #ffb36b 30%, #ff6b5b 55%, #e0457b 80%, #ff6b5b)",
+  backgroundSize: "200% 100%",
+  WebkitBackgroundClip: "text",
+  backgroundClip: "text",
+  color: "transparent",
+  animation: "shine 6s linear infinite",
+};
+const SUB = "문구는 한 글자도 그대로 두고, AI 티가 나는 디자인만 새로 짭니다.";
+const CTA = "내 사이트 진단하기";
+const DEMO = "고객 사례 보기";
 
 const CARDS = [
-  { icon: "🚀", title: "빠른 속도", text: "클릭 한 번으로 모든 작업을 몇 초 만에 끝냅니다." },
-  { icon: "🔒", title: "강력한 보안", text: "엔터프라이즈급 보안으로 데이터를 안전하게 지킵니다." },
-  { icon: "⚡", title: "간편한 통합", text: "100개 이상의 도구와 바로 연결됩니다." },
+  { icon: "🔍", title: "근거 있는 진단", text: "17가지 신호로 재고, 근거가 된 요소를 화면에서 짚어 줍니다." },
+  { icon: "✍️", title: "문구는 그대로", text: "글은 한 글자도 바꾸지 않고 디자인만 새로 짭니다." },
+  { icon: "✅", title: "검증한 안만", text: "고친 결과를 다시 진단해 AI 티가 남은 안은 걸러 냅니다." },
 ];
 
 /** 원본은 가운데 정렬 (S09) */
 const center: CSSProperties = { marginInline: "auto", textAlign: "center", width: "fit-content" };
 
-/** 고치기 전: AI 티 나는 가상의 사이트. found에 든 신호는 코랄 상자로 짚는다 */
+/** 고치기 전: AI 템플릿 모양의 소개 화면. found에 든 신호는 코랄 상자로 짚는다 */
 function BeforeSite({ found }: { found: Set<SignalTarget> }) {
   const mark = (target: SignalTarget, children: ReactNode, className = "") => {
     const s = SIGNALS.find((x) => x.target === target)!;
@@ -71,7 +98,7 @@ function BeforeSite({ found }: { found: Set<SignalTarget> }) {
             >
               ✦
             </span>
-            Synthra
+            de-tell
           </span>
           <span className="hidden gap-8 opacity-80 sm:flex">
             {NAV.map((n) => (
@@ -105,7 +132,7 @@ function BeforeSite({ found }: { found: Set<SignalTarget> }) {
                 color: "transparent",
               }}
             >
-              {TITLE.map((line) => (
+              {BEFORE_TITLE.map((line) => (
                 <span key={line} className="block" style={center}>
                   {line}
                 </span>
@@ -154,7 +181,7 @@ function BeforeSite({ found }: { found: Set<SignalTarget> }) {
 }
 
 /**
- * 고친 뒤: 같은 문구로 스타일만 바꾼 모습 (레퍼런스: apekon.com EXPERIENCE).
+ * 고친 뒤: 같은 문구로 디자인을 새로 짠 모습 (레퍼런스: apekon.com EXPERIENCE).
  * 검은 바탕에 흰 비단 물결, 왼쪽 위 큰 제목, 오른쪽 위 카운터, 가는 세로선으로 나눈 3단.
  */
 function AfterSite({ bright, tone }: { bright: () => number; tone: "light" | "dark" }) {
@@ -181,8 +208,8 @@ function AfterSite({ bright, tone }: { bright: () => number; tone: "light" | "da
           <div>
             <h2 className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
               {TITLE.map((line) => (
-                <span key={line} className="block">
-                  {line}
+                <span key={line.join("")} className="block">
+                  {titleLine(line, AFTER_EM)}
                 </span>
               ))}
             </h2>
@@ -207,9 +234,8 @@ function AfterSite({ bright, tone }: { bright: () => number; tone: "light" | "da
           </div>
           {CARDS.map((c, i) => (
             <div key={c.title} className={`flex-col border-l border-[var(--rule)] px-[var(--cell)] pb-[2vh] pt-[2.5vh] ${i === 0 ? "flex" : "hidden sm:flex"}`}>
-              <span className="text-[clamp(14px,1vw,22px)] opacity-60 grayscale">{c.icon}</span>
               <p
-                className={`mt-[1.2vh] text-[clamp(1.6rem,2.64vw,4.4rem)] leading-none tracking-[-0.045em] ${i === 0 ? "" : "text-[var(--mute)]"}`}
+                className={`text-[clamp(1.6rem,2.64vw,4.4rem)] leading-none tracking-[-0.045em] ${i === 0 ? "" : "text-[var(--mute)]"}`}
               >
                 {c.title}
               </p>
@@ -232,8 +258,8 @@ function AfterSite({ bright, tone }: { bright: () => number; tone: "light" | "da
 const PHASES = {
   idle: "AI로 만든 듯한 첫 화면",
   done: `신호 ${SIGNALS.length}개를 찾았습니다`,
-  fixing: "스타일만 바꾸는 중",
-  fixed: "문구는 그대로, 스타일만 바꿨습니다",
+  fixing: "디자인을 새로 짜는 중",
+  fixed: "문구는 그대로, 디자인은 새로",
 };
 
 export function MorphStage() {
@@ -308,7 +334,7 @@ export function MorphStage() {
   const found = new Set(SIGNALS.slice(0, count).map((s) => s.target));
 
   return (
-    <section ref={ref} id="morph" aria-label="AI 티가 나는 사이트가 스타일만 바뀌는 예시" className="relative h-[460vh]">
+    <section ref={ref} id="morph" aria-label="AI 티가 나는 사이트를 같은 문구로 다시 디자인하는 예시" className="relative h-[460vh]">
       <div ref={stage} className="sticky top-0 h-svh overflow-hidden" style={{ background: C.night }}>
         {/* 원본: 확대된다 (위치·크기만 바꿔 GPU 합성으로 처리) */}
         <div ref={before} aria-hidden className="absolute inset-0 origin-center will-change-transform">
@@ -323,7 +349,7 @@ export function MorphStage() {
         {/* 삼각형 철망 구 → 삼각형 면이 떠나는 고리 (WebGL 셰이더) */}
         <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
 
-        {/* 고친 모습: 같은 배치 */}
+        {/* 고친 모습: 같은 문구 */}
         <div ref={after} aria-hidden className="absolute inset-0 opacity-0 will-change-transform">
           <AfterSite bright={() => revealRef.current} tone="dark" />
         </div>
@@ -348,8 +374,8 @@ export function MorphStage() {
           </p>
         </div>
         <p className="sr-only">
-          보라 그라데이션과 가운데 정렬 제목, 알약 배지, 글래스 카드로 된 가상의 사이트에서 AI 티 신호 {SIGNALS.length}개를 찾은 뒤,
-          문구는 그대로 두고 스타일만 바꾼 모습으로 바뀌는 예시입니다.
+          보라 그라데이션과 가운데 정렬 제목, 알약 배지, 글래스 카드로 된 de-tell 소개 화면에서 AI 티 신호 {SIGNALS.length}개를 찾은 뒤,
+          문구는 그대로 두고 디자인을 새로 짠 모습으로 바뀌는 예시입니다.
         </p>
       </div>
     </section>

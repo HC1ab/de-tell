@@ -68,12 +68,12 @@ export default function InputPage() {
       <div className="relative grid min-h-svh gap-12 px-[var(--gutter)] pb-[6vh] pt-[clamp(110px,10vw,190px)] lg:grid-cols-[minmax(0,1fr)_clamp(26rem,30vw,46rem)] lg:gap-[4vw]">
         <div className="flex flex-col">
           <h1 className="text-[clamp(2.6rem,5.87vw,10rem)] font-normal leading-[0.95] tracking-[-0.04em]">
-            AI로 만든 티,
+            Lose the
             <br />
-            스타일만 덜어냅니다
+            AI look.
           </h1>
           <p className="mt-[2.2vh] max-w-[52ch] text-[clamp(13px,0.73vw,19px)] leading-relaxed text-[#fafafa]/55">
-            배치와 문구는 그대로 두고, AI 도구의 기본값처럼 보이는 색·글꼴·모양만 골라 고칩니다. 먼저 지금 사이트에 그런 흔적이 얼마나
+            문구는 한 글자도 그대로 두고, AI 도구의 기본값처럼 보이는 디자인을 새로 짭니다. 먼저 지금 사이트에 그런 흔적이 얼마나
             있는지 진단합니다.
           </p>
           <ul className="mt-auto space-y-2 pt-[6vh] text-[clamp(11px,0.62vw,15px)] tracking-[0.04em] text-[#fafafa]/55">
