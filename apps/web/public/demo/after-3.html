@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운세클릭</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gasoek+One&family=Hahmlet:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@900&text=甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥&display=swap" rel="stylesheet">
+<style>
+:root{
+  --yellow:#F3C72B;   /* 괴황지: 바탕 */
+  --red:#C42A1C;      /* 경면주사: 인장·주 버튼 (흰 글자 5.7:1) */
+  --ink:#6A1C10;      /* 주묵: 본문·괘선 (괴황지 위 7.4:1, 백지 위 11.9:1) */
+  --paper:#FFFFFF;    /* 백지: 긴 글을 읽는 면 */
+  --pad:clamp(20px,4.4vw,64px);
+  --rail:132px;
+  --display:"Gasoek One","Hahmlet",serif;
+  --body:"Hahmlet","Noto Serif KR",serif;
+  --han:"Noto Serif KR","Hahmlet",serif;
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--body);font-size:18px;line-height:1.8;font-weight:400;
+  color:var(--ink);background:var(--yellow);
+  word-break:keep-all;overflow-wrap:break-word;
+}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.glyph{font-variant-emoji:text}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* 머리 */
+.top{
+  display:flex;align-items:center;gap:40px;
+  padding:16px var(--pad);border-bottom:6px solid var(--ink);
+}
+.logo{font-family:var(--display);font-size:30px;line-height:1;color:var(--red);text-decoration:none}
+.menu{display:flex;gap:28px}
+.menu a{font-weight:800;font-size:17px;text-decoration:none}
+.menu a:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:7px}
+.util{margin-left:auto;display:flex;align-items:center;gap:22px}
+.util .pass{background:var(--red);color:var(--paper);font-weight:800;font-size:16px;line-height:1;padding:11px 18px;text-decoration:none}
+.util .pass:hover{background:var(--ink)}
+.util .rec,.util .login{
+  font:inherit;font-weight:800;font-size:16px;line-height:1;color:var(--ink);
+  background:none;border:0;padding:0;cursor:pointer;text-decoration:none;
+}
+.util .rec:hover,.util .login:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+
+/* 첫 화면: 인장 */
+.hero{overflow-x:clip}
+.hero-in{
+  max-width:1440px;margin:0 auto;
+  display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);
+  gap:72px;padding:72px var(--pad) 64px;
+}
+.seal-wrap{min-width:0}
+.seal{
+  position:relative;container-type:inline-size;
+  width:100%;aspect-ratio:1/1;
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;
+  padding:9%;
+  background:var(--red);border-radius:10px;
+  box-shadow:inset 0 0 0 16px var(--red),inset 0 0 0 23px var(--yellow);
+  font-family:var(--display);font-weight:400;color:var(--yellow);
+  transform:rotate(-3deg);
+  animation:stamp .5s cubic-bezier(.2,.7,.3,1) .15s both;
+}
+.seal .ch{
+  display:grid;place-items:center;
+  font-size:clamp(72px,12vw,200px);font-size:36cqi;line-height:1;
+}
+@keyframes stamp{
+  0%{opacity:0;transform:rotate(-3deg) scale(1.2)}
+  60%{opacity:1;transform:rotate(-3deg) scale(.97)}
+  100%{opacity:1;transform:rotate(-3deg) scale(1)}
+}
+.seal-cap{margin-top:34px;font-weight:800;font-size:22px;line-height:1.4;color:var(--red)}
+.info{display:flex;flex-direction:column;justify-content:space-between;gap:48px;min-width:0}
+.sub{font-weight:800;font-size:clamp(21px,2vw,28px);line-height:1.45;max-width:18em}
+.facts{list-style:none;border-top:6px solid var(--ink)}
+.facts li{
+  font-family:var(--display);font-size:clamp(34px,4.3vw,62px);line-height:1.08;
+  padding:12px 0 10px;border-bottom:6px solid var(--ink);
+}
+.scroll{display:inline-block;margin-top:22px;font-weight:800;font-size:16px;text-decoration:none}
+.scroll:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+
+/* 육십갑자 띠: 올해(丙午)가 늘 가운데 */
+.ganji{
+  display:flex;justify-content:center;align-items:center;overflow:hidden;
+  background:var(--ink);color:var(--yellow);
+  font-family:var(--han);font-weight:900;font-size:19px;line-height:1;
+  padding:12px 0;
+}
+.ganji .g{flex:none;white-space:nowrap;letter-spacing:.3em;word-spacing:.2em}
+.ganji b{flex:none;margin:0 .9em 0 .6em;padding:6px .5em 6px .8em;background:var(--red);font-weight:900;letter-spacing:.3em}
+
+/* 서비스 라인업 */
+.lineup{background:var(--red);color:var(--paper)}
+.lineup ul{list-style:none;max-width:1440px;margin:0 auto}
+.lineup a{
+  display:grid;grid-template-columns:minmax(0,1fr) 340px 170px;
+  align-items:center;gap:32px;
+  padding:22px var(--pad) 20px;
+  border-bottom:6px solid var(--yellow);
+  text-decoration:none;color:var(--paper);
+  transition:background-color .15s ease,color .15s ease;
+}
+.lineup li:last-child a{border-bottom:0}
+.svc-name{font-family:var(--display);font-size:clamp(64px,10.4vw,150px);line-height:1;color:var(--yellow)}
+.svc-desc{font-weight:600;font-size:22px;line-height:1.5}
+.svc-go{justify-self:end;font-weight:800;font-size:18px;white-space:nowrap}
+.lineup a:hover,.lineup a:focus-visible{background:var(--yellow);color:var(--ink)}
+.lineup a:hover .svc-name,.lineup a:focus-visible .svc-name{color:var(--red)}
+.lineup a:focus-visible{outline:4px solid var(--ink);outline-offset:-10px}
+
+/* 공통 판 + 인장 딱지 */
+.wrap{max-width:1440px;margin:0 auto;padding:104px var(--pad)}
+.sheet{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);column-gap:40px;row-gap:20px}
+.tag{
+  align-self:start;justify-self:start;max-width:100%;
+  margin-top:12px;padding:8px 11px 7px;
+  background:var(--red);color:var(--paper);
+  font-weight:800;font-size:16px;line-height:1.4;text-wrap:balance;
+}
+
+/* 소문 */
+.rumor{background:var(--paper)}
+.rumor-a{
+  display:grid;grid-template-columns:var(--rail) minmax(0,7fr) minmax(0,5fr);
+  column-gap:40px;row-gap:40px;align-items:end;
+}
+.rumor-a h2{
+  grid-column:2;
+  font-family:var(--display);font-weight:400;color:var(--red);
+  font-size:clamp(50px,7.6vw,112px);line-height:1.02;
+}
+.rumor-a .txt{grid-column:3}
+.lead{font-weight:600;font-size:22px;line-height:1.75}
+.ledger{margin-top:32px;border-top:5px solid var(--ink)}
+.ledger div{
+  display:flex;align-items:baseline;gap:14px;
+  padding:12px 0 10px;border-bottom:5px solid var(--ink);
+  font-size:22px;line-height:1.4;
+}
+.ledger .v{font-weight:900}
+.ledger .k{font-weight:600}
+.ledger .dots{flex:1;border-bottom:3px dotted var(--ink);transform:translateY(-6px)}
+.rumor-b{
+  display:grid;grid-template-columns:var(--rail) minmax(0,6fr) minmax(0,6fr);
+  column-gap:40px;row-gap:24px;align-items:start;
+  margin-top:104px;padding-top:72px;border-top:10px solid var(--ink);
+}
+.rumor-b h2{
+  font-family:var(--display);font-weight:400;
+  font-size:clamp(40px,5.4vw,78px);line-height:1.1;
+}
+.rumor-b .body p{font-size:19px;line-height:1.9;max-width:34em}
+.rumor-b .body .pull{
+  margin-top:32px;max-width:20em;font-weight:900;color:var(--red);
+  font-size:clamp(22px,2.2vw,30px);line-height:1.5;text-wrap:balance;
+}
+
+/* 미리보기: 만세력 장부 */
+.reading{background:var(--yellow)}
+.reading h2{
+  font-family:var(--display);font-weight:400;
+  font-size:clamp(44px,6.4vw,92px);line-height:1.05;
+}
+.reading .note{margin-top:14px;font-weight:600;font-size:18px}
+.book{
+  margin-top:44px;
+  display:grid;
+  grid-template-columns:1.25fr 1.25fr .8fr .8fr .95fr .8fr 1fr 1.45fr;
+  gap:5px;background:var(--ink);border:5px solid var(--ink);
+}
+.cell{background:var(--yellow);padding:14px 16px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.cell:focus-within{background:var(--paper)}
+.cell label{font-weight:800;font-size:15px;line-height:1.3}
+.cell input,.cell select{
+  width:100%;min-width:0;
+  font-family:var(--display);font-size:34px;line-height:1.2;color:var(--ink);
+  background-color:transparent;border:0;border-radius:0;padding:2px 0;
+}
+.cell input{-moz-appearance:textfield;appearance:textfield}
+.cell input::-webkit-outer-spin-button,.cell input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.cell select{
+  -webkit-appearance:none;appearance:none;cursor:pointer;padding-right:26px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='M0 0h16L8 10z' fill='%236A1C10'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 2px center;
+}
+.cell input:focus-visible,.cell select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.calc{
+  font-family:var(--display);font-size:32px;line-height:1.1;
+  background:var(--red);color:var(--yellow);border:0;border-radius:0;
+  box-shadow:inset 0 0 0 7px var(--red),inset 0 0 0 10px var(--yellow);
+  padding:20px 18px;cursor:pointer;
+}
+.calc:hover{background:var(--ink);box-shadow:inset 0 0 0 7px var(--ink),inset 0 0 0 10px var(--yellow)}
+.calc:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+
+/* 후기 */
+.voices{background:var(--red);color:var(--paper)}
+.voices .tag{background:var(--yellow);color:var(--ink)}
+.voices h2{
+  font-family:var(--display);font-weight:400;color:var(--yellow);
+  font-size:clamp(44px,6.6vw,100px);line-height:1.05;
+}
+.vgrid{
+  list-style:none;margin-top:64px;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  column-gap:56px;row-gap:72px;align-items:start;
+}
+.stars{color:var(--yellow);font-size:28px;line-height:1;letter-spacing:.08em}
+.stars .off{color:transparent;-webkit-text-stroke:1.5px var(--yellow)}
+.vgrid blockquote p{margin-top:18px;font-size:18px;line-height:1.9}
+.vgrid figcaption{margin-top:18px;font-weight:800;font-size:15px;line-height:1.4}
+.vgrid figcaption span{margin-left:.3em}
+.voices :focus-visible{outline-color:var(--yellow)}
+
+/* 바닥 */
+.foot{background:var(--ink);color:var(--paper)}
+.foot-in{
+  display:grid;grid-template-columns:minmax(0,6fr) repeat(3,minmax(0,2fr));
+  column-gap:48px;row-gap:48px;
+}
+.wrap.foot-in{padding-top:80px;padding-bottom:40px}
+.f-brand{font-family:var(--display);font-size:44px;line-height:1;color:var(--yellow)}
+.biz{margin-top:24px;font-size:15px;line-height:1.9}
+.foot a{color:var(--paper)}
+.biz a{font-weight:800}
+.biz .mail{word-break:break-all}
+.f-note{margin-top:12px;font-size:14px;line-height:1.7}
+.foot .ask{
+  display:inline-block;margin-top:22px;
+  background:var(--yellow);color:var(--ink);
+  font-weight:800;font-size:16px;line-height:1;padding:13px 22px;text-decoration:none;
+}
+.foot .ask:hover{background:var(--paper)}
+.disc{margin-top:28px;font-size:14px;line-height:1.75;max-width:40em}
+.fh{font-weight:800;font-size:17px;color:var(--yellow);margin-bottom:10px}
+.fcol ul{list-style:none}
+.fcol a{font-size:16px;line-height:2.2;text-decoration:none}
+.fcol a:hover,.copy a:hover{text-decoration:underline;text-underline-offset:5px}
+.copy{grid-column:1/-1;border-top:4px solid var(--yellow);padding-top:20px;font-size:14px;line-height:1.8}
+.copy a{text-decoration:none}
+.foot :focus-visible{outline-color:var(--yellow)}
+
+/* 반응형 */
+@media (max-width:1180px){
+  :root{--rail:112px}
+  .book{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .vgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lineup a{grid-template-columns:minmax(0,1fr) 260px 150px}
+  .hero-in{gap:48px}
+}
+@media (max-width:960px){
+  .top{flex-wrap:wrap;gap:14px 20px;padding-top:14px;padding-bottom:12px}
+  .menu{order:3;flex-basis:100%;gap:22px;overflow-x:auto;padding-bottom:4px}
+  .hero-in{grid-template-columns:minmax(0,1fr);gap:44px;padding-top:44px;padding-bottom:44px}
+  .seal-wrap{max-width:440px;width:100%}
+  .lineup a{grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;padding-top:20px;padding-bottom:18px}
+  .svc-name{grid-column:1/-1}
+  .svc-desc{font-size:19px}
+  .wrap{padding-top:72px;padding-bottom:72px}
+  .sheet{grid-template-columns:minmax(0,1fr)}
+  .tag{margin-top:0}
+  .rumor-a{grid-template-columns:minmax(0,1fr);row-gap:32px}
+  .rumor-a h2,.rumor-a .txt{grid-column:1}
+  .rumor-b{grid-template-columns:minmax(0,1fr);margin-top:72px;padding-top:48px}
+  .foot-in{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+  .f-main{grid-column:1/-1}
+  .wrap.foot-in{padding-top:56px}
+}
+@media (max-width:600px){
+  .logo{font-size:25px}
+  .util{gap:14px}
+  .util .pass,.util .login,.util .rec{font-size:15px}
+  .util .pass{padding:9px 12px}
+  .seal{box-shadow:inset 0 0 0 11px var(--red),inset 0 0 0 16px var(--yellow)}
+  .seal-cap{font-size:19px;margin-top:26px}
+  .facts li{border-bottom-width:5px}
+  .lead{font-size:19px}
+  .ledger div{font-size:19px}
+  .book{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .calc{grid-column:1/-1}
+  .cell input,.cell select{font-size:30px}
+  .vgrid{grid-template-columns:minmax(0,1fr);row-gap:56px;margin-top:44px}
+  .ganji{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="logo" href="/">운세클릭</a>
+  <nav class="menu" aria-label="주 메뉴">
+    <a href="/saju">사주</a>
+    <a href="/gunghap">궁합</a>
+    <a href="/fortune">운세</a>
+    <a href="/special">스페셜</a>
+    <a href="/contact">문의하기</a>
+  </nav>
+  <div class="util">
+    <a class="pass" href="/pass">이용권</a>
+    <button class="rec" type="button"><span>기록</span></button>
+    <a class="login" href="/login">로그인</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-in">
+      <div class="seal-wrap">
+        <h1 class="seal">
+          <span class="sr">운세클릭</span>
+          <span class="ch" aria-hidden="true">운</span>
+          <span class="ch" aria-hidden="true">세</span>
+          <span class="ch" aria-hidden="true">클</span>
+          <span class="ch" aria-hidden="true">릭</span>
+        </h1>
+        <p class="seal-cap">단 990원 · 100만 명이 선택</p>
+      </div>
+      <div class="info">
+        <p class="sub">AI가 분석하는 정밀 사주 · 궁합 · 신년운세</p>
+        <div>
+          <ul class="facts">
+            <li>100만+ 사용자</li>
+            <li>4.9점 만족도</li>
+            <li>AI 정밀 분석</li>
+            <li>단 990원</li>
+          </ul>
+          <a class="scroll" href="#services"><span class="glyph">▾</span> 스크롤</a>
+        </div>
+      </div>
+    </div>
+    <div class="ganji" aria-hidden="true"><span class="g">丁丑 戊寅 己卯 庚辰 辛巳 壬午 癸未 甲申 乙酉 丙戌 丁亥 戊子 己丑 庚寅 辛卯 壬辰 癸巳 甲午 乙未 丙申 丁酉 戊戌 己亥 庚子 辛丑 壬寅 癸卯 甲辰 乙巳</span><b>丙午</b><span class="g">丁未 戊申 己酉 庚戌 辛亥 壬子 癸丑 甲寅 乙卯 丙辰 丁巳 戊午 己未 庚申 辛酉 壬戌 癸亥 甲子 乙丑 丙寅 丁卯 戊辰 己巳 庚午 辛未 壬申 癸酉 甲戌 乙亥 丙子</span></div>
+  </section>
+
+  <section class="lineup" id="services" aria-label="서비스">
+    <ul>
+      <li><a href="/saju"><span class="svc-name">사주</span><span class="svc-desc">나의 운명 읽기</span><span class="svc-go"><span class="glyph">▶</span> 바로 보기</span></a></li>
+      <li><a href="/gunghap"><span class="svc-name">궁합</span><span class="svc-desc">우리의 인연은?</span><span class="svc-go"><span class="glyph">▶</span> 바로 보기</span></a></li>
+      <li><a href="/newyear"><span class="svc-name">신년운세</span><span class="svc-desc">선택한 해의 신년운세</span><span class="svc-go"><span class="glyph">▶</span> 바로 보기</span></a></li>
+      <li><a href="/special"><span class="svc-name">스페셜</span><span class="svc-desc">원하는 운세만</span><span class="svc-go"><span class="glyph">▶</span> 바로 보기</span></a></li>
+    </ul>
+  </section>
+
+  <section class="rumor">
+    <div class="wrap">
+      <div class="rumor-a">
+        <h2>사주 용하다고 소문난 사주</h2>
+        <div class="txt">
+          <p class="lead">AI가 분석하는 정밀 사주풀이.<br>990원으로 인생의 흐름을 읽어드립니다.</p>
+          <div class="ledger">
+            <div><span class="v">100만+</span><span class="dots" aria-hidden="true"></span><span class="k">누적 사용자</span></div>
+            <div><span class="v">4.9★</span><span class="dots" aria-hidden="true"></span><span class="k">평균 만족도</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rumor-b">
+        <p class="tag">소문난 990원 사주</p>
+        <h2>혹시 소문 듣고 오셨나요?</h2>
+        <div class="body">
+          <p>100만 명이 함께한 운세클릭 — 어떤 운명이 기다리고 있을지 궁금하시죠? 꼭 커플만 궁합 보란 법 있나요? 엄마와 나, 아이돌과 팬, 친구들과의 궁합까지 — 내 취향대로 조합하는 자유로운 궁합의 세계로 초대합니다.</p>
+          <p class="pull"><strong>990원에 이렇게 정확하고 풍부한 사주는 처음이래요.</strong></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="reading" id="reading">
+    <div class="wrap sheet">
+      <p class="tag">미리보기</p>
+      <div>
+        <h2>내 사주팔자 확인하기</h2>
+        <p class="note">서버 연결 없이 바로 계산 · 결과는 아래에서 확인하세요</p>
+        <form class="book" action="#reading" method="get">
+          <div class="cell">
+            <label for="cal">양력/음력</label>
+            <select id="cal" name="calendar">
+              <option value="solar" selected>양력</option>
+              <option value="lunar">음력</option>
+            </select>
+          </div>
+          <div class="cell">
+            <label for="by">출생연도</label>
+            <input id="by" name="year" type="number" inputmode="numeric" min="1900" max="2100" value="1990">
+          </div>
+          <div class="cell">
+            <label for="bm">월</label>
+            <input id="bm" name="month" type="number" inputmode="numeric" min="1" max="12" value="6">
+          </div>
+          <div class="cell">
+            <label for="bd">일</label>
+            <input id="bd" name="day" type="number" inputmode="numeric" min="1" max="31" value="15">
+          </div>
+          <div class="cell">
+            <label for="bh">시(24h)</label>
+            <input id="bh" name="hour" type="number" inputmode="numeric" min="0" max="23" value="12">
+          </div>
+          <div class="cell">
+            <label for="bmi">분</label>
+            <input id="bmi" name="minute" type="number" inputmode="numeric" min="0" max="59" value="0">
+          </div>
+          <div class="cell">
+            <label for="sex">성별</label>
+            <select id="sex" name="gender">
+              <option value="male">남성</option>
+              <option value="female">여성</option>
+            </select>
+          </div>
+          <button class="calc" type="submit">계산하기</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="voices">
+    <div class="wrap sheet">
+      <p class="tag">후기</p>
+      <div>
+        <h2>사용자들의 이야기</h2>
+        <ul class="vgrid">
+          <li><figure>
+            <div class="stars" role="img" aria-label="5점 만점에 5점">★★★★★</div>
+            <blockquote><p>정말 신기할 정도로 맞아요. 제 성격이나 올해 흐름이 딱 들어맞아서 소름이 돋았어요. 990원이라 반신반의했는데 이 가격에 이 퀄리티라니...</p></blockquote>
+            <figcaption>30대 여성<span>· 사주</span></figcaption>
+          </figure></li>
+          <li><figure>
+            <div class="stars" role="img" aria-label="5점 만점에 5점">★★★★★</div>
+            <blockquote><p>남자친구랑 궁합 봤는데 너무 재밌고 공감도 잘 됐어요. 친구들이랑 같이 봐도 재밌을 것 같아서 다들 추천해줬어요!</p></blockquote>
+            <figcaption>20대 여성<span>· 궁합</span></figcaption>
+          </figure></li>
+          <li><figure>
+            <div class="stars" role="img" aria-label="5점 만점에 5점">★★★★★</div>
+            <blockquote><p>신년운세를 여러 곳에서 봤는데 여기가 제일 자세하고 공감이 많이 됐어요. 직업운 부분이 특히 정확했습니다.</p></blockquote>
+            <figcaption>40대 남성<span>· 신년운세</span></figcaption>
+          </figure></li>
+          <li><figure>
+            <div class="stars" role="img" aria-label="5점 만점에 5점">★★★★★</div>
+            <blockquote><p>용하다는 곳에서 10만원 주고 본것과 거의 비슷한 내용이네요. 정말 신기해요. 직접 이야기 나누며 더 자세히 물어볼 수 없는건 아쉽지만, 이 금액으로 간단하게 확인할 수 있다니 정말 대박이에요!</p></blockquote>
+            <figcaption>30대 여성<span>· 사주</span></figcaption>
+          </figure></li>
+          <li><figure>
+            <div class="stars" role="img" aria-label="5점 만점에 4점">★★★★<span class="off">★</span></div>
+            <blockquote><p>AI로 하면 만세력이 제법 틀린 곳이 있는데 여기는 정확하게 나오네요. 그래서 그런지 내용이 더 잘 맞는 것 같고 신뢰가 가네요. 비교 보기는 화면이 작으면 보기가 어렵네요.</p></blockquote>
+            <figcaption>40대 여성<span>· 사주 · 스페셜운세</span></figcaption>
+          </figure></li>
+          <li><figure>
+            <div class="stars" role="img" aria-label="5점 만점에 5점">★★★★★</div>
+            <blockquote><p>처음에 결제 1회권으로 심심풀이로 봤는데 재미있는게 많아서 바로 12회 이용권 결제해서 이것 저것 해보고 회사 사람들도 봐주다 보니 금방 다 썼네요. 그래도 커피 얻어 먹어서 개이득 ㅎㅎ</p></blockquote>
+            <figcaption>30대 남성<span>· 스페셜운세</span></figcaption>
+          </figure></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="f-main">
+      <p class="f-brand">운세클릭</p>
+      <p class="biz">상호 : 주식회사 애드커뮤니케이션즈 | 대표 : 최광조<br>사업자등록번호 : 273-88-01115<br>통신판매업신고번호 : 2026-성남분당B-0263<br>주소 : 경기도 성남시 분당구 느티로77번길 20-1, 1층 103호(정자동)<br>고객센터 : <a href="tel:0317641245">031-764-1245</a> <a class="mail" href="mailto:adcommunications.dev+help@gmail.com">adcommunications.dev+help@gmail.com</a> | 운영시간 : 평일 10:00 ~ 18:00</p>
+      <p class="f-note">※ 통화 연결이 지연될 수 있습니다. 이메일로 문의 주시면 빠르게 답변 드리겠습니다.</p>
+      <a class="ask" href="/contact">문의하기</a>
+      <p class="disc">본 서비스에서 제공되는 운세 및 사주 정보는 통계 및 AI 분석을 기반으로 한 참고용 콘텐츠이며, 법적·의료적·재정적 조언이 아닙니다.</p>
+    </div>
+    <nav class="fcol" aria-label="회사">
+      <p class="fh">회사</p>
+      <ul>
+        <li><a href="/about">회사소개</a></li>
+        <li><a href="/contact">문의하기</a></li>
+      </ul>
+    </nav>
+    <nav class="fcol" aria-label="약관 · 정책">
+      <p class="fh">약관 · 정책</p>
+      <ul>
+        <li><a href="/terms">이용약관</a></li>
+        <li><a href="/privacy">개인정보처리방침</a></li>
+        <li><a href="/refund">환불 · 결제 정책</a></li>
+      </ul>
+    </nav>
+    <nav class="fcol" aria-label="서비스">
+      <p class="fh">서비스</p>
+      <ul>
+        <li><a href="/saju">사주풀이</a></li>
+        <li><a href="/gunghap">궁합</a></li>
+        <li><a href="/newyear">신년운세</a></li>
+        <li><a href="/special">스페셜 운세</a></li>
+        <li><a href="/pass">이용권 구매</a></li>
+      </ul>
+    </nav>
+    <p class="copy">© 2026 주식회사 애드커뮤니케이션즈 (운세클릭). All rights reserved. | <a href="/terms">이용약관</a> | <a href="/privacy">개인정보처리방침</a> | <a href="/refund">환불정책</a></p>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -13,6 +13,7 @@ export const GUARD_LABEL: Record<string, { name: string; help: string }> = {
   diversity: { name: "3안 다양성", help: "세 안이 서로 충분히 다른가" },
   cliche: { name: "새 클리셰", help: "고치면서 다른 AI 티를 새로 만들지 않았는가" },
   reference: { name: "참고 디자인", help: "참고 사이트와 너무 비슷하지 않고 원본을 충분히 지켰는가" },
+  content: { name: "문구 보존", help: "원본 문구가 빠지거나 바뀌지 않았는가" },
 };
 
 /** 사용자 선택 원인 ID (selection 필드 이름 기준) */
