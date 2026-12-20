@@ -825,6 +825,11 @@ export interface components {
             guards: components["schemas"]["GuardOut"][];
             /** Changes */
             changes: components["schemas"]["ChangeOut"][];
+            /**
+             * Suggestions
+             * @description 고치지 않고 제안만 하는 것 (#38: S17 상투 문구·출처 없는 수치, S08 라벨 삭제, S14·S15·배치). 결과 파일과 함께 24시간 뒤 지워지면 빈 목록
+             */
+            suggestions?: components["schemas"]["Suggestion"][];
             files: components["schemas"]["RestyleFiles"];
             /** Prompt Version */
             prompt_version: string;
@@ -1101,6 +1106,48 @@ export interface components {
             shadow: components["schemas"]["ShadowGrade"];
             density: components["schemas"]["Density"];
         };
+        /**
+         * Suggestion
+         * @description 제안 한 건. 페이지는 바꾸지 않는다.
+         */
+        Suggestion: {
+            /**
+             * Signal
+             * @description 원인 신호 ID (S17 등)
+             */
+            signal: string;
+            kind: components["schemas"]["SuggestionKind"];
+            /** Selector */
+            selector: string;
+            /**
+             * Text
+             * @description 해당 원문 (문장·라벨). 없으면 빈 문자열
+             * @default
+             */
+            text: string;
+            /**
+             * Match
+             * @description 걸린 표현 (상투 문구·수치)
+             * @default
+             */
+            match: string;
+            /**
+             * Message
+             * @description 사람이 읽는 제안 한 줄
+             */
+            message: string;
+            /**
+             * Alternatives
+             * @description 대안 문장 (LLM 판정을 켜면 채운다)
+             */
+            alternatives?: string[];
+        };
+        /**
+         * SuggestionKind
+         * @description CSS로 고치지 않고 사용자에게 제안만 하는 것 (7절 '콘텐츠는 제안만', 8절 신호별 수정 규칙).
+         * @enum {string}
+         */
+        SuggestionKind: "copy" | "unsourced_number" | "remove_label" | "stat_banner" | "emoji" | "layout";
         /**
          * Temperature
          * @enum {string}

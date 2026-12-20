@@ -195,6 +195,10 @@ function restyle(variant: 1 | 2 | 3): Restyle {
       ...(variant === 2 ? [guard("reference")] : []),
     ],
     changes,
+    suggestions: [
+      { signal: "S17", kind: "copy", selector: "html > body > section:nth-of-type(1) > p", text: "더 빠르게, 더 스마트하게. 몇 분 만에 모든 것을 자동화하세요.", match: "더 빠르게, 더 스마트하게", message: "어디서나 쓰는 상투 문구입니다. 이 서비스만의 구체적인 장점으로 바꿔 보세요.", alternatives: variant === 1 ? [] : ["주문 처리 시간을 하루에서 10분으로 줄입니다.", "반복 입력 없이 한 번에 정리합니다."] },
+      ...(variant === 3 ? [{ signal: "S15", kind: "emoji" as const, selector: "html > body > section:nth-of-type(1) > span", text: "✨ 새로운 AI 기능 출시", match: "✨", message: "문구 앞 이모지는 AI 도구의 기본값처럼 보입니다. 빼는 것을 권합니다.", alternatives: [] }] : []),
+    ],
     files: { patch: "", desktop: `/mock/after-${variant}-desktop.svg`, mobile: `/mock/after-${variant}-mobile.svg` },
     prompt_version: "mock",
     model_version: "mock",
