@@ -106,7 +106,7 @@ export default function ComparePage() {
 
   return (
     <>
-      <StageTitle step={4} lead="보수적·균형·과감 세 안입니다. 구조 보존 검증을 통과한 안만 보여 줍니다. 마음에 드는 안을 골라 내보내세요.">
+      <StageTitle step={4} lead="방향이 다른 세 안입니다. 검증을 통과한 안만 보여 줍니다. 마음에 드는 안을 골라 내보내세요.">
         3안 비교
       </StageTitle>
 

@@ -1,0 +1,629 @@
+{
+ "selection_id": "29ceea62-0000-4000-8000-000000000030",
+ "restyles": [
+  {
+   "id": "29ceea62-0000-4000-8000-000000000041",
+   "selection_id": "29ceea62-0000-4000-8000-000000000030",
+   "variant": 1,
+   "label": "원본 색 유지",
+   "visible": true,
+   "score_after": 2.8,
+   "signals": [
+    {
+     "id": "S01",
+     "name": "보라·인디고 주색",
+     "grade": "P0",
+     "group": "removable",
+     "weight": 10.0,
+     "strength_before": 0.08333333333333333,
+     "strength_after": 0.0,
+     "score_before": 0.8333333333333333,
+     "score_after": 0.0
+    },
+    {
+     "id": "S02",
+     "name": "그라데이션 남용 (배경·버튼·제목 글자)",
+     "grade": "P0",
+     "group": "removable",
+     "weight": 10.0,
+     "strength_before": 0.3617021276595745,
+     "strength_after": 0.0,
+     "score_before": 3.617021276595745,
+     "score_after": 0.0
+    },
+    {
+     "id": "S03",
+     "name": "색 있는 글로우·글래스 카드",
+     "grade": "P1",
+     "group": "removable",
+     "weight": 6.0,
+     "strength_before": 0.3076923076923077,
+     "strength_after": 0.0,
+     "score_before": 1.8461538461538463,
+     "score_after": 0.0
+    },
+    {
+     "id": "S08",
+     "name": "대문자 라벨·제목 위 눈썹 라벨",
+     "grade": "P1",
+     "group": "removable",
+     "weight": 4.0,
+     "strength_before": 0.8,
+     "strength_after": 0.125,
+     "score_before": 3.2,
+     "score_after": 0.5
+    },
+    {
+     "id": "S09",
+     "name": "가운데 히어로 + 제목 위 알약 배지",
+     "grade": "P0",
+     "group": "removable",
+     "weight": 8.0,
+     "strength_before": 0.5,
+     "strength_after": 0.0,
+     "score_before": 4.0,
+     "score_after": 0.0
+    },
+    {
+     "id": "S12",
+     "name": "같은 모서리 카드 키트",
+     "grade": "P1",
+     "group": "removable",
+     "weight": 6.0,
+     "strength_before": 0.5833333333333334,
+     "strength_after": 0.0,
+     "score_before": 3.5,
+     "score_after": 0.0
+    },
+    {
+     "id": "S15",
+     "name": "이모지 아이콘, 한 가지 기본 아이콘 세트",
+     "grade": "P2",
+     "group": "mitigate",
+     "weight": 3.0,
+     "strength_before": 1.0,
+     "strength_after": 0.778,
+     "score_before": 3.0,
+     "score_after": 2.3
+    }
+   ],
+   "remaining_signals": [
+    "S08",
+    "S15"
+   ],
+   "reference": null,
+   "token_plan": {
+    "label": "원본 색 유지",
+    "probability": 1.0,
+    "causes": {},
+    "tokens": {
+     "font.heading": "IBM Plex Sans KR, sans-serif",
+     "font.body": "Noto Serif KR, sans-serif"
+    }
+   },
+   "style_vector": null,
+   "guards": [
+    {
+     "kind": "regate",
+     "passed": true,
+     "attempts": 2,
+     "reasons": []
+    },
+    {
+     "kind": "cliche",
+     "passed": true,
+     "attempts": 2,
+     "reasons": []
+    },
+    {
+     "kind": "content",
+     "passed": false,
+     "attempts": 2,
+     "reasons": [
+      "빠진 문구: ✦ 소문난 990원 사주",
+      "빠진 문구: 환불정책"
+     ]
+    }
+   ],
+   "changes": [
+    {
+     "cause_type": "signal",
+     "cause_id": "S09",
+     "selector": "첫 화면",
+     "property": "배치",
+     "before": "가운데 정렬 제목 + 알약 배지",
+     "after": "왼쪽 제목 + 오른쪽 사주 명식 표"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S12",
+     "selector": "서비스 4개",
+     "property": "모양",
+     "before": "같은 모서리 카드 4열",
+     "after": "선으로 나눈 목록"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S12",
+     "selector": "후기 6개",
+     "property": "모양",
+     "before": "둥근 카드 3열",
+     "after": "선으로 나눈 한 줄 목록"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S02",
+     "selector": "페이지 배경",
+     "property": "background",
+     "before": "보라 그라데이션 3곳",
+     "after": "#0E2240"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S03",
+     "selector": "카드·버튼",
+     "property": "효과",
+     "before": "색 글로우",
+     "after": "없음"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S01",
+     "selector": "주요 버튼",
+     "property": "color",
+     "before": "보라 포인트",
+     "after": "#D4AF5A"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S15",
+     "selector": "서비스·배지 아이콘",
+     "property": "아이콘",
+     "before": "이모지",
+     "after": "없음 (글자만)"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S08",
+     "selector": "제목 위 작은 라벨",
+     "property": "개수",
+     "before": "제목마다",
+     "after": "두 곳만"
+    },
+    {
+     "cause_type": "user_choice",
+     "cause_id": "preset",
+     "selector": "페이지 전체",
+     "property": "방향",
+     "before": "원본",
+     "after": "원본 색 유지 · 테크 미니멀 (채널톡·센드버드 기준)"
+    }
+   ],
+   "files": {
+    "patch": "",
+    "desktop": "/demo/after-1-desktop.png",
+    "mobile": "/demo/after-1-mobile.png"
+   },
+   "prompt_version": "demo-v3",
+   "model_version": "anthropic/claude-opus-5-5"
+  },
+  {
+   "id": "29ceea62-0000-4000-8000-000000000042",
+   "selection_id": "29ceea62-0000-4000-8000-000000000030",
+   "variant": 2,
+   "label": "에디토리얼",
+   "visible": true,
+   "score_after": 3.0,
+   "signals": [
+    {
+     "id": "S01",
+     "name": "보라·인디고 주색",
+     "grade": "P0",
+     "group": "removable",
+     "weight": 10.0,
+     "strength_before": 0.08333333333333333,
+     "strength_after": 0.0,
+     "score_before": 0.8333333333333333,
+     "score_after": 0.0
+    },
+    {
+     "id": "S02",
+     "name": "그라데이션 남용 (배경·버튼·제목 글자)",
+     "grade": "P0",
+     "group": "removable",
+     "weight": 10.0,
+     "strength_before": 0.3617021276595745,
+     "strength_after": 0.0,
+     "score_before": 3.617021276595745,
+     "score_after": 0.0
+    },
+    {
+     "id": "S03",
+     "name": "색 있는 글로우·글래스 카드",
+     "grade": "P1",
+     "group": "removable",
+     "weight": 6.0,
+     "strength_before": 0.3076923076923077,
+     "strength_after": 0.0,
+     "score_before": 1.8461538461538463,
+     "score_after": 0.0
+    },
+    {
+     "id": "S08",
+     "name": "대문자 라벨·제목 위 눈썹 라벨",
+     "grade": "P1",
+     "group": "removable",
+     "weight": 4.0,
+     "strength_before": 0.8,
+     "strength_after": 0.0,
+     "score_before": 3.2,
+     "score_after": 0.0
+    },
+    {
+     "id": "S09",
+     "name": "가운데 히어로 + 제목 위 알약 배지",
+     "grade": "P0",
+     "group": "removable",
+     "weight": 8.0,
+     "strength_before": 0.5,
+     "strength_after": 0.0,
+     "score_before": 4.0,
+     "score_after": 0.0
+    },
+    {
+     "id": "S12",
+     "name": "같은 모서리 카드 키트",
+     "grade": "P1",
+     "group": "removable",
+     "weight": 6.0,
+     "strength_before": 0.5833333333333334,
+     "strength_after": 0.0,
+     "score_before": 3.5,
+     "score_after": 0.0
+    },
+    {
+     "id": "S15",
+     "name": "이모지 아이콘, 한 가지 기본 아이콘 세트",
+     "grade": "P2",
+     "group": "mitigate",
+     "weight": 3.0,
+     "strength_before": 1.0,
+     "strength_after": 1.0,
+     "score_before": 3.0,
+     "score_after": 3.0
+    }
+   ],
+   "remaining_signals": [
+    "S15"
+   ],
+   "reference": null,
+   "token_plan": {
+    "label": "에디토리얼",
+    "probability": 1.0,
+    "causes": {},
+    "tokens": {
+     "font.heading": "Hahmlet, sans-serif",
+     "font.body": "IBM Plex Sans KR, sans-serif"
+    }
+   },
+   "style_vector": null,
+   "guards": [
+    {
+     "kind": "regate",
+     "passed": true,
+     "attempts": 2,
+     "reasons": []
+    },
+    {
+     "kind": "cliche",
+     "passed": true,
+     "attempts": 2,
+     "reasons": []
+    },
+    {
+     "kind": "content",
+     "passed": true,
+     "attempts": 2,
+     "reasons": []
+    }
+   ],
+   "changes": [
+    {
+     "cause_type": "signal",
+     "cause_id": "S09",
+     "selector": "첫 화면",
+     "property": "배치",
+     "before": "가운데 정렬 제목 + 알약 배지",
+     "after": "왼쪽 책 표지 + 오른쪽 목차"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S12",
+     "selector": "서비스 4개",
+     "property": "모양",
+     "before": "같은 모서리 카드 4열",
+     "after": "점선으로 이은 목차"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S12",
+     "selector": "후기 6개",
+     "property": "모양",
+     "before": "둥근 카드 3열",
+     "after": "카드 없는 3단 글"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S02",
+     "selector": "페이지 배경",
+     "property": "background",
+     "before": "보라 그라데이션 3곳",
+     "after": "#F5F5F2"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S03",
+     "selector": "카드·버튼",
+     "property": "효과",
+     "before": "색 글로우",
+     "after": "없음"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S01",
+     "selector": "주요 버튼",
+     "property": "color",
+     "before": "보라 포인트",
+     "after": "#B3261E"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S15",
+     "selector": "서비스·배지 아이콘",
+     "property": "아이콘",
+     "before": "이모지",
+     "after": "없음 (글자만)"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S08",
+     "selector": "제목 위 작은 라벨",
+     "property": "위치",
+     "before": "제목 위 가로 라벨",
+     "after": "왼쪽 여백의 세로 쪽 표시"
+    },
+    {
+     "cause_type": "user_choice",
+     "cause_id": "preset",
+     "selector": "페이지 전체",
+     "property": "방향",
+     "before": "원본",
+     "after": "에디토리얼 (문학동네·안그라픽스 기준)"
+    }
+   ],
+   "files": {
+    "patch": "",
+    "desktop": "/demo/after-2-desktop.png",
+    "mobile": "/demo/after-2-mobile.png"
+   },
+   "prompt_version": "demo-v3",
+   "model_version": "anthropic/claude-opus-5-5"
+  },
+  {
+   "id": "29ceea62-0000-4000-8000-000000000043",
+   "selection_id": "29ceea62-0000-4000-8000-000000000030",
+   "variant": 3,
+   "label": "레트로 포스터",
+   "visible": true,
+   "score_after": 3.9,
+   "signals": [
+    {
+     "id": "S01",
+     "name": "보라·인디고 주색",
+     "grade": "P0",
+     "group": "removable",
+     "weight": 10.0,
+     "strength_before": 0.08333333333333333,
+     "strength_after": 0.0,
+     "score_before": 0.8333333333333333,
+     "score_after": 0.0
+    },
+    {
+     "id": "S02",
+     "name": "그라데이션 남용 (배경·버튼·제목 글자)",
+     "grade": "P0",
+     "group": "removable",
+     "weight": 10.0,
+     "strength_before": 0.3617021276595745,
+     "strength_after": 0.0,
+     "score_before": 3.617021276595745,
+     "score_after": 0.0
+    },
+    {
+     "id": "S03",
+     "name": "색 있는 글로우·글래스 카드",
+     "grade": "P1",
+     "group": "removable",
+     "weight": 6.0,
+     "strength_before": 0.3076923076923077,
+     "strength_after": 0.0,
+     "score_before": 1.8461538461538463,
+     "score_after": 0.0
+    },
+    {
+     "id": "S08",
+     "name": "대문자 라벨·제목 위 눈썹 라벨",
+     "grade": "P1",
+     "group": "removable",
+     "weight": 4.0,
+     "strength_before": 0.8,
+     "strength_after": 0.0,
+     "score_before": 3.2,
+     "score_after": 0.0
+    },
+    {
+     "id": "S09",
+     "name": "가운데 히어로 + 제목 위 알약 배지",
+     "grade": "P0",
+     "group": "removable",
+     "weight": 8.0,
+     "strength_before": 0.5,
+     "strength_after": 0.0,
+     "score_before": 4.0,
+     "score_after": 0.0
+    },
+    {
+     "id": "S11",
+     "name": "카드 위·왼쪽 색 테두리",
+     "grade": "P1",
+     "group": "removable",
+     "weight": 6.0,
+     "strength_before": 0.0,
+     "strength_after": 0.154,
+     "score_before": 0.0,
+     "score_after": 0.9
+    },
+    {
+     "id": "S12",
+     "name": "같은 모서리 카드 키트",
+     "grade": "P1",
+     "group": "removable",
+     "weight": 6.0,
+     "strength_before": 0.5833333333333334,
+     "strength_after": 0.0,
+     "score_before": 3.5,
+     "score_after": 0.0
+    },
+    {
+     "id": "S15",
+     "name": "이모지 아이콘, 한 가지 기본 아이콘 세트",
+     "grade": "P2",
+     "group": "mitigate",
+     "weight": 3.0,
+     "strength_before": 1.0,
+     "strength_after": 1.0,
+     "score_before": 3.0,
+     "score_after": 3.0
+    }
+   ],
+   "remaining_signals": [
+    "S11",
+    "S15"
+   ],
+   "reference": null,
+   "token_plan": {
+    "label": "레트로 포스터",
+    "probability": 1.0,
+    "causes": {},
+    "tokens": {
+     "font.heading": "Gasoek One, sans-serif",
+     "font.body": "Hahmlet, sans-serif"
+    }
+   },
+   "style_vector": null,
+   "guards": [
+    {
+     "kind": "regate",
+     "passed": true,
+     "attempts": 2,
+     "reasons": []
+    },
+    {
+     "kind": "cliche",
+     "passed": false,
+     "attempts": 2,
+     "reasons": [
+      "새로 생긴 신호: S11 카드 위·왼쪽 색 테두리"
+     ]
+    },
+    {
+     "kind": "content",
+     "passed": true,
+     "attempts": 2,
+     "reasons": []
+    }
+   ],
+   "changes": [
+    {
+     "cause_type": "signal",
+     "cause_id": "S09",
+     "selector": "첫 화면",
+     "property": "배치",
+     "before": "가운데 정렬 제목 + 알약 배지",
+     "after": "붉은 인장 + 굵은 숫자 목록"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S12",
+     "selector": "서비스 4개",
+     "property": "모양",
+     "before": "같은 모서리 카드 4열",
+     "after": "화면 폭 글자 띠 4줄"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S12",
+     "selector": "후기 6개",
+     "property": "모양",
+     "before": "둥근 카드 3열",
+     "after": "붉은 면 위 3단 글"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S02",
+     "selector": "페이지 배경",
+     "property": "background",
+     "before": "보라 그라데이션 3곳",
+     "after": "#F3C72B"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S03",
+     "selector": "카드·버튼",
+     "property": "효과",
+     "before": "색 글로우",
+     "after": "없음"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S01",
+     "selector": "주요 면·버튼",
+     "property": "color",
+     "before": "보라 포인트",
+     "after": "#C42A1C"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S15",
+     "selector": "서비스·배지 아이콘",
+     "property": "아이콘",
+     "before": "이모지",
+     "after": "없음 (글자만)"
+    },
+    {
+     "cause_type": "signal",
+     "cause_id": "S08",
+     "selector": "제목 위 작은 라벨",
+     "property": "위치",
+     "before": "제목 위 가로 라벨",
+     "after": "왼쪽 여백의 붉은 딱지"
+    },
+    {
+     "cause_type": "user_choice",
+     "cause_id": "preset",
+     "selector": "페이지 전체",
+     "property": "방향",
+     "before": "원본",
+     "after": "레트로 포스터 (서울재즈·펜타포트 기준)"
+    }
+   ],
+   "files": {
+    "patch": "",
+    "desktop": "/demo/after-3-desktop.png",
+    "mobile": "/demo/after-3-mobile.png"
+   },
+   "prompt_version": "demo-v3",
+   "model_version": "anthropic/claude-opus-5-5"
+  }
+ ]
+}

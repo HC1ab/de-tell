@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { api, type ProjectCreated } from "@/lib/api.ts";
+import { DEMO_URL, isDemo, setDemo, subscribeDemo } from "@/lib/demo.ts";
 import { missingKey } from "@/lib/diagnosis.ts";
 import { checkZip, normalizeUrl } from "@/lib/input.ts";
 import { useJob } from "@/lib/use-job.ts";
@@ -20,6 +21,14 @@ export default function InputPage() {
   const [urlError, setUrlError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const zipInput = useRef<HTMLInputElement>(null);
+  const urlInput = useRef<HTMLInputElement>(null);
+  const demo = useSyncExternalStore(subscribeDemo, isDemo, () => false);
+
+  // 이스터에그: 시연용 데모 모드. 켜면 미리 뽑아 둔 운세클릭 결과로 전체 흐름을 보여 준다 (lib/demo.ts)
+  const toggleDemo = () => {
+    setDemo(!demo);
+    if (urlInput.current) urlInput.current.value = demo ? "" : DEMO_URL;
+  };
 
   const start = (from: "url" | "zip", create: () => Promise<ProjectCreated>) => {
     setSource(from);
@@ -70,6 +79,16 @@ export default function InputPage() {
           <ul className="mt-auto space-y-2 pt-[6vh] text-[clamp(11px,0.62vw,15px)] tracking-[0.04em] text-[#fafafa]/55">
             <li>로그인이 필요한 페이지는 수집하지 않습니다. 이럴 땐 HTML 파일을 zip으로 올려 주세요.</li>
             <li>수집한 원본(스크린샷·HTML)은 24시간 뒤 자동으로 삭제됩니다.</li>
+            <li>
+              <button
+                type="button"
+                onClick={toggleDemo}
+                aria-pressed={demo}
+                className={`font-mono transition-opacity ${demo ? "opacity-100" : "opacity-30 hover:opacity-70"}`}
+              >
+                {demo ? "debug ● 시연 모드 (다시 누르면 꺼짐)" : "build 2026.12 · debug"}
+              </button>
+            </li>
           </ul>
         </div>
 
@@ -79,6 +98,7 @@ export default function InputPage() {
             사이트 주소
           </label>
           <input
+            ref={urlInput}
             id="url"
             name="url"
             type="text"

@@ -1,10 +1,11 @@
 // de-tell API 클라이언트. 요청·응답 타입은 openapi.json에서 생성한 api-types.ts를 쓴다 (npm run api:types).
 // 주소는 상대 경로 /api/...: next.config.ts의 rewrites가 API 서버로 넘긴다. 서버가 주는 job.url·스냅샷 파일 주소도 그대로 쓸 수 있다.
-// NEXT_PUBLIC_MOCK=1이면 서버 대신 mock.ts가 응답한다.
+// NEXT_PUBLIC_MOCK=1이면 서버 대신 mock.ts가, 시연용 데모 모드(demo.ts)가 켜져 있으면 demo.ts가 응답한다.
 import type { components } from "./api-types";
 import type { StyleTree } from "./diagnosis.ts";
 import type { StyleDnaOut, StyleDnaPatch } from "./reference.ts";
 import type { PresetsOut, RestyleStarted, Selection } from "./direction.ts";
+import { demoExportUrl, isDemo } from "./demo.ts";
 
 type S = components["schemas"];
 export type Project = S["ProjectOut"];
@@ -35,7 +36,11 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = MOCK ? await (await import("./mock.ts")).mockFetch(path, init) : await fetch(path, init);
+    res = MOCK
+      ? await (await import("./mock.ts")).mockFetch(path, init)
+      : isDemo()
+        ? await (await import("./demo.ts")).demoFetch(path, init)
+        : await fetch(path, init);
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") throw e;
     throw new ApiError("NETWORK", "서버에 연결할 수 없습니다. 잠시 뒤 다시 시도해 주세요.");
@@ -88,8 +93,9 @@ export const api = {
   getJob: (url: string, signal?: AbortSignal) => request<Job>(url, { signal }),
 };
 
-/** 내보내기 zip 주소 (a 태그 download로 받는다). 목업에서는 public/mock의 예시 묶음 */
-export const exportUrl = (restyleId: string) => (MOCK ? "/mock/export.zip" : `/api/restyles/${restyleId}/export`);
+/** 내보내기 zip 주소 (a 태그 download로 받는다). 목업·데모에서는 public/mock·public/demo의 예시 묶음 */
+export const exportUrl = (restyleId: string) =>
+  MOCK ? "/mock/export.zip" : isDemo() ? demoExportUrl(restyleId) : `/api/restyles/${restyleId}/export`;
 
 const TERMINAL = new Set(["finished", "failed", "stopped", "canceled"]);
 
